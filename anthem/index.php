@@ -37,6 +37,7 @@ if (in_array($fmt, ['txt', 'text', 'plain'], true)) {
 }
 
 $audio   = Anthem::audio();
+$songs   = Anthem::songs();
 $times   = $audio ? Anthem::timings() : null;
 $timing  = ($_GET['timing'] ?? '') === '1';
 $synced  = $times !== null;
@@ -196,6 +197,25 @@ $n = 0;
     </ol>
   </div>
 </section>
+
+<?php if ($songs): ?>
+<section id="songs" class="avan-songs" aria-labelledby="avan-songs-h">
+  <div class="avan-wrap">
+    <h2 id="avan-songs-h">More of our songs</h2>
+    <ul class="avan-song-list">
+<?php foreach ($songs as $si => [$src, $title, $len]): ?>
+      <li class="avan-song">
+        <h3 class="avan-song-t" id="avan-song-<?= $si ?>"><?= e($title) ?><?php if ($len !== ''): ?> <span class="avan-song-len"><?= e($len) ?></span><?php endif; ?></h3>
+        <audio class="avan-song-audio" controls preload="none" aria-labelledby="avan-song-<?= $si ?>">
+          <source src="<?= e($src) ?>" type="audio/mpeg">
+          <a href="<?= e($src) ?>">Download <?= e($title) ?></a>
+        </audio>
+      </li>
+<?php endforeach; ?>
+    </ul>
+  </div>
+</section>
+<?php endif; ?>
 
 <section class="avan-more" aria-label="More">
   <div class="avan-wrap avan-more-in">

@@ -16,6 +16,8 @@ declare(strict_types=1);
 AvRules::save(['circles.generational' => '1', 'circles.size' => '5', 'circles.max_led' => '1', 'circles.register_auto' => '0'], 'test');   // staff load it here; coiregisterauto covers the site's own load
 reset_users();
 $db = Database::pdo();
+Circles::ensure();
+CircleSessions::ensure();
 foreach (['circles', 'circle_members', 'circle_sessions', 'circle_move_requests', 'mentorships', 'mentor_sessions', 'mentor_profiles'] as $t) {
     try { $db->exec('DELETE FROM ' . $t); } catch (Throwable $e) {}
 }
@@ -45,10 +47,10 @@ ck('match: no account is none', CoiRegister::match('Kehinde', $acc)['how'] === '
 /* ── accounts for the register: every name, the one-word ones with a surname ── */
 $id = [];
 foreach (CoiRegister::CIRCLES as [$code, $gen, $lead, $members]) {
-    if (!isset($id[$lead])) $id[$lead] = $mk(preg_replace('/^Van\.\s+/', '', $lead));
-    foreach ($members as $m) if (!isset($id[$m])) $id[$m] = $mk(in_array($m, ['Simeon', 'Joseph', 'Kehinde', 'Christiana'], true) ? $m . ' Surname' : $m);
+    if (!isset($id[$lead])) $id[$lead] = $mk(['Simeon Rekedei' => 'Simeon Rekedei Junior'][$lead] ?? preg_replace('/^Van\.\s+/', '', $lead));
+    foreach ($members as $m) if (!isset($id[$m])) $id[$m] = $mk(['Simeon Rekedei' => 'Simeon Rekedei Junior', 'Christiana' => 'Christiana Surname'][$m] ?? $m);
 }
-$twin = $mk('Kehinde Other');                 // "Kehinde" now has two accounts: staff must choose
+$twin = $mk('Clara Kehinde Akanla');          // "Akanla Kehinde Clara" now has two accounts: staff must choose
 $staff = $mk('Studio Staff');
 $stray = $mk('Somebody Placed Earlier');      // seated by the site in a register circle; must make room
 ck('setup: 46 register accounts', count($id) === 46);
@@ -57,12 +59,13 @@ $plan = CoiRegister::plan();
 $keyOf = function (string $name) use ($plan): ?array { foreach ($plan['circles'] as $c) foreach (array_merge([$c['lead']], $c['members']) as $p) if ($p['name'] === $name) return $p; return null; };
 ck('plan: nine circles, named by COI number', count($plan['circles']) === 9 && $plan['circles'][0]['name'] === 'COI 001 · Babatunde Adeola');
 ck('plan: a full name matches exactly', ($keyOf('Ujagbe Onofua')['how'] ?? '') === 'exact');
-ck('plan: a one-word name matching one account is to check', ($keyOf('Simeon')['how'] ?? '') === 'part' && ($keyOf('Simeon')['id'] ?? 0) === $id['Simeon']);
-ck('plan: a one-word name matching two waits for staff', ($keyOf('Kehinde')['how'] ?? '') === 'several' && ($keyOf('Kehinde')['id'] ?? 1) === 0);
+ck('plan: a name inside one longer account name is to check', ($keyOf('Simeon Rekedei')['how'] ?? '') === 'part' && ($keyOf('Simeon Rekedei')['id'] ?? 0) === $id['Simeon Rekedei']);
+ck('plan: a name matching two accounts waits for staff', ($keyOf('Akanla Kehinde Clara')['how'] ?? '') === 'several' && ($keyOf('Akanla Kehinde Clara')['id'] ?? 1) === 0);
 ck('plan: one unresolved name counted', $plan['unresolved'] === 1 && $plan['problems'] === []);
+ck('register: the People page\'s full names for Simeon, Joseph, Kehinde and Rhodar Ojo', str_contains(var_export(CoiRegister::CIRCLES, true), "'Simeon Rekedei'") && str_contains(var_export(CoiRegister::CIRCLES, true), "'Joseph Whensu'") && str_contains(var_export(CoiRegister::CIRCLES, true), "'Akanla Kehinde Clara'") && str_contains(var_export(CoiRegister::CIRCLES, true), "'Rhodar Ojo Aduragbemi'"));
 
 /* one account picked twice is refused */
-$bad = CoiRegister::load(['008-3' => $id['Joseph']], 'staff', $staff);
+$bad = CoiRegister::load(['008-3' => $id['Joseph Whensu']], 'staff', $staff);
 ck('load: one account matched twice is refused', empty($bad['ok']) && str_contains((string) $bad['error'], 'One account'));
 ck('load: the refusal changes nothing', (int) $db->query("SELECT COUNT(*) FROM circles")->fetchColumn() === 0 && CoiRegister::waiting());
 
@@ -74,36 +77,44 @@ ck('load: refused for staff who are in the register', empty($self['ok']) && str_
 $w = Circles::daily();
 ck('daily: forms nothing before the register is loaded', !empty($w['register_waiting']) && (int) $db->query("SELECT COUNT(*) FROM circles")->fetchColumn() === 0);
 
-/* Somebody the site seated earlier: Simeon is already in another circle, and a stray sits in Ujagbe's. */
+/* Circles formed before the register: one led by somebody off the list (Simeon sits in it, with a session
+   still to come and a pending request), and one led by Ujagbe with a stray in it. The first load annuls both. */
 $other = $mk('Earlier Lead');
 $oc = Circles::open($other, ['name' => 'Earlier', 'level' => ''], true);
-Circles::staffPlace($id['Simeon'], (int) $oc['id'], 'test');
+Circles::staffPlace($id['Simeon Rekedei'], (int) $oc['id'], 'test');
+$db->prepare("INSERT INTO circle_sessions (circle_id, lead_id, subject, scheduled_at, status, created_at) VALUES (?,?,?,?,?,?)")->execute([(int) $oc['id'], $other, 'Coming up', gmdate('Y-m-d H:i:s', time() + 86400 * 3), 'scheduled', gmdate('Y-m-d H:i:s')]);
+$asker = $mk('Pending Asker');
+$db->prepare("INSERT INTO circle_members (circle_id, user_id, status, note, created_at) VALUES (?,?,?,?,?)")->execute([(int) $oc['id'], $asker, 'pending', 'please', gmdate('Y-m-d H:i:s')]);
 $uc = Circles::open($id['Ujagbe Onofua'], ['name' => 'Old name', 'level' => ''], true);
 Circles::staffPlace($stray, (int) $uc['id'], 'test');
 
-/* ── load (Kehinde unresolved) ────────────────────────────────────────── */
+/* ── the first load (Kehinde unresolved) ───────────────────────────────── */
 $r = CoiRegister::load([], 'staff', $staff);
 ck('load: runs', !empty($r['ok']));
-ck('load: eight circles opened, Ujagbe\'s reused and renamed', $r['opened'] === 8 && $r['reused'] === 1 && Circles::get((int) $uc['id'])['name'] === 'COI 002 · Ujagbe Onofua');
+ck('annul: the first load annuls every earlier circle, its record kept', $r['annulled'] === 2 && Circles::get((int) $oc['id'])['status'] === 'closed' && Circles::get((int) $uc['id'])['status'] === 'closed' && Circles::get((int) $uc['id'])['name'] === 'Old name');
+ck('annul: its session still to come is cancelled, the pending request declined', (string) $db->query("SELECT status FROM circle_sessions WHERE circle_id = " . (int) $oc['id'])->fetchColumn() === 'cancelled'
+   && (string) $db->query("SELECT status FROM circle_members WHERE user_id = $asker")->fetchColumn() === 'declined');
+ck('annul: the earlier Lead and the stray have no place', !Circles::led($other) && (Circles::placeOf($stray)['status'] ?? '') !== 'active');
+ck('annul: in the audit log', (int) $db->query("SELECT COUNT(*) FROM lms_audit WHERE action = 'circles_annul'")->fetchColumn() > 0);
+ck('load: nine founding circles opened fresh', $r['opened'] === 9 && $r['reused'] === 0);
 ck('load: the unresolved name is skipped, not placed', count($r['skipped']) === 1 && str_contains($r['skipped'][0], 'Kehinde') && $r['refused'] === []);
-ck('load: 44 placed or moved (45 members less the unresolved one)', $r['placed'] + $r['moved'] === 44 && $r['moved'] === 1);
-ck('load: the stray made room', $r['released'] === 1 && (Circles::placeOf($stray)['status'] ?? '') !== 'active');
+ck('load: 44 placed (45 members less the unresolved one)', $r['placed'] === 44 && $r['moved'] === 0 && $r['released'] === 0);
 $cidOf = fn(string $lead) => (int) $db->query("SELECT id FROM circles WHERE lead_id = " . $id[$lead] . " AND status = 'open'")->fetchColumn();
 $in = fn(string $who, string $lead) => (int) (Circles::placeOf($id[$who])['circle_id'] ?? 0) === $cidOf($lead) && (Circles::placeOf($id[$who])['status'] ?? '') === 'active';
 ck('load: COI 001 holds the five foundational leaders', $in('Ujagbe Onofua', 'Babatunde Adeola') && $in('Olufunmilayo Agbeniyi', 'Babatunde Adeola'));
 ck('load: Continuity: a Generation 1 Lead keeps their seat in COI 001', Circles::heldFromAbove($id['Anuoluwapo Ogunbanjo']) && $in('Anuoluwapo Ogunbanjo', 'Babatunde Adeola'));
-ck('load: Simeon moved from the earlier circle to COI 002', $in('Simeon', 'Ujagbe Onofua'));
+ck('load: Simeon, out of the annulled circle, sits in COI 002', $in('Simeon Rekedei', 'Ujagbe Onofua'));
 ck('load: COI 009 sits under Anuoluwapo through Gbemisola', $in('Gbemisola Jaiyesimi', 'Anuoluwapo Ogunbanjo') && $in('Victory Monjolajesu Thomas', 'Gbemisola Jaiyesimi'));
 ck('load: COI 005 places Omolola and Olajumoke', $in('Omolola Adefuye', 'Esther Nkechukwuyerem Sodade') && $in('Olajumoke Valentina Olaosebikan', 'Esther Nkechukwuyerem Sodade'));
 $tree = CircleNetwork::tree('org');
 $gen = function (string $lead) use ($tree, $cidOf): int { return (int) ($tree['circles'][$cidOf($lead)]['generation'] ?? 0); };
-ck('network: COI 001 is the first generation, 002 the second, 009 the third', $gen('Babatunde Adeola') === 1 && $gen('Ujagbe Onofua') === 2 && $gen('Gbemisola Jaiyesimi') === 3 && $gen('Simeon') === 3);
+ck('network: COI 001 is the first generation, 002 the second, 009 the third', $gen('Babatunde Adeola') === 1 && $gen('Ujagbe Onofua') === 2 && $gen('Gbemisola Jaiyesimi') === 3 && $gen('Simeon Rekedei') === 3);
 ck('load: the daily run may now form circles', !CoiRegister::waiting());
 
-/* ── staff choose Kehinde; loading again places only what differs ────── */
-$r2 = CoiRegister::load(['008-3' => $id['Kehinde']], 'staff', $staff);
-ck('load again: only the chosen name is placed', !empty($r2['ok']) && $r2['opened'] === 0 && $r2['reused'] === 9 && $r2['placed'] === 1 && $r2['moved'] === 0 && $r2['released'] === 0 && $r2['refused'] === [] && $r2['skipped'] === []);
-ck('load again: Kehinde in COI 008, the other Kehinde untouched', $in('Kehinde', 'Simeon') && !Circles::placeOf($twin));
+/* ── staff choose Kehinde; loading again places only what differs, and annuls nothing ── */
+$r2 = CoiRegister::load(['008-3' => $id['Akanla Kehinde Clara']], 'staff', $staff);
+ck('load again: only the chosen name is placed, nothing annulled', !empty($r2['ok']) && $r2['annulled'] === 0 && $r2['opened'] === 0 && $r2['reused'] === 9 && $r2['placed'] === 1 && $r2['moved'] === 0 && $r2['released'] === 0 && $r2['refused'] === [] && $r2['skipped'] === []);
+ck('load again: Kehinde in COI 008, the other account untouched', $in('Akanla Kehinde Clara', 'Simeon Rekedei') && !Circles::placeOf($twin));
 ck('load again: every register circle is full', array_sum(array_map(fn($c) => count(Circles::members($cidOf(preg_replace('/^Van\.\s+/', '', $c[2])))), CoiRegister::CIRCLES)) === 45);
 
 /* ── patrons stand outside the circles ──────────────────────────────── */

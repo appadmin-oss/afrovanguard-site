@@ -20,16 +20,18 @@ declare(strict_types=1);
 
 final class CoiRegister
 {
-    /** [code, generation (0 = the Chief Mentor's circle), Lead, members]. Upstream: the circle the Lead sits in. */
+    /** [code, generation (0 = the Chief Mentor's circle), Lead, members]. Upstream: the circle the Lead sits in.
+        Simeon, Joseph, Kehinde and Rhodar Ojo carry the full names the People page gives them (owner, 2026-12-28):
+        the document gave only part of each name. "Christiana" and "Talabi Oluwaseyi" are not on the People page. */
     public const CIRCLES = [
         ['001', 0, 'Babatunde Adeola', ['Ujagbe Onofua', 'Anuoluwapo Ogunbanjo', 'Eleyinmi Oluwaseun', 'Esther Nkechukwuyerem Sodade', 'Olufunmilayo Agbeniyi']],
-        ['002', 1, 'Ujagbe Onofua', ['Modinat Tijani', 'Adenike Faith', 'Basirat Iyabode Awolaja', 'Cassandra Nkwoporo', 'Simeon']],
-        ['003', 1, 'Anuoluwapo Ogunbanjo', ['Gbemisola Jaiyesimi', 'Rhodar Ojo', 'Chidozie Benedict Offor', 'Godwin Imaobong', 'Chidozie Bright']],
+        ['002', 1, 'Ujagbe Onofua', ['Modinat Tijani', 'Adenike Faith', 'Basirat Iyabode Awolaja', 'Cassandra Nkwoporo', 'Simeon Rekedei']],
+        ['003', 1, 'Anuoluwapo Ogunbanjo', ['Gbemisola Jaiyesimi', 'Rhodar Ojo Aduragbemi', 'Chidozie Benedict Offor', 'Godwin Imaobong', 'Chidozie Bright']],
         ['004', 1, 'Eleyinmi Oluwaseun', ['Muhammed Ohunene', 'Oludipe Olamiposi', 'Solomon Afuwape', 'Emmanuel Onuche', 'Dann Nathan Unuabona']],
         ['005', 1, 'Esther Nkechukwuyerem Sodade', ['Olajumoke Valentina Olaosebikan', 'Omolola Adefuye', 'Jennifer Arinze', 'Ayoade Nasrat Olusola', 'Temitope Adebayo']],
         ['006', 1, 'Olufunmilayo Agbeniyi', ['Famous Falade', 'Uduak Effiong', 'Lawal Motunrayo Adeola', 'Arit Olukoya', 'Glory Adetutu Oluwaseesin']],
         ['007', 2, 'Adenike Faith', ['Talabi Oluwaseyi', 'Esther Oluwasanmi', 'Adejoke Bidemi Adeshina', 'Olaniyi Serah Bunmi', 'Egbe Victoria']],
-        ['008', 2, 'Simeon', ['Agu Jachike', 'Joseph', 'Kehinde', 'Moshood Maryam', 'Olowogaba Yetunde']],
+        ['008', 2, 'Simeon Rekedei', ['Agu Jachike', 'Joseph Whensu', 'Akanla Kehinde Clara', 'Moshood Maryam', 'Olowogaba Yetunde']],
         ['009', 2, 'Gbemisola Jaiyesimi', ['Blessing Willie', 'Kogbe Benjamin Vioh', 'Bushrah Olasode', 'Christiana', 'Victory Monjolajesu Thomas']],
     ];
 
@@ -161,6 +163,9 @@ final class CoiRegister
             if ($actorUid > 0 && $p['id'] === $actorUid) return ['ok' => false, 'error' => 'You are in the register, so another member of staff must load it.'];
         }
         $opened = 0; $reused = 0; $placed = 0; $moved = 0; $released = 0; $skipped = []; $refused = [];
+        /* The first load annuls every circle formed before the register (owner, 2026-12-28): the founding
+           circles start clean. Their records stay; anyone not placed again below is told. Later loads annul nothing. */
+        $annul = self::waiting() ? Circles::annulAll('The circles were annulled: the founding circles now come from the COI register.') : ['closed' => 0, 'people' => []];
         $ids = [];
         /* First every circle, so each Lead is in place before anyone sits under them. */
         foreach ($plan['circles'] as $c) {
@@ -202,10 +207,16 @@ final class CoiRegister
             }
         }
         Database::metaSet(self::META, gmdate('Y-m-d H:i:s'));
+        foreach ($annul['people'] as $uid) {
+            $now = Circles::placeOf($uid);
+            if ($now && $now['status'] === 'active') continue;
+            if (Circles::led($uid)) continue;
+            Circles::tell($uid, 'Your circle has been annulled', 'The circles formed before have been annulled, because the founding circles now come from the COI register. You do not need to do anything: the site places you in a circle and emails you when it does.');
+        }
         $left = count($skipped) + count($refused);
         $was = explode('|', (string) (Database::metaGet(self::PENDING) ?? ''));
         Database::metaSet(self::PENDING, $left > 0 ? $left . '|' . ((int) ($was[0] ?? 0) > 0 && !empty($was[1]) ? $was[1] : gmdate('Y-m-d H:i:s')) : '');
-        return ['ok' => true, 'opened' => $opened, 'reused' => $reused, 'placed' => $placed, 'moved' => $moved, 'released' => $released, 'skipped' => $skipped, 'refused' => $refused];
+        return ['ok' => true, 'annulled' => $annul['closed'], 'opened' => $opened, 'reused' => $reused, 'placed' => $placed, 'moved' => $moved, 'released' => $released, 'skipped' => $skipped, 'refused' => $refused];
     }
 
     /**
@@ -228,7 +239,7 @@ final class CoiRegister
             return $r;
         }
         if (class_exists('AdminAudit')) {
-            try { AdminAudit::log('mentorship', 'coi_register_load', 'COI 001-009', 'The site loaded the COI register: ' . $r['opened'] . ' opened, ' . $r['reused'] . ' reused, ' . $r['placed'] . ' placed, ' . $r['moved'] . ' moved, ' . $r['released'] . ' made room, ' . count($r['skipped']) . ' waiting for staff, ' . count($r['refused']) . ' refused', null, 'the site'); }
+            try { AdminAudit::log('mentorship', 'coi_register_load', 'COI 001-009', 'The site loaded the COI register: ' . ($r['annulled'] ?? 0) . ' earlier circles annulled, ' . $r['opened'] . ' opened, ' . $r['reused'] . ' reused, ' . $r['placed'] . ' placed, ' . $r['moved'] . ' moved, ' . $r['released'] . ' made room, ' . count($r['skipped']) . ' waiting for staff, ' . count($r['refused']) . ' refused', null, 'the site'); }
             catch (Throwable $e) { error_log('[coiregister] audit: ' . $e->getMessage()); }
         }
         $left = array_merge($r['skipped'], $r['refused']);

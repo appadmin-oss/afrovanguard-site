@@ -57,3 +57,15 @@ The owner asked for the register to load automatically, and for members not to b
 - **There is an off switch.** `circles.register_auto` (Studio > Rules, default 1) turns this off, and the register then waits for staff as before.
 - **Staff-action rules.** The load is the site's action, not a member of staff's, so there is no CSRF check and no own-record check. A staff load in the Studio keeps all four guards.
 
+## Amendment 3 (2026-12-28): the first load annuls earlier circles; full names from the People page
+
+- **Earlier circles are annulled on the first load.** The owner asked for the circles formed before the register to be annulled. The first load, by the site or by staff, closes every open circle (`Circles::annulAll`) before it opens COI 001 to 009, which now always open fresh.
+  - Members' places and their mentorships end.
+  - Pending requests are declined, and sessions still to come are cancelled.
+  - The circle's record, including sessions held and attendance, is kept.
+  - Once the founding circles are placed, anyone who had a place and is still without one is emailed. They are told their circle was annulled and that the site will place them.
+  - The annulment is audited as "the site". Later loads annul nothing.
+- **Full names.** The register document gave four people only part of their names. The live People page gives them in full: Simeon Rekedei, Joseph Whensu, Akanla Kehinde Clara and Rhodar Ojo Aduragbemi. The register now uses those names, so they match an account exactly when the account carries the same name.
+- **Not on the People page.** "Christiana" (COI 009) and "Talabi Oluwaseyi" (COI 007) aren't there, and "Temitope Adebayo" is listed twice. Staff choose these accounts in the Studio if they don't match.
+- **To undo:** annulled circles can't be reopened automatically. Staff open and place by hand.
+

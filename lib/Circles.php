@@ -457,6 +457,39 @@ final class Circles
         return ['ok' => true];
     }
 
+    /**
+     * Annul every open circle (the COI register's first load, ADR 0142 amendment 3). Members' places
+     * and their mentorships end, requests are declined, sessions still to come are cancelled, and the
+     * circle is closed. Its history (sessions held, attendance) stays. Nobody is notified here: the
+     * register tells whoever is left without a place once it has placed people again.
+     * @return array{closed:int, people:list<int>}
+     */
+    public static function annulAll(string $reason): array
+    {
+        self::ensure();
+        $db = Database::pdo(); $now = self::now();
+        $people = []; $closed = 0;
+        foreach ($db->query("SELECT * FROM circles WHERE status = 'open' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $c) {
+            $cid = (int) $c['id'];
+            $people[] = (int) $c['lead_id'];
+            foreach (self::members($cid, true) as $m) {
+                if ($m['status'] === 'pending') { $db->prepare("UPDATE circle_members SET status = 'declined', left_at = ? WHERE id = ?")->execute([$now, (int) $m['id']]); continue; }
+                self::endPlace($cid, (int) $m['user_id'], 'left', $reason, false);
+                self::closeMovesFor((int) $m['user_id'], 'Closed: the circle was annulled.');
+                $people[] = (int) $m['user_id'];
+            }
+            try { $db->prepare("UPDATE circle_sessions SET status = 'cancelled' WHERE circle_id = ? AND status = 'scheduled' AND scheduled_at > ?")->execute([$cid, $now]); } catch (Throwable $e) {}
+            $db->prepare("UPDATE circles SET status = 'closed', closed_at = ? WHERE id = ?")->execute([$now, $cid]);
+            self::emit('circle.closed', ['circle_id' => $cid]);
+            $closed++;
+        }
+        if ($closed) self::audit('circles_annul', 'all', 'The site annulled ' . $closed . ' circle' . ($closed === 1 ? '' : 's') . ' before loading the COI register.');
+        return ['closed' => $closed, 'people' => array_values(array_unique(array_filter($people)))];
+    }
+
+    /** A message to one member (email and portal), as other circle notices. */
+    public static function tell(int $uid, string $subject, string $body): void { self::notify($uid, $subject, $body); }
+
     public static function close(int $leadId, int $circleId, string $reason = ''): array
     {
         self::ensure();

@@ -26,6 +26,46 @@ final class Anthem
     ];
     public const LRC = 'assets/audio/afrovanguard-anthem.lrc';
 
+    /**
+     * Other Afrovanguard songs, shown under "More of our songs" on /anthem/:
+     * [file under the site root, title]. A song whose file is missing is not shown.
+     * To add one, put the MP3 (128 kbps is plenty) in assets/audio/ and add a line.
+     */
+    public const SONGS = [
+        ['assets/audio/the-healer-of-africa.mp3', 'The Healer of Africa'],
+    ];
+
+    /**
+     * The songs whose files exist: list of [url, title, length "m:ss" or ""].
+     * @return list<array{0:string,1:string,2:string}>
+     */
+    public static function songs(?string $root = null): array
+    {
+        $root ??= dirname(__DIR__);
+        $out = [];
+        foreach (self::SONGS as [$rel, $title]) {
+            $p = "$root/$rel";
+            if (!is_file($p) || filesize($p) <= 0) continue;
+            $out[] = ['/' . $rel . '?v=' . substr((string) md5_file($p), 0, 10), $title, self::length($p)];
+        }
+        return $out;
+    }
+
+    /** A constant-bitrate MP3's length from its first frame header, as "m:ss"; "" when unreadable. */
+    private static function length(string $path): string
+    {
+        $h = @fopen($path, 'rb'); if (!$h) return '';
+        $head = (string) fread($h, 10); $skip = 0;
+        if (str_starts_with($head, 'ID3')) $skip = 10 + ((ord($head[6]) & 0x7f) << 21 | (ord($head[7]) & 0x7f) << 14 | (ord($head[8]) & 0x7f) << 7 | (ord($head[9]) & 0x7f));
+        fseek($h, $skip); $f = (string) fread($h, 4); fclose($h);
+        if (strlen($f) < 4 || ord($f[0]) !== 0xff || (ord($f[1]) & 0xe0) !== 0xe0) return '';
+        $rates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];   // MPEG-1 layer III, kbps
+        $kbps = $rates[(ord($f[2]) >> 4) & 0x0f] ?? 0;
+        if ($kbps <= 0) return '';
+        $sec = (int) round((filesize($path) - $skip) * 8 / ($kbps * 1000));
+        return intdiv($sec, 60) . ':' . str_pad((string) ($sec % 60), 2, '0', STR_PAD_LEFT);
+    }
+
     /** @return array<string,mixed> */
     public static function content(): array
     {

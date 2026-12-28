@@ -3806,3 +3806,15 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - coiregister, generational, circles, circlenetwork, coiportal, coiactions and rules pass.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+## 2026-12-28: earlier circles annulled at the register's first load; "The Healer of Africa" on the anthem page
+
+- **Circles (ADR 0142, amendment 3):**
+  - The first register load annuls every earlier circle, keeping its record, and tells anyone left without a place.
+  - The register uses the People page's full names for Simeon, Joseph, Kehinde and Rhodar Ojo.
+  - Proof: coiregister and coiregisterauto pass together (61 checks). Each of these breaks failed checks: no annulment (9), annulling on every load (3), keeping the sessions still to come (2).
+  - generational, circles, circlenetwork, coiportal and coiactions pass.
+- **Song:**
+  - The anthem page has a "More of our songs" section, listed in `Anthem::SONGS`. Its first song is "The Healer of Africa": 5:29, 128 kbps MP3, about 5 MB, loaded only when played.
+  - Proof: anthem has 43 checks, and a wrong title fails 2. In a browser, the file serves as audio/mpeg and loads its 329 seconds, with no page errors.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+

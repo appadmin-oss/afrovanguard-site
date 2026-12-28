@@ -95,3 +95,11 @@ ck('anthem: the chorus is not set in capitals on the page or the big screen', !s
 ck('anthem: the opening is called the instrumental opening, never "Introduction"', str_contains($avanJs, "'Instrumental opening'") && !str_contains($avanJs, "'Introduction'"));
 ck('anthem: the key hints name → next line with the song on too', str_contains($avanJs, "'Space play or pause · → next line · '"));
 ck('anthem: line-end commas and full stops are left off on the big screen only', str_contains($avanJs, "replace(/[,.;:]+$/, '')") && str_contains($html, 'With love and joyful heart,'));
+
+/* ── more of our songs (owner, 2026-12-28) ──────────────────────────────── */
+$songs = Anthem::songs();
+ck('songs: The Healer of Africa is listed with its length', count($songs) >= 1 && $songs[0][1] === 'The Healer of Africa' && str_starts_with($songs[0][0], '/assets/audio/the-healer-of-africa.mp3?v=') && $songs[0][2] === '5:29');
+ck('songs: a song whose file is missing is not shown', Anthem::songs(sys_get_temp_dir() . '/no-such-site-' . random_int(1000, 9999)) === []);
+$ap = (string) file_get_contents(AV_ROOT . '/anthem/index.php');
+ck('songs: the anthem page lists them, each player named by its title, loading nothing until played', str_contains($ap, 'id="songs"') && str_contains($ap, 'aria-labelledby="avan-song-<?= $si ?>"') && str_contains($ap, 'preload="none"'));
+ck('songs: the file is a web-sized MP3', is_file(AV_ROOT . '/assets/audio/the-healer-of-africa.mp3') && filesize(AV_ROOT . '/assets/audio/the-healer-of-africa.mp3') < 6_000_000);
