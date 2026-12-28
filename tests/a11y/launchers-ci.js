@@ -34,7 +34,7 @@ const ae = pg => pg.evaluate(()=>{const a=document.activeElement;return a?(a.id|
    a page opts in with data-a11y-fab on <body>. These checks still drive it, so
    every context opts in, unless opts.noFab (the check that it is off). */
 async function ctx(b,w,h,opts={}){const c=await b.newContext({viewport:{width:w,height:h},reducedMotion:'reduce'});
- if(!opts.noFab)await c.addInitScript(()=>{new MutationObserver((m,o)=>{if(document.body){document.body.setAttribute('data-a11y-fab','');o.disconnect();}}).observe(document.documentElement,{childList:true,subtree:true});});
+ if(!opts.noFab)await c.addInitScript(()=>{new MutationObserver((m,o)=>{if(document.body){document.body.setAttribute('data-a11y-fab','');o.disconnect();}}).observe(document,{childList:true,subtree:true});});
  const ck=[]; if(!opts.noConsent)ck.push({name:'av_consent',value:'analytics%3D0',url:BASE}); if(opts.signed&&TOK)ck.push({name:'av_lms',value:TOK,url:BASE}); if(opts.a11y)ck.push({name:'av_a11y',value:opts.a11y,url:BASE}); if(ck.length)await c.addCookies(ck); return c;}
 async function go(c,p){const pg=await c.newPage();await pg.goto(BASE+p,{waitUntil:'networkidle'}).catch(()=>{});await pg.waitForTimeout(300);return pg;}
 const rect=(pg,s)=>pg.evaluate(s=>{const e=document.querySelector(s);if(!e||!e.getClientRects().length)return null;const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom}},s);
@@ -225,7 +225,7 @@ if (TOK) { // the portal's phone tab bar
   ck(`tuck ${w}: never tucked while it has focus`, !(await tucked()));
   await pg.close(); await c.close(); }
 }
-{ const c=await b.newContext({viewport:{width:1280,height:800},reducedMotion:'reduce'}); await c.addCookies([{name:'av_consent',value:'analytics%3D0',url:BASE}]); const pg=await go(c,'/');
+{ const c=await ctx(b,1280,800); const pg=await go(c,'/');
   await pg.mouse.wheel(0,600); await pg.waitForTimeout(150);
   ck('tuck: with reduced motion it fades without sliding', await pg.evaluate(()=>{const f=document.querySelector('.av-a11y-fab');return f.hasAttribute('data-tuck')&&getComputedStyle(f).transform==='none'}));
   await pg.close(); await c.close(); }

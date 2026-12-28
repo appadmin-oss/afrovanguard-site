@@ -70,6 +70,10 @@ function diff(a, b) {
     const cookies = [{ name: 'av_consent', value: 'analytics%3D0', url: BASE }];
     if (tok) cookies.push({ name: 'av_lms', value: tok, url: BASE });
     await ctx.addCookies(cookies);
+    /* The to-do pop-up opens by itself once a day when something is due (portal/todo-pop.js);
+       whether it does depends on the date and the member's courses, not on the page. Mark
+       today as seen so the snapshot is of the page. */
+    await ctx.addInitScript(() => { try { const d = new Date(), t = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2), get = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return /^tdp\..*\.day$/.test(k) ? t : get.call(this, k); }; } catch (e) {} });
     const pg = await ctx.newPage();
     await pg.goto(BASE + p, { waitUntil: 'networkidle', timeout: 60000 });
     if (tok && /\/login/.test(new URL(pg.url()).pathname)) { failures.push(name); report.push(`✗ ${name}: the session token was not accepted`); await ctx.close(); continue; }

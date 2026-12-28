@@ -1003,3 +1003,10 @@ A fairness audit looked for places where a member is penalised without being tol
 - `/gallery/` is an index of album covers; each album has its own page at `/gallery/<key>-<slug>/` with photos whole in justified rows and the full-screen viewer. Album pages are in the sitemap. ADR 0045.
 - The gallery, its albums, the partner page and every project record use the house hero (`assets/site/pagehero.css`), like About, Projects and People.
 - Tests: `tests/gallery.test.php` (album page, escaping, viewer data limited to the album, filters hidden without script, 404s). Mutations each caught: viewer leaking photo fields, filters shown without script, photos without their shape. The 301 to the one album address was checked over HTTP.
+
+## Batch CI2: CI green again after the 16 Dec work
+
+- **Pages that never finished loading.** `assets/site/avh.js` fetched `/shield.php` (ADR 0041) and never read the reply, so the browser kept the request open and `/`, `/academy/my` and `/constitution/` never went idle. It now reads the body. Checked by `tests/a11y/axe-ci.js` (those pages load again).
+- **Portal at 320px with 200% text.** "Copy the affirmation" could not wrap and pushed the Today view 84px past the screen. It wraps now (`portal/home.css`). Checked by `tests/a11y/axe-ci.js` (reflow, WCAG 1.4.10).
+- **To-do pop-up over a focused control.** When `portal/todo-pop.js` opens by itself, it now steps back to its To do button as soon as focus moves to the page, so a keyboard user's focus is never hidden under it (WCAG 2.4.11). Opened by hand (button or Alt+Shift+T) it stays. Checked by `tests/a11y/axe-ci.js` (focus not obscured).
+- **Tests brought up to date.** `tests/a11y/launchers-ci.js` opted pages in to the Accessibility button with a script that failed before `<html>` existed; it now watches `document`, and the reduced-motion check uses the same opt-in. `tests/a11y/tree-ci.js` marks today's to-do look as seen, so the portal snapshot does not depend on the date. `tests/personimpact.test.php` no longer fails when "71" happens to appear in a date or name.

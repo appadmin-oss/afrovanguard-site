@@ -10,7 +10,7 @@
     const k = 'av.pass', last = +(localStorage.getItem(k) || 0);
     if (!window.fetch || Date.now() - last < 7 * 864e5) return;
     const go = () => fetch('/shield.php', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-      .then(r => { if (r.ok) localStorage.setItem(k, String(Date.now())); }).catch(() => {});
+      .then(r => r.text().then(() => { if (r.ok) localStorage.setItem(k, String(Date.now())); })).catch(() => {});   /* read the body: a fetch left unread never finishes loading */
     (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(go);
   } catch (e) { /* storage off: avshield.js still fetches on form pages */ }
 })();

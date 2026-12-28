@@ -32,7 +32,7 @@
   var src = root.getAttribute('data-src') || '';
   var csrf = root.getAttribute('data-csrf') || '';
   var key = 'tdp.' + (root.getAttribute('data-key') || 'x') + '.';
-  var data = null, open = false, launcher = null, panel = null, live = null;
+  var data = null, open = false, selfOpen = false, launcher = null, panel = null, live = null;
   var tab = 'now', undoTimer = 0, lastDone = null, scrim = null, more = {};
   /* A section shows this many rows until asked for the rest: a short list reads, a long one is skimmed. */
   var SHOW = 5;
@@ -136,6 +136,11 @@
     panel.addEventListener('click', act);
     document.addEventListener('keydown', function (e) {
       if (e.altKey && e.shiftKey && (e.key === 'T' || e.key === 't')) { e.preventDefault(); open ? hide(true) : show(true); }
+    });
+    /* Opened by itself, it steps back to the To do button as soon as focus goes to the page:
+       a keyboard user is never left with a focused control hidden under it (WCAG 2.4.11). */
+    document.addEventListener('focusin', function (e) {
+      if (open && selfOpen && !root.contains(e.target)) hide(false);
     });
     root.hidden = false;
   }
@@ -242,13 +247,13 @@
 
   /* ── Opening and closing ───────────────────────────────────────────── */
   function show(byHand) {
-    open = true; draw(); panel.hidden = false; launcher.hidden = true; if (scrim) scrim.hidden = false;
+    open = true; selfOpen = !byHand; draw(); panel.hidden = false; launcher.hidden = true; if (scrim) scrim.hidden = false;
     store('day', today()); var nw = newest(); if (nw) store('seen', nw);
     if (byHand) { var h = panel.querySelector('#tdpH'); if (h) h.focus(); }
     else { var n = count(); say('To do: ' + n + ' thing' + (n === 1 ? '' : 's') + ' waiting. Press Alt+Shift+T to open or close the list.'); }
   }
   function hide(byHand) {
-    open = false; panel.hidden = true; if (scrim) scrim.hidden = true; launcher.hidden = !(data.sections || []).length;
+    open = false; selfOpen = false; panel.hidden = true; if (scrim) scrim.hidden = true; launcher.hidden = !(data.sections || []).length;
     if (byHand && !launcher.hidden) launcher.focus();
   }
 
