@@ -292,7 +292,9 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
     <nav class="avp-nav avn-nav" aria-label="Sections">
 <?php foreach ($nav as $group => $items): $gid = 'avnG' . preg_replace('/[^a-z]/', '', strtolower($group)); $titled = !in_array($group, PortalNav::UNTITLED, true); ?>
       <div class="avn-group" data-group="<?= e($group) ?>">
-<?php if ($titled): ?>
+<?php if ($group === 'You'): /* You (ADR 0145): the member's own row heads their account, money and growth, as Apple's System Settings does. */ ?>
+        <button type="button" class="avn-gh avn-you" aria-expanded="true" aria-controls="<?= e($gid) ?>"><span class="avn-you-av" aria-hidden="true"><?php if ($navPhoto !== ''): ?><img src="<?= e($navPhoto) ?>" alt=""><?php else: ?><?= e($pInitials) ?><?php endif; ?></span><span class="avn-you-t"><b><?= e(trim((string) $u['name'])) ?></b><small>Your account</small></span><span class="avn-sr">: your account, money and growth</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<?php elseif ($titled): ?>
         <button type="button" class="avn-gh" aria-expanded="true" aria-controls="<?= e($gid) ?>"><?= e($group) ?><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 <?php endif; ?>
         <div class="avn-items" id="<?= e($gid) ?>">
@@ -332,7 +334,6 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
     </div>
 <?php endif; ?>
     <div class="avn-foot">
-      <a href="#settings" data-view="settings" class="avn-foot-a">Settings</a>
       <a href="/accessibility/" data-a11y-open class="avn-foot-a">Accessibility</a>
       <a href="<?= e(rtrim(SITE_URL, '/')) ?>/" class="avn-foot-a">Main site ↗</a>
       <button type="button" class="avn-icon" id="portalTheme" aria-pressed="<?= $ptheme === 'dark' ? 'true' : 'false' ?>" aria-label="Dark mode" title="Dark mode">

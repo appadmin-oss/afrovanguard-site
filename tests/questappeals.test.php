@@ -151,7 +151,7 @@ ck('appeals: while an appeal is open, an overdue balance suggests no suspension'
 AvRules::resetAll('test');
 
 /* ── where it lives ── */
-ck('appeals: every account has Bills & appeals, listed under Money (ADR 0096)', PortalNav::SECTIONS['bills']['for'] === ['all'] && PortalNav::SECTIONS['bills']['group'] === 'Money');
+ck('appeals: every account has Bills & appeals, listed under You (ADR 0096, ADR 0145)', PortalNav::SECTIONS['bills']['for'] === ['all'] && PortalNav::SECTIONS['bills']['group'] === 'You');
 ck('appeals: the desk has an Appeals section, for the committee', (QuestDesk::SECTIONS['appeals'][3] ?? '') === 'decide' && is_file(AV_ROOT . '/coi/compliance/views/appeals.php'));
 $ep = (string) file_get_contents(AV_ROOT . '/coi/conduct.php');
 ck('appeals: the endpoint handles the member\'s ops and the hearing',

@@ -309,3 +309,28 @@ body.avp .chioma-root { inset-inline-end: 20px; bottom: calc(var(--avp-bottom-ui
   body.avp .avn-link { min-height:36px }
   body.avp .avn-gh { min-height:28px; margin-top:6px }
 }
+
+/* You (ADR 0145): the member's own row heads their account, money and growth. It is the
+   group's fold button, so it reads as a row, not a label: photo with the gold ring, full
+   name, "Your account". */
+body.avp .avn-gh.avn-you { gap:12px; justify-content:flex-start; min-height:56px; margin:12px 0 4px; padding:8px 12px; border-radius:12px;
+  color:var(--avn-ink); font-size:inherit; font-weight:400; background:var(--avn-card); box-shadow:0 0 0 1px var(--avn-line) }
+body.avp .avn-gh.avn-you:hover { box-shadow:0 0 0 1px var(--avn-line-2) }
+body.avp .avn-gh.avn-you > svg { margin-left:auto; color:var(--avn-muted); flex-shrink:0 }
+body.avp .avn-you-av { flex:0 0 36px; width:36px; height:36px; border-radius:50%; overflow:hidden; display:inline-flex; align-items:center; justify-content:center;
+  background:var(--avn-side); color:var(--avn-ink); font-weight:700; font-size:13px; box-shadow:0 0 0 2px var(--avn-card), 0 0 0 3.5px var(--avn-gold) }
+body.avp .avn-you-av img { width:100%; height:100%; object-fit:cover; display:block }
+body.avp .avn-you-t { display:flex; flex-direction:column; min-width:0; line-height:1.25; text-align:left }
+body.avp .avn-you-t b { font-weight:600; font-size:0.9063rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+body.avp .avn-you-t small { font-size:0.75rem; color:var(--avn-muted); white-space:nowrap }
+/* The pages under it sit a step in, so they read as the member's own. */
+body.avp .avn-group[data-group="You"] .avn-items { padding-left:8px }
+
+/* With the sidebar on screen the account row is in it, so the top bar does not repeat the photo. */
+@media (min-width: 960px) { body.avp .avn-me { display:none } }
+
+/* The foot holds the way out: Accessibility and Main site as words, dark mode and Sign out
+   as icons, on one line with no pill left behind (Settings moved under You). */
+body.avp .avn-foot { flex-wrap:nowrap; gap:2px }
+body.avp .avn-foot-a { flex:0 1 auto; padding:0 10px; background:none }
+body.avp .avn-foot .avn-icon:first-of-type { margin-left:auto }

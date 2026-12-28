@@ -30,11 +30,16 @@ final class PortalNav
     /** Group order in the sidebar. A group with nothing visible is not drawn. */
     /* You (My growth, Membership) right under Home: last, it sat below the fold on a laptop, under the pinned footer,
        so the highlighted item could not be seen (owner, 2026-12-22). */
-    public const GROUPS = ['Home', 'You', 'Work', 'Vanguard Quest', 'NextGen Vanguard', 'Money', 'Learn', 'Volunteering'];
+    public const GROUPS = ['Home', 'You', 'Work', 'Vanguard Quest', 'NextGen Vanguard', 'Learn', 'Volunteering'];
     /** A vanguard's sidebar: their programme straight after Home, everything about it in one group. */
-    public const GROUPS_NGV = ['Home', 'NextGen Vanguard', 'You', 'Vanguard Quest', 'Money', 'Learn', 'Work', 'Volunteering'];
+    public const GROUPS_NGV = ['Home', 'NextGen Vanguard', 'You', 'Vanguard Quest', 'Learn', 'Work', 'Volunteering'];
     /** In the menu's pinned footer (portal/index.php), so not listed again in a group. */
-    public const FOOT = ['settings'];
+    public const FOOT = [];
+    /**
+     * You (owner, 2026-12-28: "combine the you"): the member's account, money and growth in one
+     * group under their own name, in this order, with Settings last. It was You and Money.
+     */
+    public const YOU_ORDER = ['membership', 'wallet', 'bills', 'fines', 'requests', 'growth', 'settings'];
 
     /** The group a section sits in for this account. */
     public static function groupOf(string $id, array $ctx): string
@@ -84,14 +89,14 @@ final class PortalNav
            "Circle" and "Cycles" of Influence side by side read as the same thing twice.
            #cycles opens that page at the section (portal/avp.js SUB). */
         'cycles'      => ['group' => 'Vanguard Quest', 'label' => 'Cycles of Influence', 'for' => ['org'], 'view' => '', 'in' => 'mentorship'],
-        /* Money (ADR 0096): a member who owes or is owed looked in four places.
+        /* Money (ADR 0096, now under You, ADR 0145): a member who owes or is owed looked in four places.
            Bills, fines, the wallet and finance requests now sit together. A fine
            still counts against the Quest; only where it is listed moved. */
-        'bills'       => ['group' => 'Money', 'label' => 'Bills & appeals', 'for' => ['all'], 'view' => 'bills'],
+        'bills'       => ['group' => 'You', 'label' => 'Bills & appeals', 'for' => ['all'], 'view' => 'bills'],
         'attendance'  => ['group' => 'Vanguard Quest', 'group_ngv' => 'NextGen Vanguard', 'label' => 'Attendance & pass', 'label_ngv' => 'Attendance, pass & leave', 'for' => ['gate', 'ngv'], 'view' => 'attendance'],
         'ngv-fines'   => ['group' => 'NextGen Vanguard', 'label' => 'Fines', 'for' => ['ngv'], 'view' => 'ngv'],
         /* A member outside NGV who has been fined (NgvFines: any member can be). */
-        'fines'       => ['group' => 'Money', 'label' => 'Fines', 'for' => ['fines'], 'view' => 'fines'],
+        'fines'       => ['group' => 'You', 'label' => 'Fines', 'for' => ['fines'], 'view' => 'fines'],
 
         'ngv'         => ['group' => 'NextGen Vanguard', 'label' => 'Programme', 'for' => ['ngv'], 'view' => 'ngv'],
         /* Their year: the programme clock, milestones reached and ahead, leave,
@@ -111,11 +116,11 @@ final class PortalNav
 
         'diary'       => ['group' => 'Learn', 'label' => 'Diary', 'for' => ['all'], 'view' => 'diary'],
         /* One statement of the member's money from every ledger (lib/MemberStatement.php). */
-        'wallet'      => ['group' => 'Money', 'label' => 'Wallet', 'for' => ['all'], 'view' => 'wallet'],
+        'wallet'      => ['group' => 'You', 'label' => 'Wallet', 'for' => ['all'], 'view' => 'wallet'],
         /* The member's own goals for the year, availability and skills (lib/Aspirations, lib/MemberDetails, ADR 0060). Org members only. */
         'growth'      => ['group' => 'You', 'label' => 'My growth', 'for' => ['org'], 'view' => 'growth'],
         'membership'  => ['group' => 'You', 'label' => 'Membership', 'label_guest' => 'Account', 'for' => ['all'], 'view' => 'membership'],
-        'requests'    => ['group' => 'Money', 'label' => 'Finance requests', 'for' => ['all'], 'view' => 'requests'],
+        'requests'    => ['group' => 'You', 'label' => 'Finance requests', 'for' => ['all'], 'view' => 'requests'],
         /* Reminders, messages, a break, the People profile, your data and how the
            portal looks. They were the second half of Membership, and the menu's
            "Settings" link opened Membership (ADR 0096). */
@@ -232,6 +237,10 @@ final class PortalNav
         }
         /* A vanguard's programme group reads in the order they use it: the
            programme, their year, money, then the gate and fines. */
+        if (isset($out['You'])) {
+            $rank = array_flip(self::YOU_ORDER);
+            usort($out['You'], static fn($a, $b) => ($rank[$a[0]] ?? 99) <=> ($rank[$b[0]] ?? 99));
+        }
         if (isset($out['NextGen Vanguard'])) {
             $rank = array_flip(self::NGV_ORDER);
             usort($out['NextGen Vanguard'], static fn($a, $b) => ($rank[$a[0]] ?? 99) <=> ($rank[$b[0]] ?? 99));

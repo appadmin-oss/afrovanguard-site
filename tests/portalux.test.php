@@ -52,11 +52,11 @@ ck('portal ux: the phone tab bar keeps Chat for an org member',
    in_array('chat', array_column(PortalNav::tabs($org), 0), true));
 ck('portal ux: Community space links stay in the portal (they bounced off Team Chat)',
    str_contains((string) file_get_contents(AV_ROOT . '/lib/community_view.php'), "'/portal/' . (\$slug !== '' ? '?space=' . rawurlencode(\$slug) : '') . '#community'"));
-ck('portal ux: Money holds the wallet, bills, fines and finance requests',
-   array_column(PortalNav::groups($org + ['fines' => true])['Money'], 0) === ['bills', 'fines', 'wallet', 'requests']);
-ck('portal ux: Settings is a page of its own, and the footer link opens it',
+ck('portal ux: You holds the wallet, bills, fines and finance requests with Membership (ADR 0145)',
+   array_slice(array_column(PortalNav::groups($org + ['fines' => true])['You'], 0), 0, 5) === ['membership', 'wallet', 'bills', 'fines', 'requests']);
+ck('portal ux: Settings is a page of its own, and its link is under You',
    PortalNav::SECTIONS['settings']['view'] === 'settings' && in_array('settings', PortalNav::views($org), true)
-   && str_contains($index, '<a href="#settings" data-view="settings" class="avn-foot-a">Settings</a>'));
+   && in_array('settings', array_column(PortalNav::groups($org)['You'], 0), true));
 $moved = ['id="reminderPrefs"', 'id="engagePrefs"', 'id="breakCard"', 'id="pplCard"', 'id="privacyCard"'];
 ck('portal ux: reminders, messages, a break, the People profile and your data are on Settings, once',
    count(array_filter($moved, static fn($m) => substr_count($setV, $m) === 1 && !str_contains($memV, $m))) === count($moved)

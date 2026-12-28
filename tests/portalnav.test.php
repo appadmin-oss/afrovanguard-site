@@ -62,14 +62,15 @@ ck('portal nav: a learner sees the Quest, mentorship, learning and their account
    && PortalNav::label('membership', $guest) === 'Account');
 /* A section drawn inside another (`in`: Cycles, on the Circle of Influence page) has no entry of its own. */
 ck('portal nav: everything the account opens is listed exactly once', count($ids($all)) === count(array_filter(PortalNav::SECTIONS, static fn($s) => !isset($s['in']))) - count(PortalNav::FOOT) && count(array_unique($ids($all))) === count($ids($all)));
-ck('portal nav: the Vanguard Quest groups the Quest with mentorship and attendance; bills and fines are under Money (ADR 0096)',
+ck('portal nav: the Vanguard Quest groups the Quest with mentorship and attendance; bills and fines are under You, after Membership and the wallet (ADR 0145)',
    array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['Vanguard Quest'], 0) === ['quest', 'mentorship', 'attendance']
-   && array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['Money'], 0) === ['bills', 'fines', 'wallet', 'requests']);
+   && array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['You'], 0) === ['membership', 'wallet', 'bills', 'fines', 'requests', 'settings']
+   && !isset(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['Money']));
 ck('portal nav: a vanguard gets their own programme group straight after Home — programme, year, fees, gate, fines — and the Quest keeps the rest',
    array_slice(array_keys(PortalNav::groups($all)), 0, 2) === ['Home', 'NextGen Vanguard']
    && array_column(PortalNav::groups($all)['NextGen Vanguard'], 0) === ['ngv', 'ngv-year', 'ngv-account', 'attendance', 'ngv-fines']
    && array_column(PortalNav::groups($all)['Vanguard Quest'], 0) === ['quest', 'mentorship']
-   && array_column(PortalNav::groups($all)['Money'], 0) === ['bills', 'fines', 'wallet', 'requests']
+   && array_slice(array_column(PortalNav::groups($all)['You'], 0), 0, 5) === ['membership', 'wallet', 'bills', 'fines', 'requests']
    && PortalNav::label('attendance', $all) === 'Attendance, pass & leave');
 ck('portal nav: the gate is open to a gate-pass holder or a vanguard, and to nobody else',
    PortalNav::visible('attendance', ['gate' => true] + $guest) && PortalNav::visible('attendance', ['ngv' => true] + $guest) && !PortalNav::visible('attendance', $guest));
@@ -82,7 +83,10 @@ ck('portal nav: the phone bar is four tabs chosen by who is signed in, the fourt
 
 /* The menu as seen on a laptop (owner, 2026-12-22: "why is the nav like this"). */
 ck('portal nav: You (Membership) comes right after Home, not below the fold', PortalNav::GROUPS[1] === 'You' && array_search('You', PortalNav::GROUPS_NGV, true) <= 2);
-ck('portal nav: Settings is in the pinned footer, and only there', !in_array('settings', $ids($all), true) && str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), '<a href="#settings" data-view="settings" class="avn-foot-a">Settings</a>'));
+ck('portal nav: Settings is the last page under You, and no longer in the footer (ADR 0145)', end(array_column(PortalNav::groups($all)['You'], 0)) === 'settings' && !str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), 'class="avn-foot-a">Settings</a>'));
+ck('portal nav: You is headed by the member\'s own row, which folds the group like any heading', str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), '<button type="button" class="avn-gh avn-you" aria-expanded="true" aria-controls=')
+   && str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), '<small>Your account</small>'));
+ck('portal nav: with the sidebar on screen the top bar does not repeat the photo', str_contains((string) file_get_contents(AV_ROOT . '/portal/shell.css'), '@media (min-width: 960px) { body.avp .avn-me { display:none } }'));
 $avpJs = (string) file_get_contents(AV_ROOT . '/portal/avp.js');
 ck('portal nav: the highlighted item is scrolled into sight inside the menu, not the page', str_contains($avpJs, "cur.closest('.avn-nav')") && str_contains($avpJs, 'list.scrollTop +='));
 ck('top bar: the site search adds no second icon to a page with its own search', str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avsearch.js'), "document.querySelector('[data-search-open], [data-cmdk]')"));

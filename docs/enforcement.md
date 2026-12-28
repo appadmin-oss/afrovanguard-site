@@ -3738,3 +3738,16 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - home, portalviews, portalpages, portalnav, portalux, walletview, yearletter, coiportal, onecalendar, siteevents and the other portal tests pass.
   - Screenshots of Today, Membership, Wallet, Tasks and Settings, on desktop and phone, show no page errors.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: One You group in the portal sidebar (ADR 0145)
+
+- **What changed:**
+  - The You and Money groups are one group, headed by the member's photo, name and "Your account".
+  - Settings moved from the footer to the end of that group.
+  - The top bar no longer repeats the photo on a desktop.
+- **Staff actions:** none.
+- **Proof:**
+  - portalnav (21 checks), portalux, cfisrequests, questappeals, home, portalviews, portalpages and walletview pass.
+  - Putting Settings back in the footer, and dropping the desktop rule for the top-bar photo, each fail a check.
+  - Desktop and phone screenshots show no page errors.
+- **HawkScan:** not run (HAWK_API_KEY unset).
