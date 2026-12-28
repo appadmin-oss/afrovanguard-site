@@ -50,6 +50,12 @@ if (!$cli) {
     }
 }
 
+/* A web cron that hangs up must not kill the run half-way through a send, and the sends need longer
+   than a short host default where the host allows it. Engage stops starting new members before the
+   limit (Engage::deadline) and the next run carries on. */
+ignore_user_abort(true);
+if (function_exists('set_time_limit')) @set_time_limit(120);
+
 $max = $cli
     ? (isset($argv[1]) && ctype_digit((string) $argv[1]) ? (int) $argv[1] : 50)
     : ((isset($_GET['max']) && ctype_digit((string) $_GET['max'])) ? max(1, min(200, (int) $_GET['max'])) : 50);

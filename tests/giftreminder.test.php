@@ -80,5 +80,50 @@ for ($i = 0; $i < HolidayGift::GIFTS; $i++) {
 ck('due: not once every gift is taken', HolidayGift::left() === 0 && !Engage::giftDue($amaka, '2026-12-31', '10:00'));
 
 $db->prepare('DELETE FROM holiday_gift_claims WHERE season = ?')->execute([HolidayGift::SEASON]);
+
+/* ── The run never stops at one member (the "it stops" report, 28 December) ── */
+$r1 = $mk('Run First'); $r2 = $mk('Run Broken'); $r3 = $mk('Run Third');
+Engage::$only = [$r1, $r2, $r3];
+Engage::$now = (new DateTimeImmutable('2026-12-28 10:30:00', new DateTimeZone('Africa/Lagos')))->getTimestamp();
+HolidayGift::$stepsFor = static function (int $uid) use ($r2): array {
+    if ($uid === $r2) throw new RuntimeException('odd data for one member');
+    return [];
+};
+$t = Engage::cronTick();
+$got = static fn(int $uid): int => (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'gift' AND ref = '2026-12-28' AND user_id = $uid AND ok = 1")->fetchColumn();
+ck('run: a member whose data fails is skipped and logged as an error', $t['errors'] >= 1 && $got($r2) === 0);
+ck('run: the members after them are still reminded', $got($r1) >= 1 && $got($r3) >= 1);
+
+/* Out of time: no member is started, and the run says why. */
+HolidayGift::$stepsFor = static fn(int $uid): array => [];
+$r4 = $mk('Run Late');
+Engage::$only = [$r4];
+$saved = $_SERVER['REQUEST_TIME_FLOAT'] ?? null;
+$_SERVER['REQUEST_TIME_FLOAT'] = microtime(true) - 100000;
+$_SERVER['AV_TICK_FROM_REQUEST'] = 1;   // behave as a web request, whose clock starts with the request
+$t = Engage::cronTick();
+unset($_SERVER['AV_TICK_FROM_REQUEST']);
+ck('run: past its time it stops before starting a member, and says the next run carries on', str_starts_with((string) ($t['stopped'] ?? ''), 'time') && $got($r4) === 0);
+if ($saved === null) unset($_SERVER['REQUEST_TIME_FLOAT']); else $_SERVER['REQUEST_TIME_FLOAT'] = $saved;
+$t = Engage::cronTick();
+ck('run: the next run carries on', $got($r4) >= 1);
+$_SERVER['AV_TICK_FROM_REQUEST'] = 1;
+ck('run: on the web the deadline keeps a margin inside the host limit', Engage::deadline() <= (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true)) + max(10, ((int) ini_get('max_execution_time') ?: 120) - Engage::TICK_MARGIN) + 0.001);
+unset($_SERVER['AV_TICK_FROM_REQUEST']);
+ck('run: from the command line a long-lived process still gets a fresh window', Engage::deadline() >= microtime(true) + 10);
+
+/* A send the host killed half-way is tried again once, not never. */
+$ins = $db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, sent_at) VALUES ('gift', ?, ?, 'whatsapp', 0, 1, ?)");
+$ago = static fn(int $s): string => gmdate('Y-m-d H:i:s', Engage::nowTs() - $s);
+$ins->execute(['orph-old-' . $sfx, $r1, $ago(1200)]);
+$ins->execute(['orph-new-' . $sfx, $r1, $ago(300)]);
+$ins->execute(['orph-stale-' . $sfx, $r1, $ago(3 * 86400)]);
+Engage::retryOrphans();
+$row = static fn(string $ref): array => $db->query("SELECT code, retry_at FROM engage_sends WHERE ref = " . $db->quote($ref))->fetch(PDO::FETCH_ASSOC);
+ck('orphans: a send cut off 20 minutes ago is set to be tried again', $row('orph-old-' . $sfx)['code'] === 'orphan' && $row('orph-old-' . $sfx)['retry_at'] !== '');
+ck('orphans: one cut off 5 minutes ago may still be in flight: left alone', $row('orph-new-' . $sfx)['code'] === '');
+ck('orphans: one from days ago is left alone', $row('orph-stale-' . $sfx)['code'] === '');
+
+Engage::$only = null;
 HolidayGift::$stepsFor = null;
 Engage::$now = null;

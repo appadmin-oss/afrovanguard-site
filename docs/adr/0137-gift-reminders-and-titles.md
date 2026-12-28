@@ -32,3 +32,16 @@ In voice notes he asked for a message that opens with the season's greeting, tel
 - Nobody gets a title they did not choose. A member who wants one sets it. Others are greeted by their first name.
 - Using titles in more places is one call to `greetName` each, a choice to make message by message.
 - The reminders need the WhatsApp template that the season's greeting already uses. If WhatsApp is off, they go by email.
+
+## Amendment (2026-12-28): the run never stops at one member
+
+The owner reported that the reminders did not reach everyone: "It stops". There were two causes.
+
+- **Nothing caught a single member's error.** An error with one member (an odd number, a provider error, odd data) ended the whole run. Every run starts from the same member list, so every run after it stopped at that member too, and nobody after them was ever messaged.
+  - Fix: each member is handled inside their own `try`. An error is logged (`[engage] member N`) and counted in the run's `errors`, and the run carries on.
+- **The host cut runs off part-way.** A web cron is often cut at about 30 seconds, and each WhatsApp is a call out. A run killed mid-send left a log row (written first, to avoid double sends) with no answer, which read as finished, so that member was never sent the message.
+  - `Engage::deadline()`: no new member is started within `TICK_MARGIN` (8) seconds of the host's limit. The run reports `stopped`, and the next run carries on.
+  - `tasks/cron.php`: `ignore_user_abort(true)`, and asks for 120 seconds where the host allows it.
+  - `Engage::retryOrphans()`: a send with no answer after 15 minutes (and under two days old) is tried once more. A rare double message is better than a member never reached.
+
+This applies to every member message (affirmations, digests, broadcasts, birthdays and the season's greeting), not only the gift.

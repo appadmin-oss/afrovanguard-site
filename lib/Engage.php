@@ -57,6 +57,10 @@ final class Engage
     public const RUNWAY_DAYS = 14;            // warn the publishers below two weeks of approved declarations
     public const RESERVE_MIN = 7;             // …or below a week's worth of reserve
     public const BATCH = 200;                 // sends per cron tick, so one tick stays well inside the host's time limit
+    /** Seconds kept free at the end of a tick: no new member is started inside them, so the host never kills a send half-way. */
+    public const TICK_MARGIN = 8;
+    /** A send logged as started but never answered (the run was killed) is tried again once it is this old. */
+    public const ORPHAN_AFTER = 900;
     public const DIGEST_DAY = 'Mon';          // the digest goes out on Monday…
     public const DIGEST_AT = '09:00';         // …from 09:00 in the member's own time zone
     public const AFFIRM_DEFAULT_AT = '06:30';
@@ -961,6 +965,34 @@ final class Engage
         return $n;
     }
 
+    /**
+     * When this run must stop starting new members: the host's time limit (max_execution_time, else 120
+     * seconds) counted from the start of the web request, less TICK_MARGIN. A web cron is often cut at 30
+     * seconds, and every WhatsApp is a call out, so a long list is sent over several runs.
+     */
+    public static function deadline(): float
+    {
+        $limit = (int) ini_get('max_execution_time');
+        /* From the command line the process may be long-lived and a limit counts from when it was set:
+           a run gets its limit (or five minutes, with none) from now. */
+        if (PHP_SAPI === 'cli' && !isset($_SERVER['AV_TICK_FROM_REQUEST'])) return microtime(true) + ($limit > 0 ? max(10, $limit - self::TICK_MARGIN) : 300);
+        $start = (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
+        if ($limit <= 0) $limit = 120;
+        return $start + max(10, $limit - self::TICK_MARGIN);
+    }
+
+    /**
+     * Sends the host killed half-way: the row written before the provider was called, with no answer
+     * ever logged (ok 0, no code, no retry time). Without this they read as finished and the member is
+     * never sent that message. Each is tried again once it is ORPHAN_AFTER old and less than two days old.
+     */
+    public static function retryOrphans(): int
+    {
+        $st = Database::pdo()->prepare("UPDATE engage_sends SET code = 'orphan', retry_at = ? WHERE ok = 0 AND code = '' AND retry_at = '' AND attempts < ? AND sent_at < ? AND sent_at >= ?");
+        $st->execute([self::stamp(), EngageGuard::MAX_ATTEMPTS, gmdate('Y-m-d H:i:s', self::nowTs() - self::ORPHAN_AFTER), gmdate('Y-m-d H:i:s', self::nowTs() - 2 * 86400)]);
+        return $st->rowCount();
+    }
+
     /** Where the season's greeting goes for one member: the bell, WhatsApp to a phone, and email when WhatsApp cannot reach them. */
     public static function seasonChannels(int $uid, string $year, string $phone, string $kind = 'season'): array
     {
@@ -1095,9 +1127,17 @@ final class Engage
         EngageGuard::$emailTick = 0;
         /* Emails the mail server refused before this rule are tried again once it lets us back in. */
         try { $out['email_requeued'] = EngageGuard::requeueSmtp(); } catch (Throwable $e) {}
+        /* A send the host killed half-way (the row written, no answer logged) is tried again, once, instead of never. */
+        try { $out['orphans_retried'] = self::retryOrphans(); } catch (Throwable $e) { error_log('[engage] orphans: ' . $e->getMessage()); }
+        $deadline = self::deadline();
+        $out['errors'] = 0;
         foreach ($members as $m) {
-            if ($budget['left'] <= 0) break;
+            if ($budget['left'] <= 0) { $out['stopped'] = 'batch full: the next run carries on'; break; }
+            if (microtime(true) >= $deadline) { $out['stopped'] = 'time: the next run carries on'; break; }
             $uid = (int) $m['id'];
+            /* One member's trouble (a bad number, a provider error, odd data) is logged and skipped:
+               it must never stop the run for every member after them, tick after tick. */
+            try {
             $p = self::prefs($uid);
             $local = self::at($p['tz']);
             $day = $local->format('Y-m-d');
@@ -1191,6 +1231,10 @@ final class Engage
                 if (!self::pending('bcast', (string) $b['id'], $uid, array_values(array_intersect(array_merge(['portal'], $p['channels']), $b['channels'])))) continue;
                 $n = self::deliver('bcast', (string) $b['id'], $m, $p, EngageBroadcasts::message($b, $uid, $context(), $p), $budget, $level, $local, true);
                 $budget['left'] -= $n; $out['broadcast'] += $n; $bSent[$b['id']] = ($bSent[$b['id']] ?? 0) + $n;
+            }
+            } catch (Throwable $e) {
+                $out['errors']++;
+                error_log('[engage] member ' . $uid . ': ' . $e->getMessage());
             }
         }
         EngageBroadcasts::settle($bSent);

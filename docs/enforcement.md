@@ -3566,3 +3566,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - The Studio screen was rendered locally at desktop and phone width, with sample data, before and after, with no script errors.
   - Full suite: 18,756 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: Member messages no longer stop part-way (ADR 0137 amendment)
+
+- **The request:** "WhatsApp reminders: this does not send to everyone. It stops."
+- **Found:**
+  - One member's error ended the whole run, and every later run stopped at the same member.
+  - Web-cron runs cut off at the host's time limit left that member marked as sent forever.
+- **What changed:**
+  - `lib/Engage.php`: a per-member `try`, with `errors` and `stopped` in the run's result; `deadline()` and `TICK_MARGIN`; `retryOrphans()` and `ORPHAN_AFTER`.
+  - `tasks/cron.php`: `ignore_user_abort` and `set_time_limit(120)`.
+- **Checked:**
+  - `tests/giftreminder.test.php`: 9 new checks (a failing member is skipped and the rest are reached; out of time, nothing is started and the next run carries on; deadlines on the web and command line; orphans are retried after 15 minutes but not at 5 minutes or after days).
+  - Guards broken, and each caught: no `try` (the run dies), no deadline, no orphan retry, orphans retried too young.
+  - Full suite: 18,765 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).
