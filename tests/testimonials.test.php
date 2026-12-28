@@ -19,7 +19,7 @@ $pdo = Database::pdo();
 Testimonials::ensure();
 av_team_ensure($pdo);
 (new ReflectionMethod('AdminAudit', 'ensure'))->invoke(null);
-$sfx = bin2hex(random_bytes(4));
+$sfx = 'x' . bin2hex(random_bytes(4));   /* starts with a letter: an all-digit suffix in the text reads as a phone number and is held */
 $says = static fn(string $n) => "Working with them on the $n project changed how I lead my own team. They listened, planned with us and followed through every week ($n).";
 
 $pdo->prepare("INSERT INTO team (name, role, email, active) VALUES (?, 'Volunteer', ?, 1)")->execute(["Ngozi Tm$sfx Eze", "ngozi.$sfx@example.org"]);
