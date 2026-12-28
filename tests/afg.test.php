@@ -10,44 +10,29 @@ declare(strict_types=1);
 
 $AFG = 'https://afg.afrovanguard.org.ng';
 
-/* ── The old address redirects, by both routes ────────────────────────── */
-ck('the demo page is gone — a page that must redirect cannot also be served',
-   !is_file(AV_ROOT . '/projects/africa-gates/index.html'));
+/* ── Africa GATES has its page here again, and its own site (owner, 2026-12-28, ADR 0144) ── */
 $stub = (string) @file_get_contents(AV_ROOT . '/projects/africa-gates/index.php');
-ck('what is left there is a redirect',
-   str_contains($stub, $AFG) && str_contains($stub, '301'));
-ck('and it carries the path and the query, so a link somebody already shared '
- . 'lands on its own page over there',
-   str_contains($stub, "preg_replace('#^/?projects/africa-gates/?#'")
-   && str_contains($stub, "\$qs !== '' ? '?' . \$qs : ''"));
+ck('the page is the Expression template, not a redirect',
+   str_contains($stub, "\$PROJECT_SLUG = 'africa-gates'") && !str_contains($stub, 'Location'));
+$router = (string) @file_get_contents(AV_ROOT . '/router.php');
+ck('the dev router serves the page and sends only the deeper old addresses to the GATES site',
+   str_contains($router, "'~^/projects/africa-gates/(.+)$~'") && !str_contains($router, "'~^/projects/africa-gates/?(.*)$~'"));
+$detail = (string) @file_get_contents(AV_ROOT . '/projects/_detail.php');
+ck('the hero\'s Explore button goes to the Expression\'s own website when it has one, in a new tab, and says so',
+   str_contains($detail, "if (\$v['ctaExt'])") && (bool) preg_match('~ctaHref.*target="_blank" rel="noopener".*opens in a new tab~', $detail));
 
-$ht = (string) @file_get_contents(AV_ROOT . '/.htaccess');
-ck('.htaccess redirects the whole path',
-   str_contains($ht, 'RewriteRule ^projects/africa-gates/?(.*)$ ' . $AFG . '/$1 [R=301,L,QSA,NE]'));
-/* projects/africa-gates/ is a real directory. The guard at the top of the
-   clean-URL block stops rewriting for anything real, so a rule placed after
-   it would redirect the deeper paths and keep serving the page itself. */
-ck('and it does so ABOVE the real-file guard, or it would never fire for the '
- . 'page it is there to move',
-   strpos($ht, 'RewriteRule ^projects/africa-gates') < strpos($ht, 'RewriteCond %{REQUEST_FILENAME} -f'));
-ck('the dev router agrees, so the behaviour is not different on a laptop',
-   str_contains((string) @file_get_contents(AV_ROOT . '/router.php'), '^/projects/africa-gates/?(.*)$'));
-
-/* ── Nothing here still links to the old address ──────────────────────── */
-$bad = [];
-foreach (['*.html', '*.php'] as $glob) {
-    foreach (['', 'projects/', 'projects/sts/', 'lib/', 'db/', 'tools/'] as $dir) {
-        foreach (glob(AV_ROOT . '/' . $dir . $glob) ?: [] as $file) {
-            if (str_ends_with($file, 'projects/africa-gates/index.php')) continue;
-            $t = (string) @file_get_contents($file);
-            if (preg_match('~href="[^"]*/projects/africa-gates/?"~', $t)
-                || str_contains($t, 'cacentre.afrovanguard.org.ng/africa-gates')) {
-                $bad[] = substr($file, strlen(AV_ROOT) + 1);
-            }
-        }
-    }
+/* ── Every menu and footer goes to the page here ──────────────────────── */
+$chrome = (string) @file_get_contents(AV_ROOT . '/partials/avh-chrome.php');
+ck('the menus and footer link to /projects/africa-gates/, not away from the site',
+   substr_count($chrome, '<a href="/projects/africa-gates/">Africa GATES</a>') === 3 && !str_contains($chrome, 'href="' . $AFG . '"'));
+foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html'] as $page) {
+    $t = (string) @file_get_contents(AV_ROOT . '/' . $page);
+    ck($page . ': the menu sends Africa GATES to its page here', str_contains($t, '<a href="/projects/africa-gates/">Africa GATES</a>'));
 }
-ck('no page still links to the old Africa GATES address: ' . implode(', ', $bad), $bad === []);
+ck('no page links to the old CACENTRE address', (function () {
+    foreach (glob(AV_ROOT . '/{,projects/,lib/}*.{html,php}', GLOB_BRACE) ?: [] as $f) if (str_contains((string) file_get_contents($f), 'cacentre.afrovanguard.org.ng/africa-gates')) return false;
+    return true;
+})());
 
 /* ── The programme links that were quietly 404ing ─────────────────────────
    CACENTRE serves its programmes at /programs/<slug>. The footer pointed
@@ -64,9 +49,3 @@ ck('the other sites are named once rather than typed into every link',
    str_contains($partials, "const AV_CACENTRE_URL") && str_contains($partials, "const AV_AFG_URL")
    && str_contains($partials, 'AV_VOLUNTEER_URL = AV_CACENTRE_URL')
    && str_contains($partials, 'AV_EVENTS_URL = AV_AFG_URL'));
-
-/* ── The generated pages carry it ─────────────────────────────────────── */
-foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html'] as $page) {
-    $t = (string) @file_get_contents(AV_ROOT . '/' . $page);
-    ck($page . ': the footer sends Africa GATES to its own site', str_contains($t, $AFG));
-}

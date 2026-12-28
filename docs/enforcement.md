@@ -3701,3 +3701,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Guard breaks, each caught: too short, account sync, account number first, the number in the log, a leak into the People data, own record, blank clears.
   - Full suite: 18,875 OK across 76 files.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: Expression mandates, Africa GATES page, Lives Reached (ADR 0144)
+
+- **What changed:**
+  - Every Expression page has a Mandate section from the Seven Expressions brief (`lib/ExpressionMandate.php`). Weekly meetings and minutes stay off the public pages.
+  - The hero button reads "Explore …", not "Register free". Africa GATES has its page here again, and its Explore button opens afg.afrovanguard.org.ng.
+  - Lives Reached is the Expressions' reach added up (`lib/ExpressionReach.php`, `tools/stamp-reach.php`): 12,000+.
+  - School Storm corrected to 3,000 (2023) and 2,000 (2024): `PastWork::FIX_COUNTS`, migration 0077.
+- **Staff actions:** none new. The seed correction runs in a migration, changes only rows that still hold the old number, and is audited as `project_fix_seed`.
+- **Proof:**
+  - `tests/expressionreach.test.php` (54 checks), plus updated `projects`, `afg` and `expressionhero` tests.
+  - Guard breaks, each caught: seeded records counted twice, a staff-edited count overwritten, a page figure left unstamped, meetings in the public copy, general work counted as Expression reach.
+  - Full suite: 18,934 checks across 77 files; one failure (the ADR heading format) fixed after the run, and the affected tests rerun clean.
+- **Not committed:** `.htaccess` still sends all of `/projects/africa-gates/` to the GATES site; the owner changes it on the host.
+- **HawkScan:** not run (HAWK_API_KEY unset).

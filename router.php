@@ -85,10 +85,9 @@ if ($uri !== '/' && is_dir($path) && is_file(rtrim($path, '/') . '/index.php')) 
     return true;
 }
 
-// Africa GATES moved to its own site. Before the static-file branch above?
-// No — that branch already ran, and projects/africa-gates/ now holds only a
-// redirect of its own, so both paths agree. This catches the deeper URLs.
-if (preg_match('~^/projects/africa-gates/?(.*)$~', $uri, $m)) {
+// Africa GATES has its own site, and its page here again (ADR 0144): /projects/africa-gates/
+// is served above; the deeper addresses the old site used go to the new one.
+if (preg_match('~^/projects/africa-gates/(.+)$~', $uri, $m)) {
     $qs = $_SERVER['QUERY_STRING'] ?? '';
     header('Location: https://afg.afrovanguard.org.ng/' . $m[1] . ($qs ? '?' . $qs : ''), true, 301);
     return true;

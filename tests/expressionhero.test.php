@@ -42,7 +42,7 @@ $narrow = $mk(ExpressionHero::MIN_WIDTH - 1); $wide = $mk(2000);
 
 /* ── Refusals: each changes nothing and logs nothing ── */
 $setA = $audits('expression_hero_set');
-ck('expressionhero: an expression with no page here is refused', ExpressionHero::set($pdo, 'africa-gates', ['headline' => 'x'], $staff)['code'] === 'not_found');
+ck('expressionhero: a programme that is not an expression is refused', ExpressionHero::set($pdo, 'ngg', ['headline' => 'x'], $staff)['code'] === 'not_found');
 ck('expressionhero: …as is a made-up one', ExpressionHero::set($pdo, 'nope-' . bin2hex(random_bytes(2)), ['headline' => 'x'], $staff)['code'] === 'not_found');
 foreach (['javascript:alert(1)', '//evil.example/x.jpg', 'http://plain.example/x.jpg', '/x.jpg" onerror="x', 'data:image/png;base64,AAAA',
           "/x.jpg'onerror=alert(1)", '/a\\b.jpg', '/x`y.jpg'] as $bad) {

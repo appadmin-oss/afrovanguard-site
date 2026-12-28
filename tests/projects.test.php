@@ -30,18 +30,23 @@ foreach ($all as $slug => $p) {
         ck("projects: $slug has no detail view here", avpj_view($all, $slug) === null);
     }
 }
-ck('projects: Africa GATES keeps its external site',
-   $all['africa-gates']['href'] === 'https://afg.afrovanguard.org.ng' && $all['africa-gates']['ext']);
+ck('projects: Africa GATES has its page here and names its own site for the hero (owner, 2026-12-28)',
+   $all['africa-gates']['href'] === '/projects/africa-gates/' && !$all['africa-gates']['ext'] && $all['africa-gates']['local']
+   && ($all['africa-gates']['site'][0] ?? '') === 'https://afg.afrovanguard.org.ng');
 ck('projects: an unknown slug has no view', avpj_view($all, 'nope') === null);
 
 /* projectVals(): selective entry changes the facts, step 1 and the CTA. */
 $open = avpj_view($all, 'sts');
 $sel  = avpj_view($all, 'kap');
-ck('projects: open entry → Register free, Open registration',
-   $open['cta'] === 'Register free' && $open['facts'][2] === ['Entry', 'Open registration'] && $open['steps'][0][0] === 'Register');
+ck('projects: the hero explores the Expression; nothing says Register (an Expression is not a course)',
+   $open['cta'] === 'Explore STS' && $open['ctaHref'] === '#avpj-mandate' && !$open['ctaExt']
+   && $open['facts'][2] === ['Entry', 'Open to all'] && $open['steps'][0][0] === 'Sign up' && $open['joinCta'] === 'Join as a volunteer'
+   && !preg_match('/regist/i', json_encode($open)));
+ck('projects: an Expression with its own website explores that site from the hero',
+   ($gv = avpj_view($all, 'africa-gates'))['cta'] === 'Explore Africa GATES' && $gv['ctaHref'] === 'https://afg.afrovanguard.org.ng' && $gv['ctaExt']);
 ck('projects: selective entry → Apply now, Application',
-   $sel['cta'] === 'Apply now' && $sel['facts'][2] === ['Entry', 'Application'] && $sel['steps'][0][0] === 'Apply');
-ck('projects: a local project’s CTA goes to the volunteer form', $open['ctaHref'] === AVPJ_VOLUNTEER_URL);
+   $sel['joinCta'] === 'Apply to join' && $sel['cta'] === 'Explore KAP' && $sel['facts'][2] === ['Entry', 'Application'] && $sel['steps'][0][0] === 'Apply');
+ck('projects: joining goes to the volunteer form', $open['joinHref'] === AVPJ_VOLUNTEER_URL);
 ck('projects: other projects are the first three that are not this one',
    array_keys($open['others']) === ['techhome', 'mediapro', 'kap']
    && array_keys(avpj_view($all, 'techhome')['others']) === ['sts', 'mediapro', 'kap']);
@@ -62,8 +67,8 @@ ck('projects index: no-JS shows every program (filters hidden, no card pre-hidde
    && !str_contains($idx, 'class="avpj-prog" hidden'));
 
 /* Appeals may only be filed against a programme whose page can show them. */
-ck('appeals: external programmes are not offered',
-   !isset(Appeals::projects()['africa-gates']) && !isset(Appeals::projects()['ngg']) && isset(Appeals::projects()['sts']));
+ck('appeals: only Expressions with a page here are offered (Africa GATES has one again)',
+   isset(Appeals::projects()['africa-gates']) && !isset(Appeals::projects()['ngg']) && isset(Appeals::projects()['sts']));
 
 /* The STS pages this site still serves (the rest is sts.afrovanguard.org.ng). */
 ck('projects: the STS sub-pages are untouched',
@@ -82,7 +87,7 @@ ck('projects: the record-strip rules reach only the detail page <dl>',
 $home = (string) @file_get_contents(AV_ROOT . '/index.html');
 $progs = preg_match('~<section id="programs".*?</section>~s', $home, $pm) ? $pm[0] : '';
 preg_match_all('~<a class="avh-(?:feature|card)"[^>]*href="([^"]+)"~', $progs, $hm);
-$want = ['/projects/sts/', '/projects/techhome/', 'https://afg.afrovanguard.org.ng', '/projects/mediapro/',
+$want = ['/projects/sts/', '/projects/techhome/', '/projects/africa-gates/', '/projects/mediapro/',
          '/projects/kap/', '/projects/bec/', '/projects/career-hub/'];
 $got = $hm[1]; sort($got); sort($want);
 ck('projects: the homepage shows the seven projects, each linking to its own page', $got === $want);

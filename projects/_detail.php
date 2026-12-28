@@ -47,6 +47,7 @@ $jsonld = ['@context' => 'https://schema.org', '@graph' => [
     ]),
 ]];
 
+$mandate = ExpressionMandate::of($slug);
 $appeals = class_exists('Appeals') ? Appeals::forProject($slug, 3) : [];
 /* The work under this initiative: its published project records (ADR 0042). */
 $work = []; $workTotals = null;
@@ -84,6 +85,7 @@ if ($partners) $stats[] = [number_format(count($partners)), count($partners) ===
 /* On this page: only the sections that are there. */
 $jump = array_filter([
     'avpj-about' => 'Overview',
+    'avpj-mandate' => $mandate ? 'Mandate' : '',
     'the-work' => 'Projects',
     'avpj-programmes' => $v['programmes'] ? 'Programmes' : '',
     'avpj-team' => $team ? 'Team' : '',
@@ -155,10 +157,12 @@ if (function_exists('send_security_headers')) send_security_headers('public');
       <h1><?= e($hero['headline']) ?></h1>
       <p class="avpj-hero-d"><?= e($hero['intro']) ?></p>
       <div class="avpj-btns">
-        <a class="avpj-btn avpj-btn--gold" href="<?= e($v['ctaHref']) ?>" target="_blank" rel="noopener"><?= e($v['cta']) ?> →<span class="av-sr"> (opens in a new tab)</span></a>
-        <a class="avpj-btn avpj-btn--glass" href="/donate.html">Fund this expression</a>
+<?php if ($v['ctaExt']): ?>        <a class="avpj-btn avpj-btn--gold" href="<?= e($v['ctaHref']) ?>" target="_blank" rel="noopener"><?= e($v['cta']) ?> <span aria-hidden="true">↗</span><span class="av-sr"> (its own website, opens in a new tab)</span></a>
+<?php else: ?>        <a class="avpj-btn avpj-btn--gold" href="<?= e($v['ctaHref']) ?>"><?= e($v['cta']) ?> <span aria-hidden="true">→</span></a>
+<?php endif; ?>        <a class="avpj-btn avpj-btn--glass" href="/donate.html">Fund this expression</a>
       </div>
-    </div>
+<?php if ($v['ctaExt']): ?>      <p class="avpj-hero-site"><span class="avpj-hero-site-d"><?= e($P['site'][1]) ?></span></p>
+<?php endif; ?>    </div>
   </div>
 </header>
 
@@ -199,6 +203,62 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     </aside>
   </div>
 </section>
+
+<?php if ($mandate): /* What this Expression is for, from the Seven Expressions brief (lib/ExpressionMandate.php, ADR 0144). */
+  $parts = ExpressionMandate::parts(avpj_projects()); ?>
+<section class="avpj-sec avh-pad avpj-man" id="avpj-mandate" aria-labelledby="avpj-man-h">
+  <div class="avpj-wrap">
+    <div class="avpj-man-top">
+      <div class="avpj-man-intro">
+        <p class="avpj-eyebrow">Mandate</p>
+        <h2 class="avpj-h3" id="avpj-man-h">What <?= e($P['abbr']) ?> is for</h2>
+        <p class="avpj-man-lead"><?= e($mandate['mandate']) ?></p>
+<?php if ($mandate['measure'] !== ''): ?>        <p class="avpj-man-measure"><?= e($mandate['measure']) ?></p>
+<?php endif; ?>      </div>
+      <aside class="avpj-man-goal" aria-label="<?= e($P['abbr']) ?> in 2027">
+        <p class="avpj-man-k">In 2027</p>
+<?php if ($mandate['target']): [$tn, $tw, $tp] = $mandate['target']; ?>        <p class="avpj-man-n av-num"><?= e($tn) ?></p>
+        <p class="avpj-man-w"><strong><?= e($tw) ?></strong> <?= e($tp) ?></p>
+        <p class="avpj-man-p"><?= e($P['abbr']) ?> <?= e($mandate['part']) ?>: this is its target for the year.</p>
+<?php else: ?>        <p class="avpj-man-w avpj-man-w--big"><?= e($P['abbr']) ?> <?= e($mandate['part']) ?>.</p>
+        <p class="avpj-man-p">Its part in what the seven Expressions set out to do together.</p>
+<?php endif; ?>      </aside>
+    </div>
+    <div class="avpj-man-block">
+      <h3 class="avpj-man-h">What it is responsible for</h3>
+      <ol class="avpj-man-does">
+<?php foreach ($mandate['does'] as [$dt, $dd]): ?>        <li><b><?= e($dt) ?></b><span><?= e($dd) ?></span></li>
+<?php endforeach; ?>      </ol>
+    </div>
+    <div class="avpj-man-block">
+      <h3 class="avpj-man-h">Projects and programmes</h3>
+      <div class="avpj-man-groups">
+<?php foreach ($mandate['groups'] as [$gn, $gd, $gl]): ?>        <div class="avpj-man-group">
+          <h4><?= e($gn) ?></h4>
+          <p><?= e($gd) ?></p>
+          <ul>
+<?php foreach ($gl as $rn): $rl = ExpressionMandate::LINKS[$rn] ?? ''; $rx = preg_match('~^https?://~', $rl) === 1; ?>            <li><?php if ($rl !== ''): ?><a href="<?= e($rl) ?>"<?= $rx ? ' target="_blank" rel="noopener"' : '' ?>><?= e($rn) ?><?= $rx ? ' <span aria-hidden="true">↗</span><span class="av-sr"> (opens in a new tab)</span>' : ' <span aria-hidden="true">→</span>' ?></a><?php else: ?><?= e($rn) ?><?php endif; ?></li>
+<?php endforeach; ?>          </ul>
+        </div>
+<?php endforeach; ?>      </div>
+    </div>
+    <div class="avpj-man-inst">
+      <h3 class="avpj-man-h">One of seven Expressions</h3>
+      <p class="avpj-man-inst-d"><?= e(ExpressionMandate::IDEA) ?> In 2027 each has its part:</p>
+      <ul class="avpj-man-seven" aria-label="Each Expression's part in 2027">
+<?php foreach ($parts as $ps => [$pa, $pp, $ph]): ?>        <li<?= $ps === $slug ? ' class="is-here" aria-current="page"' : '' ?>><?php if ($ps !== $slug && $ph !== ''): ?><a href="<?= e($ph) ?>"><b><?= e($pa) ?></b><span><?= e($pp) ?></span></a><?php else: ?><b><?= e($pa) ?></b><span><?= e($pp) ?></span><?php endif; ?></li>
+<?php endforeach; ?>      </ul>
+      <details class="avpj-man-owes">
+        <summary>What every Expression answers for</summary>
+        <ul>
+<?php foreach (ExpressionMandate::OWES as $o): ?>          <li><?= e($o) ?></li>
+<?php endforeach; ?>        </ul>
+      </details>
+      <p class="avpj-man-close"><?= e(ExpressionMandate::CLOSE) ?></p>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
 
 <?php /* The work under this initiative: its published project records (ADR 0042, records.css .rc).
    Second on the page, straight after the overview (ADR 0078): it is what people come for. */ ?>
@@ -319,7 +379,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avpj-join-head">
       <div class="avpj-eyebrow">How to join</div>
       <h2 class="avpj-h2" id="avpj-join-h">From first step to Vanguard</h2>
-      <div class="avpj-btns"><a class="avpj-btn" href="<?= e($v['ctaHref']) ?>" target="_blank" rel="noopener"><?= e($v['cta']) ?> →<span class="av-sr"> (opens in a new tab)</span></a></div>
+      <div class="avpj-btns"><a class="avpj-btn" href="<?= e($v['joinHref']) ?>" target="_blank" rel="noopener"><?= e($v['joinCta']) ?> →<span class="av-sr"> (opens in a new tab)</span></a></div>
     </div>
     <ol class="avpj-steps">
 <?php foreach ($v['steps'] as $i => [$t, $d]): ?>      <li><span class="avpj-step-n" aria-hidden="true"><?= $i + 1 ?></span><div><h3><?= e($t) ?></h3><p><?= e($d) ?></p></div></li>

@@ -55,13 +55,19 @@ final class PastWork
     /** People counted at a seeded event that first had no number: [project title => count]. */
     public const COUNTS = ['2025 Alimosho Summer School' => 86, '2025 BEC employability training' => 50];
 
+    /** Seeded counts that were wrong, corrected only while staff have not changed them: [project title => [was, now]] (owner, 2026-12-28). */
+    public const FIX_COUNTS = ['2023 Alimosho School Storm' => [30000, 3000], '2024 Alimosho School Storm' => [32000, 2000]];
+
     public const OLD_TEXT = [
         'summary' => [
             'A summit for local businesses on 17 December 2022 at Lagos Theatre, Igando, with mentoring, grants and loans.' => 'A summit for local businesses on 17 December 2022 at Lagos Theatre, Igando.',
             /* The report's own bookkeeping, not something a reader needs. */
             ' The report puts the year\'s reach at about 966 people.' => ' About 966 people took part.',
             ' The report counts 20 start-ups on its year page and 80 in its timeline. Financial management training came from Dr Famodun of Damns Consulting.' => ' Twenty start-ups took part, with financial management training from Damns Consulting.',
-            ' The report counts more than 30,000 students reached.' => ' More than 30,000 students were reached.',
+            ' The report counts more than 30,000 students reached.' => ' More than 3,000 students were reached.',
+            /* School Storm reached about 3,000 students in 2023 and 2,000 in 2024 (owner, 2026-12-28), not 30,000 and 32,000. */
+            ' More than 30,000 students were reached.' => ' More than 3,000 students were reached.',
+            'reaching more than 32,000 students.' => 'reaching more than 2,000 students.',
             /* 2025 rows, filled in from the 2025 Afrovanguard Impact Report (migration 0043). */
             'The Summer School stretched to four centres across Alimosho, with art, tech and media skills for children.' => 'The Summer School grew to four centres: Alagbado Junior Grammar School, Olorunfunmi Junior Grammar School, Alimosho Senior Grammar School and Orisumbare Senior Secondary School. 86 children trained in music, art, coding, graphics, catering and crafts, taught in part by NGG alumni and MediaPro and Techome graduates.',
             'The Ogidi Ọmọ concert, showing the talent developed through Street-To-Stardom and the Summer School.' => 'The Ogidi Ọmọ concert, “Dream Big or Die Small”, closed the 2025 Summer School: the students performed and showed what they had learnt, with a panel session.',
@@ -124,14 +130,14 @@ final class PastWork
             'Supported 500 businesses online through the Alimosho Online Market.'],
         [2023, 'Alimosho Business Hangout', 'bec', 'meeting', 45,
             'The Alimosho Business Hangout brought 45 start-ups together to meet and learn from one another.'],
-        [2023, 'Alimosho School Storm', 'sts', 'outreach', 30000,
-            'Street-To-Stardom\'s outreach to public schools in Alimosho, encouraging students to pursue their talents. Schools visited include Community Junior Grammar School, Akowonjo, Alimosho Grammar School and Sasa Community Senior High School. More than 30,000 students were reached.',
+        [2023, 'Alimosho School Storm', 'sts', 'outreach', 3000,
+            'Street-To-Stardom\'s outreach to public schools in Alimosho, encouraging students to pursue their talents. Schools visited include Community Junior Grammar School, Akowonjo, Alimosho Grammar School and Sasa Community Senior High School. More than 3,000 students were reached.',
             ['partners' => [['Community Junior Grammar School, Akowonjo', 'school', 'Hosted a School Storm visit'], ['Alimosho Grammar School', 'school', 'Hosted a School Storm visit'],
                 ['Sasa Community Senior High School', 'school', 'Hosted a School Storm visit']]]],
         [2023, 'Alimosho Summer School', 'sts', 'workshop', 150,
             'The first Alimosho Summer School, at Egbeda and Ikotun: more than 150 children trained in art, tech and media skills.'],
-        [2024, 'Alimosho School Storm', 'sts', 'outreach', 32000,
-            'School Storm returned to ten public secondary schools in Alimosho, with the approval of the Lagos State Ministry of Education, reaching more than 32,000 students.',
+        [2024, 'Alimosho School Storm', 'sts', 'outreach', 2000,
+            'School Storm returned to ten public secondary schools in Alimosho, with the approval of the Lagos State Ministry of Education, reaching more than 2,000 students.',
             ['partners' => [['Lagos State Ministry of Education, District 1', 'government', 'Approved the outreach to its schools']]]],
         [2024, 'Alimosho Summer School', 'sts', 'workshop', 250,
             'Four weeks of art, tech and media skills at Alimosho Junior Grammar School and Ikotun Senior High School: more than 250 children trained.'],
@@ -323,6 +329,15 @@ final class PastWork
                 $u = $pdo->prepare('UPDATE work_project_events SET attendance = ? WHERE attendance = 0 AND created_by = 0 AND project_id IN (SELECT id FROM work_projects WHERE title = ? AND created_by = 0)');
                 $u->execute([$n, $title]);
                 $changed += $u->rowCount();
+            }
+            foreach (self::FIX_COUNTS as $title => [$was, $now]) {
+                $u = $pdo->prepare('UPDATE work_project_events SET attendance = ? WHERE attendance = ? AND created_by = 0 AND project_id IN (SELECT id FROM work_projects WHERE title = ? AND created_by = 0)');
+                $u->execute([$now, $was, $title]);
+                if ($u->rowCount()) {
+                    $changed += $u->rowCount();
+                    $pid = $pdo->prepare('SELECT id FROM work_projects WHERE title = ? AND created_by = 0'); $pid->execute([$title]);
+                    foreach ($pid->fetchAll(PDO::FETCH_COLUMN) ?: [] as $id) WorkProjects::audit('project_fix_seed', (int) $id, 'Reach corrected from ' . number_format($was) . ' to ' . number_format($now), 0);
+                }
             }
             foreach (self::OLD_TEXT['summary'] as $old => $new) {
                 $q = $pdo->prepare('SELECT id, summary FROM work_projects WHERE created_by = 0 AND summary LIKE ?');

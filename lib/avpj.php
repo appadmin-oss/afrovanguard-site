@@ -97,18 +97,23 @@ function avpj_view(array $all, string $slug): ?array
         'facts'   => [
             ['Category', $p['cat']],
             ['Status', $p['status']],
-            ['Entry', $sel ? 'Application' : 'Open registration'],
+            ['Entry', $sel ? 'Application' : 'Open to all'],
             ['Base', 'Alimosho, Lagos'],
         ],
         'steps'   => [
-            [$sel ? 'Apply' : 'Register', $sel
+            [$sel ? 'Apply' : 'Sign up', $sel
                 ? 'Submit a short application. We look for a real wish to lead and to serve.'
-                : 'Registration is open and most places are free.'],
+                : 'Tell us who you are and where you want to serve. Anyone can join.'],
             ['Show up', 'Join sessions at a CACENTRE with mentors who are doing the work themselves.'],
             ['Grow into a Vanguard', 'Build real skills and character, then come back to mentor the next group.'],
         ],
-        'cta'     => $sel ? 'Apply now' : 'Register free',
-        'ctaHref' => !empty($p['ext']) ? $p['href'] : AVPJ_VOLUNTEER_URL,
+        /* The hero's first button explores the Expression: its own website when it has one, otherwise
+           its mandate on this page. An Expression is not a course, so nothing here says "Register" (owner, 2026-12-28). */
+        'cta'     => 'Explore ' . (!empty($p['site']) ? $p['name'] : $p['abbr']),
+        'ctaHref' => !empty($p['site']) ? (string) $p['site'][0] : '#avpj-mandate',
+        'ctaExt'  => !empty($p['site']),
+        'joinCta' => $sel ? 'Apply to join' : 'Join as a volunteer',
+        'joinHref' => !empty($p['ext']) ? $p['href'] : AVPJ_VOLUNTEER_URL,
         'gallery' => $gallery,
         'others'  => $others,
         'programmes' => $p['programmes'] ?? [],

@@ -93,7 +93,7 @@ $heroB = '/Images/culture1.png';
       <ul class="pp-facts">
         <li><b>9</b>years of work, since 2017</li>
         <li><b>7</b>expressions, most of them free to join</li>
-        <li><b>10,000+</b>young lives reached <small>Our estimate, all projects combined</small></li>
+        <li><b><?= htmlspecialchars(ExpressionReach::label(ExpressionReach::total()), ENT_QUOTES) ?></b>lives reached <small>Across the seven Expressions, from the impact reports and published records</small></li>
 <?php if ($ledger['projects'] > 0): ?>
         <li class="pp-counted"><b data-count="<?= (int) $ledger['projects'] ?>"><?= $n($ledger['projects']) ?></b><?= $ledger['projects'] === 1 ? 'project' : 'projects' ?> on the public record <small>Counted from published records</small></li>
 <?php if ($ledger['reached'] > 0): ?>        <li class="pp-counted"><b data-count="<?= (int) $ledger['reached'] ?>"><?= $n($ledger['reached']) ?></b>people came to their events <small>Counted from published records</small></li>

@@ -214,9 +214,9 @@ final class ImpactReports
     private static function links(?PDO $pdo): array
     {
         static $memo = null;
+        if (!$pdo) return [];   /* no database, no links: and nothing cached, so a later call with one still finds them */
         if ($memo !== null) return $memo;
         $memo = [];
-        if (!$pdo) return $memo;
         try {
             PublicProjects::ensure();
             foreach ($pdo->query("SELECT p.id, p.title FROM work_projects p JOIN work_project_public x ON x.project_id = p.id WHERE x.state = 'published' AND p.status <> 'archived'")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
