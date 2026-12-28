@@ -3802,7 +3802,7 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - `circles.register_auto` turns this off.
 - **Staff actions:** none new. The site's own load is audited as "the site". The staff load keeps its CSRF check, management-only capability, own-record refusal and audit.
 - **Proof:**
-  - coiregisterauto: 16 checks. Each of these was broken in turn and failed checks: no hold (3), placing part matches (5), the old wording (3), no automatic load (4).
+  - coiregisterauto: 15 checks. Each of these was broken in turn and failed checks: no hold (3), placing part matches (5), the old wording (3), no automatic load (4).
   - coiregister, generational, circles, circlenetwork, coiportal, coiactions and rules pass.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
