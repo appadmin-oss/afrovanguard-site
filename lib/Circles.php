@@ -784,7 +784,7 @@ final class Circles
             $led[$lid] = ($led[$lid] ?? 0) + 1;
             $leadOf['c' . (int) $c['id']] = $lid;
             /* An existing Lead with no seat in a circle somebody else leads is waiting too: the line breaks at them. */
-            if ($c['segment'] === $segment && !isset($pool[$lid]) && !self::isTop($lid) && !self::heldFromAbove($lid) && !self::placeOf($lid)) $pool[$lid] = $person($lid, (string) $c['lead_name']);
+            if ($c['segment'] === $segment && !isset($pool[$lid]) && !self::isTop($lid) && !self::isPatron($lid) && !self::heldFromAbove($lid) && !self::placeOf($lid)) $pool[$lid] = $person($lid, (string) $c['lead_name']);
         }
         foreach ($pdo->query("SELECT m.user_id, m.circle_id FROM circle_members m JOIN circles c ON c.id = m.circle_id WHERE m.status = 'active' AND c.status = 'open'")->fetchAll(PDO::FETCH_NUM) ?: [] as [$u, $c]) $memberOf[(int) $u] = 'c' . (int) $c;
 
@@ -837,6 +837,7 @@ final class Circles
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $i => $m) {
             $id = (int) $m['user_id'];
             if ($id === $actorUid || Mentorship::segmentOf($id) !== $segment || ($led[$id] ?? 0) >= $maxLed) continue;   // staff never make themselves a Lead
+            if ($gm && self::isPatron($id)) continue;   // patrons stand outside the circles (ADR 0142)
             $cands[] = $person($id, (string) $m['name']) + ['at' => $i];
         }
         usort($cands, static fn($a, $b) => [$b['rank'], $a['at']] <=> [$a['rank'], $b['at']]);
@@ -935,6 +936,33 @@ final class Circles
      * elevated roles) in the pool, not in or waiting for a circle, not leading
      * one. Each row lists the open circles with a seat that would take them (fits()).
      */
+    /**
+     * Patrons stand outside the circles (ADR 0142): an active People-page row with the
+     * Patron tier whose email is this account. The site never places them or makes them
+     * a Lead; staff may still place one by hand.
+     */
+    private static ?array $patronEmails = null;
+
+    public static function isPatron(int $uid): bool
+    {
+        $emails = &self::$patronEmails;
+        if ($emails === null) {
+            $emails = [];
+            try {
+                foreach (Database::pdo()->query("SELECT LOWER(TRIM(email)) FROM team WHERE active = 1 AND tier = 'patron' AND email IS NOT NULL AND email <> ''")->fetchAll(PDO::FETCH_COLUMN) ?: [] as $e) $emails[(string) $e] = true;
+            } catch (Throwable $e) { $emails = []; }
+        }
+        if (!$emails) return false;
+        $st = Database::pdo()->prepare('SELECT LOWER(TRIM(email)) FROM lms_users WHERE id = ?'); $st->execute([$uid]);
+        return isset($emails[(string) $st->fetchColumn()]);
+    }
+
+    /** Forget the cached patron list (tests, and after the People page changes in the same request). */
+    public static function patronsChanged(): void
+    {
+        self::$patronEmails = null;
+    }
+
     public static function unplaced(string $segment, int $limit = 200): array
     {
         self::ensure();
@@ -954,6 +982,7 @@ final class Circles
             if ((LmsAuth::isOrgEmail((string) $u['email']) ? 'org' : 'external') !== $segment) continue;
             $lv = Levels::of((int) $u['id']);
             if (self::isTop((int) $u['id'])) continue;   /* nobody is above them: they lead, they are never waiting */
+            if (self::isPatron((int) $u['id'])) continue; /* patrons stand outside the circles (ADR 0142) */
             $out[] = ['id' => (int) $u['id'], 'name' => (string) $u['name'], 'email' => (string) $u['email'], 'level' => $lv, 'level_label' => Levels::labelOf($lv),
                       'since' => substr((string) $u['created_at'], 0, 10),
                       'circles_with_seats' => array_values(array_map(static fn($x) => $x[0], array_filter($seats, static fn($x) => self::fits($x[1], $lv))))];

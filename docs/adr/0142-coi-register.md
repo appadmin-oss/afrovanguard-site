@@ -27,6 +27,16 @@ The organisation set out its founding circles in the Generational COI document (
 
 ## Consequences
 
-- The register's PCD approval rule for new Leads is replaced by ADR 0141: every member leads the next generation. Omolola and Olajumoke are placed as listed. The four patrons aren't in the register; under the compulsory rule, the daily run places them like everyone else.
+- The register's PCD approval rule for new Leads is replaced by ADR 0141: every member leads the next generation. Omolola and Olajumoke are placed as listed. The four patrons aren't in the register.
 - The site's generation numbers start at 1, so the register's Generation 0 shows as Generation 1.
 - To change the founding circles later, staff place, move or hand over in the Studio as usual. The register is a one-time load, not a constraint.
+
+## Amendment 1 (2026-12-28): patrons stand outside the circles
+
+The team confirmed that patrons are kept out of circles.
+
+- A patron is an account whose email is on an active People-page row with the Patron tier (`Circles::isPatron`). The team register links that email.
+- The site never places a patron and never makes one a Lead, even an approved mentor.
+- Their COI onboarding shows only the profile and the charter steps, and the COI page tells them they stand outside the circles.
+- Staff can still place a patron by hand if one asks to join.
+- A patron with no email on the People page isn't recognised, so link the row's email for each patron.

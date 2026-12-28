@@ -3670,3 +3670,16 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Guard breaks, each caught: exact duplicates guessed, a part match guessed among several, own-record, twice refused, making room, skipping unresolved names, loading twice, the daily wait, dropping "Van.".
   - Full suite: 18,875 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: Patrons stand outside the circles (ADR 0142, amendment 1)
+
+- **What changed:**
+  - The daily run never places a patron or makes one a Lead.
+  - A patron's COI onboarding shows only the profile and charter steps.
+  - The COI page tells patrons they stand outside the circles.
+  - A patron is identified by their email on the People page's Patron row.
+- **Proof:**
+  - `tests/coiregister.test.php`: 41 checks, 7 of them new.
+  - Guard breaks, each caught: patrons waiting to be placed, patrons made Lead, patron onboarding, email letter case.
+  - Full suite: 18,884 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

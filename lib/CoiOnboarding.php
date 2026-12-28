@@ -148,7 +148,7 @@ final class CoiOnboarding
                 '/portal/#coi-welcome', 'Read and commit'],
             'circle' => ['Join a circle',
                 $active ? 'You are in ' . ($mine['name'] ?? 'a circle') . ', led by ' . ($mine['lead_name'] ?? 'your Lead') . '.'
-                    : (Circles::generational() ? 'The site places you in a circle within a day, oldest account first. You will get an email.'
+                    : (Circles::generational() ? (Circles::isPatron($uid) ? 'As a patron, you stand outside the circles: the site does not place you in one.' : 'The site places you in a circle within a day, oldest account first. You will get an email.')
                         : ($pending ? 'You asked to join. The Lead accepts or declines; you will be told.' : 'Pick an open circle at your level and ask to join with a short note.')),
                 '/coi/#find-a-circle', $pending ? 'See my request' : 'Find a circle'],
             'partner' => ['Meet your COI partner',
@@ -163,8 +163,11 @@ final class CoiOnboarding
                 '/coi/#my-circle', 'Set my commitment'],
         ];
 
+        /* Patrons stand outside the circles (ADR 0142): only the steps that are theirs. */
+        $keys = self::STEPS;
+        if (!$active && !$pending && $uid > 0 && Circles::generational() && Circles::isPatron($uid)) $keys = ['profile', 'charter'];
         $steps = []; $nextKey = null; $count = 0;
-        foreach (self::STEPS as $k) {
+        foreach ($keys as $k) {
             if ($done[$k]) { $state = 'done'; $count++; }
             elseif ($k === 'circle' && $pending) { $state = 'waiting'; $nextKey = $nextKey ?? $k; }   /* waiting on the Lead shows as such, even with an earlier step still to do */
             elseif ($nextKey === null) { $state = 'now'; $nextKey = $k; }
@@ -172,7 +175,7 @@ final class CoiOnboarding
             [$title, $detail, $url, $action] = $text[$k];
             $steps[] = ['key' => $k, 'title' => $title, 'state' => $state, 'detail' => $detail, 'url' => $url, 'action' => $action];
         }
-        return ['steps' => $steps, 'done' => $count, 'total' => count(self::STEPS), 'complete' => $count === count(self::STEPS), 'next' => $nextKey, 'role' => 'member'];
+        return ['steps' => $steps, 'done' => $count, 'total' => count($keys), 'complete' => $count === count($keys), 'next' => $nextKey, 'role' => $keys === self::STEPS ? 'member' : 'patron'];
     }
 
     /** A Lead's first steps, read from the circles they lead (at least one). */

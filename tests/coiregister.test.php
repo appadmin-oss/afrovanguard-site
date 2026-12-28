@@ -106,6 +106,31 @@ ck('load again: only the chosen name is placed', !empty($r2['ok']) && $r2['opene
 ck('load again: Kehinde in COI 008, the other Kehinde untouched', $in('Kehinde', 'Simeon') && !Circles::placeOf($twin));
 ck('load again: every register circle is full', array_sum(array_map(fn($c) => count(Circles::members($cidOf(preg_replace('/^Van\.\s+/', '', $c[2])))), CoiRegister::CIRCLES)) === 45);
 
+/* ── patrons stand outside the circles ──────────────────────────────── */
+av_team_ensure($db);
+$patron = $mk('Patron Person');
+$plain = $mk('Plain Newcomer');
+$pe = (string) $db->query("SELECT email FROM lms_users WHERE id = $patron")->fetchColumn();
+$db->prepare("INSERT INTO team (name, role, tier, body, office, email, grp, synced, active, position, created_at) VALUES (?,?,?,?,?,?,?,0,1,999,?)")
+   ->execute(['Patron Person', 'Patron, Test', 'patron', 'test', 'patron', strtoupper($pe), '', gmdate('Y-m-d H:i:s')]);
+Circles::patronsChanged();
+ck('patron: recognised by their People-page row, any letter case', Circles::isPatron($patron) && !Circles::isPatron($plain));
+$wait = array_column(Circles::unplaced('org', 5000), 'id');
+ck('patron: never waiting, so never placed', !in_array($patron, $wait, true) && in_array($plain, $wait, true));
+Mentorship::becomeMentor($patron, ['headline' => 'P', 'focus' => '', 'bio' => '', 'capacity' => 5, 'accepting' => true]);
+$db->prepare("UPDATE mentor_profiles SET approval = 'approved' WHERE user_id = ?")->execute([$patron]);
+Database::metaSet('circles_daily_run', '');
+Circles::daily();
+ck('patron: the daily run places the newcomer, not the patron', (Circles::placeOf($plain)['status'] ?? '') === 'active' && !Circles::placeOf($patron));
+ck('patron: never made a Lead, even as an approved mentor', !Circles::led($patron));
+$ob = CoiOnboarding::forMember($patron);
+ck('patron: onboarding has only their own steps', $ob['role'] === 'patron' && array_column($ob['steps'], 'key') === ['profile', 'charter']);
+ck('patron: a member still has every step', CoiOnboarding::forMember($plain)['role'] === 'member');
+$hub = (string) file_get_contents(dirname(__DIR__) . '/coi/_hub.php');
+ck('patron: the COI page tells them', str_contains($hub, 'Circles::isPatron((int) $u[\'id\'])') && str_contains($hub, 'As a patron, you stand outside the circles'));
+$db->exec("DELETE FROM team WHERE office = 'patron' AND body = 'test'");
+Circles::patronsChanged();
+
 /* ── the Studio action ────────────────────────────────────────────────── */
 $api = (string) file_get_contents(dirname(__DIR__) . '/admin/api.php');
 ck('studio: load is CSRF-checked (in $writing)', (bool) preg_match("/\\\$writing = in_array\(\\\$action, \[[^\]]*'coi_register_load'/s", $api));
