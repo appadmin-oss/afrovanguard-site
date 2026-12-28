@@ -8,7 +8,7 @@
 namespace Nette\Utils;
 
 use Nette;
-use function array_splice, array_unshift, count, is_int;
+use function count, is_int;
 
 
 /**
@@ -50,6 +50,7 @@ class ArrayList implements \ArrayAccess, \Countable, \IteratorAggregate
 	}
 
 
+	/** @return int<0, max> */
 	public function count(): int
 	{
 		return count($this->list);

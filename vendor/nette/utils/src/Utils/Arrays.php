@@ -9,8 +9,8 @@ namespace Nette\Utils;
 
 use JetBrains\PhpStorm\Language;
 use Nette;
-use function array_combine, array_intersect_key, array_is_list, array_key_exists, array_key_first, array_key_last, array_keys, array_reverse, array_search, array_slice, array_walk_recursive, count, func_num_args, in_array, is_array, is_int, is_object, key, preg_split;
-use const PREG_GREP_INVERT, PREG_SPLIT_DELIM_CAPTURE, PREG_SPLIT_NO_EMPTY;
+use function array_key_exists, count, func_num_args, is_array, is_int, is_object;
+use const PREG_SPLIT_DELIM_CAPTURE, PREG_SPLIT_NO_EMPTY;
 
 
 /**
@@ -95,6 +95,7 @@ class Arrays
 	/**
 	 * Returns zero-indexed position of given array key. Returns null if key is not found.
 	 * @param  array<mixed>  $array
+	 * @return ?int<0, max>
 	 */
 	public static function getKeyOffset(array $array, string|int $key): ?int
 	{
@@ -104,6 +105,7 @@ class Arrays
 
 	/**
 	 * @param  array<mixed>  $array
+	 * @return ?int<0, max>
 	 * @deprecated  use  getKeyOffset()
 	 */
 	public static function searchKey(array $array, string|int $key): ?int
@@ -118,18 +120,20 @@ class Arrays
 	 */
 	public static function contains(array $array, mixed $value): bool
 	{
-		return in_array($value, $array, strict: true);
+		return in_array($value, $array, true);
 	}
 
 
 	/**
-	 * Returns the first item (matching the specified predicate if given). If there is no such item, it returns result of invoking $else or null.
+	 * Returns the first item (matching the predicate if given). If there is no such item, returns the result of $else or null.
 	 * @template K of int|string
 	 * @template V
 	 * @template E
 	 * @param  array<K, V>  $array
 	 * @param  ?callable(V, K, array<K, V>): bool  $predicate
 	 * @param  ?callable(): E  $else
+	 * @param-immediately-invoked-callable  $predicate
+	 * @param-immediately-invoked-callable  $else
 	 * @return ($else is null ? ?V : V|E)
 	 */
 	public static function first(array $array, ?callable $predicate = null, ?callable $else = null): mixed
@@ -142,13 +146,15 @@ class Arrays
 
 
 	/**
-	 * Returns the last item (matching the specified predicate if given). If there is no such item, it returns result of invoking $else or null.
+	 * Returns the last item (matching the predicate if given). If there is no such item, returns the result of $else or null.
 	 * @template K of int|string
 	 * @template V
 	 * @template E
 	 * @param  array<K, V>  $array
 	 * @param  ?callable(V, K, array<K, V>): bool  $predicate
 	 * @param  ?callable(): E  $else
+	 * @param-immediately-invoked-callable  $predicate
+	 * @param-immediately-invoked-callable  $else
 	 * @return ($else is null ? ?V : V|E)
 	 */
 	public static function last(array $array, ?callable $predicate = null, ?callable $else = null): mixed
@@ -166,6 +172,7 @@ class Arrays
 	 * @template V
 	 * @param  array<K, V>  $array
 	 * @param  ?callable(V, K, array<K, V>): bool  $predicate
+	 * @param-immediately-invoked-callable  $predicate
 	 * @return ?K
 	 */
 	public static function firstKey(array $array, ?callable $predicate = null): int|string|null
@@ -188,6 +195,7 @@ class Arrays
 	 * @template V
 	 * @param  array<K, V>  $array
 	 * @param  ?callable(V, K, array<K, V>): bool  $predicate
+	 * @param-immediately-invoked-callable  $predicate
 	 * @return ?K
 	 */
 	public static function lastKey(array $array, ?callable $predicate = null): int|string|null
@@ -253,8 +261,9 @@ class Arrays
 
 	/**
 	 * Returns only those array items, which matches a regular expression $pattern.
-	 * @param  string[]  $array
-	 * @return string[]
+	 * @template K of array-key
+	 * @param  array<K, string>  $array
+	 * @return array<K, string>
 	 */
 	public static function grep(
 		array $array,
@@ -271,14 +280,14 @@ class Arrays
 	/**
 	 * Transforms multidimensional array to flat array.
 	 * @param  array<mixed>  $array
-	 * @return array<mixed>
+	 * @return ($preserveKeys is true ? array<mixed> : list<mixed>)
 	 */
 	public static function flatten(array $array, bool $preserveKeys = false): array
 	{
 		$res = [];
 		$cb = $preserveKeys
 			? function ($v, $k) use (&$res): void { $res[$k] = $v; }
-		: function ($v) use (&$res): void { $res[] = $v; };
+			: function ($v) use (&$res): void { $res[] = $v; };
 		array_walk_recursive($array, $cb);
 		return $res;
 	}
@@ -335,6 +344,7 @@ class Arrays
 						}
 
 						$x = &$x->{$row[$parts[$i]]};
+
 					} else {
 						$row = is_object($rowOrig) ? $rowOrig : (object) $row;
 					}
@@ -399,6 +409,7 @@ class Arrays
 	 * @template V
 	 * @param  array<K, V>  $array
 	 * @param  callable(V, K, array<K, V>): bool  $predicate
+	 * @param-immediately-invoked-callable  $predicate
 	 */
 	public static function some(iterable $array, callable $predicate): bool
 	{
@@ -418,6 +429,7 @@ class Arrays
 	 * @template V
 	 * @param  array<K, V>  $array
 	 * @param  callable(V, K, array<K, V>): bool  $predicate
+	 * @param-immediately-invoked-callable  $predicate
 	 */
 	public static function every(iterable $array, callable $predicate): bool
 	{
@@ -437,6 +449,7 @@ class Arrays
 	 * @template V
 	 * @param  array<K, V>  $array
 	 * @param  callable(V, K, array<K, V>): bool  $predicate
+	 * @param-immediately-invoked-callable  $predicate
 	 * @return array<K, V>
 	 */
 	public static function filter(array $array, callable $predicate): array
@@ -458,6 +471,7 @@ class Arrays
 	 * @template R
 	 * @param  array<K, V>  $array
 	 * @param  callable(V, K, array<K, V>): R  $transformer
+	 * @param-immediately-invoked-callable  $transformer
 	 * @return array<K, R>
 	 */
 	public static function map(iterable $array, callable $transformer): array
@@ -480,6 +494,7 @@ class Arrays
 	 * @template ResV
 	 * @param  array<K, V>  $array
 	 * @param  callable(V, K, array<K, V>): ?array{ResK, ResV}  $transformer
+	 * @param-immediately-invoked-callable  $transformer
 	 * @return array<ResK, ResV>
 	 */
 	public static function mapWithKeys(array $array, callable $transformer): array
@@ -550,14 +565,15 @@ class Arrays
 	 */
 	public static function toKey(mixed $value): int|string
 	{
-		return key(@[$value => null]);
+		return key(@[$value => null]); // @ null as an array offset is deprecated in PHP 8.5
 	}
 
 
 	/**
 	 * Returns a copy of $array where every item is cast to string and wrapped with $prefix and $suffix.
-	 * @param  string[]  $array
-	 * @return string[]
+	 * @template K of array-key
+	 * @param  array<K, string>  $array
+	 * @return array<K, string>
 	 */
 	public static function wrap(array $array, string $prefix = '', string $suffix = ''): array
 	{
