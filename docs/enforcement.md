@@ -3839,3 +3839,19 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Owner action:** add the two `.htaccess` lines in ADR 0147. On 2026-12-28 the live site sent the MP3 compressed (br) and with no byte ranges.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+## 2026-12-28: "The Healer of Africa" video with lyrics (ADR 0148)
+
+- **What changed:**
+  - `tools/video/` (page, renderer, lyrics, fonts) makes `assets/video/the-healer-of-africa.mp4`: 5:29, 1080p, 22 MB.
+  - The song card links the video and offers it to download.
+  - `audio.php` also streams `assets/video/*.mp4`.
+- **Staff actions:** none.
+- **Proof:**
+  - anthem: 56 checks. Removing the stream's path check still fails 2.
+  - Every frame of the MP4 was measured: mean brightness 31–44 of 255, at most 0.8 between frames and 4.8 within any second. No flashes.
+  - In a browser: the video is served with 206 and video/mp4, both links work, and there are no page errors.
+- **Owner action:**
+  - Replace ADR 0147's `.htaccess` lines with ADR 0148's.
+  - Confirm the six held-back lines and the chant.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+

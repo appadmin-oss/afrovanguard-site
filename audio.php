@@ -1,6 +1,7 @@
 <?php
 /**
- * audio.php — the site's recordings (assets/audio/*.mp3|m4a|ogg), by byte range and never compressed.
+ * audio.php — the site's recordings (assets/audio/*.mp3|m4a|ogg) and song videos (assets/video/*.mp4,
+ * ADR 0148), by byte range and never compressed.
  *
  * A browser seeks in a song, and an iPhone plays one at all, only when the server answers
  * Range requests with 206. A compressed response cannot be range-addressed, and the live
@@ -13,13 +14,14 @@
 declare(strict_types=1);
 
 $uri = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
-if (!preg_match('~^/assets/audio/([a-z0-9-]+)\.(mp3|m4a|ogg)$~', $uri, $m)) { http_response_code(404); exit; }
-$f = __DIR__ . '/assets/audio/' . $m[1] . '.' . $m[2];
+if (!preg_match('~^/assets/(audio|video)/([a-z0-9-]+)\.(mp3|m4a|ogg|mp4)$~', $uri, $m)) { http_response_code(404); exit; }
+$m = [$m[0], $m[2], $m[3], $m[1]];
+$f = __DIR__ . '/assets/' . $m[3] . '/' . $m[1] . '.' . $m[2];
 if (!is_file($f)) { http_response_code(404); exit; }
 
 $size = (int) filesize($f); $a = 0; $z = $size - 1;
 $etag = '"' . substr(md5($m[1] . $size . filemtime($f)), 0, 16) . '"';
-header('Content-Type: ' . ['mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'ogg' => 'audio/ogg'][$m[2]]);
+header('Content-Type: ' . ['mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'ogg' => 'audio/ogg', 'mp4' => 'video/mp4'][$m[2]]);
 header('Accept-Ranges: bytes');
 header('ETag: ' . $etag);
 header('Cache-Control: ' . (isset($_GET['v']) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600') . ', no-transform');

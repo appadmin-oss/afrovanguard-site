@@ -32,21 +32,27 @@ final class Anthem
      * To add one, put the MP3 (128 kbps is plenty) in assets/audio/ and add a line.
      */
     public const SONGS = [
-        ['assets/audio/the-healer-of-africa.mp3', 'The Healer of Africa'],
+        ['assets/audio/the-healer-of-africa.mp3', 'The Healer of Africa', 'assets/video/the-healer-of-africa.mp4'],
     ];
 
     /**
-     * The songs whose files exist: list of [url, title, length "m:ss" or ""].
-     * @return list<array{0:string,1:string,2:string}>
+     * The songs whose files exist: list of [url, title, length "m:ss" or "", video url or "", video size "12 MB" or ""].
+     * A song's video (ADR 0148) is for showing at meetings: the page links it and offers it to download.
+     * @return list<array{0:string,1:string,2:string,3:string,4:string}>
      */
     public static function songs(?string $root = null): array
     {
         $root ??= dirname(__DIR__);
         $out = [];
-        foreach (self::SONGS as [$rel, $title]) {
-            $p = "$root/$rel";
+        foreach (self::SONGS as $song) {
+            [$rel, $title] = $song; $p = "$root/$rel";
             if (!is_file($p) || filesize($p) <= 0) continue;
-            $out[] = ['/' . $rel . '?v=' . substr((string) md5_file($p), 0, 10), $title, self::length($p)];
+            $vid = ''; $vsize = ''; $v = isset($song[2]) ? "$root/{$song[2]}" : '';
+            if ($v !== '' && is_file($v) && filesize($v) > 0) {
+                $vid = '/' . $song[2] . '?v=' . substr(md5((string) filesize($v) . '|' . filemtime($v) . '|' . (string) file_get_contents($v, false, null, 0, 65536)), 0, 10);
+                $vsize = max(1, (int) round(filesize($v) / 1048576)) . ' MB';
+            }
+            $out[] = ['/' . $rel . '?v=' . substr((string) md5_file($p), 0, 10), $title, self::length($p), $vid, $vsize];
         }
         return $out;
     }

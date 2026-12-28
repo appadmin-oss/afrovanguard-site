@@ -119,3 +119,26 @@ ck('stream: a byte range returns exactly those bytes', $run('/assets/audio/the-h
 ck('stream: the last bytes, by suffix range', $run('/assets/audio/the-healer-of-africa.mp3', 'bytes=-500') === substr($song, -500));
 ck('stream: refuses anything outside assets/audio', $run('/assets/audio/../config.php') === '' && $run('/assets/audio/../../router.php') === '' && $run('/assets/audio/the-healer-of-africa.php') === '' && $run('/assets/audio/nope.mp3') === '');
 ck('stream: tells Cloudflare and the host not to compress it', str_contains((string) file_get_contents(AV_ROOT . '/audio.php'), 'no-transform') && str_contains((string) file_get_contents(AV_ROOT . '/router.php'), "require __DIR__ . '/audio.php'"));
+
+/* ── the song's video (ADR 0148) ───────────────────────────────────────── */
+$ap = (string) file_get_contents(AV_ROOT . '/anthem/index.php');
+ck('video: the song card links the video and offers it to download for a meeting', str_contains($ap, 'Watch the video') && str_contains($ap, 'Download for a meeting') && str_contains($ap, 'download="<?= e($title) ?> (Afrovanguard).mp4"'));
+$tmp = sys_get_temp_dir() . '/avvid' . bin2hex(random_bytes(4));
+@mkdir("$tmp/assets/audio", 0777, true); @mkdir("$tmp/assets/video", 0777, true);
+copy(AV_ROOT . '/assets/audio/the-healer-of-africa.mp3', "$tmp/assets/audio/the-healer-of-africa.mp3");
+$noVid = Anthem::songs($tmp);
+file_put_contents("$tmp/assets/video/the-healer-of-africa.mp4", str_repeat('v', 3 * 1048576));
+$withVid = Anthem::songs($tmp);
+ck('video: no file, no link; with the file, a stamped link and its size', ($noVid[0][3] ?? 'x') === '' && str_starts_with($withVid[0][3] ?? '', '/assets/video/the-healer-of-africa.mp4?v=') && ($withVid[0][4] ?? '') === '3 MB');
+array_map('unlink', ["$tmp/assets/audio/the-healer-of-africa.mp3", "$tmp/assets/video/the-healer-of-africa.mp4"]);
+if (is_file(AV_ROOT . '/assets/video/the-healer-of-africa.mp4')) {
+    $v = (string) file_get_contents(AV_ROOT . '/assets/video/the-healer-of-africa.mp4', false, null, 0, 4000);
+    ck('stream: the video by byte range', $run('/assets/video/the-healer-of-africa.mp4', 'bytes=0-3999') === $v);
+}
+ck('stream: refuses a video outside assets/video', $run('/assets/video/../../router.php') === '' && $run('/assets/video/nope.mp4') === '');
+$ly = json_decode((string) file_get_contents(AV_ROOT . '/tools/video/lyrics.json'), true);
+$okLy = is_array($ly) && count($ly) > 10; $prev = 0.0;
+foreach ((array) $ly as $l) { $okLy = $okLy && $l['start'] >= $prev && $l['end'] > $l['start'] && $l['end'] <= 329.4 && trim((string) $l['text']) !== ''; $prev = (float) $l['end']; }
+ck('lyrics: in order, never overlapping, inside the song', $okLy);
+$vh = (string) file_get_contents(AV_ROOT . '/tools/video/healer-of-africa.html');
+ck('video: calm by design (breathing pace 0.1 Hz, slow fades, no cuts)', str_contains($vh, 'const BREATH = 0.1;') && !preg_match('/setInterval|Math\.random/', $vh));

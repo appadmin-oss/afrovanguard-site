@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Healer of Africa: video</title>
+<!--
+  The music video for "The Healer of Africa" (ADR 0148). It is drawn, not filmed:
+  people shown as 13 points of light at their joints (a point-light figure,
+  Johansson 1973). Viewers read these as human movement at once, with no faces or
+  bodies to cast.
+
+  Made to be calm on a meeting-room screen:
+  - Nothing flashes. No light changes faster than a 2 s fade (WCAG 2.3.1 allows at
+    most 3 flashes a second; this has none).
+  - No stripes or grids, which cause visual discomfort near 3 cycles per degree
+    (Wilkins).
+  - Walking runs at a slow natural cadence.
+  - The circle sways and breathes at 0.1 Hz, six breaths a minute, the pace of
+    slow-breathing studies.
+  - The camera eases; it never cuts or shakes.
+
+  Open it with ?t=<seconds> to see one moment. tools/video/render.js renders the
+  MP4: node tools/video/render.js. Lyrics, if tools/video/lyrics.json exists,
+  show one line at a time.
+-->
+<style>
+@font-face{font-family:"Cormorant Garamond";src:url(cormorant-garamond-600.woff2) format("woff2");font-weight:300 700}
+@font-face{font-family:"Source Sans 3";src:url(source-sans-3.woff2) format("woff2");font-weight:200 900}
+html,body{margin:0;background:#0B1220}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+'use strict';
+const W = 1920, H = 1080, FPS = 30, DUR = 329.4;
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const INK = '#0B1220', LIGHT = [251, 236, 196], GOLD = [243, 180, 22];
+const BREATH = 0.1; // Hz: six breaths a minute
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const rad = d => d * Math.PI / 180;
+const win = (t, a, b, f = 2.5) => ss(a, a + f, t) * (1 - ss(b - f, b, t)); // fade in at a, out by b
+
+/* ── the body ─────────────────────────────────────────────────────────── */
+const L = { thigh: .43, shin: .43, torso: .52, head: .25, upper: .30, fore: .27, hip: .09, sh: .19 };
+
+function pose(o = {}) {
+  return Object.assign({ h0: 0, k0: 4, h1: 0, k1: 4, lean: 2, tilt: 0,
+    s0: 3, e0: 8, a0: 7, s1: 3, e1: 8, a1: 7, breath: 0 }, o);
+}
+const STAND = pose();
+const KNEEL = pose({ h0: 88, k0: 92, h1: 2, k1: 92, lean: 24, tilt: 34, s0: 8, e0: 22, s1: 6, e1: 18 });
+function mix(a, b, t) { const o = {}; for (const k in a) o[k] = lerp(a[k], b[k], t); return o; }
+
+// Gait for a phase φ: legs and arms half a cycle apart, the arms against the legs.
+function walk(phi, amp = 1) {
+  const p = pose();
+  for (const i of [0, 1]) {
+    const f = phi + i * Math.PI;
+    p['h' + i] = 21 * Math.sin(f) * amp;
+    p['k' + i] = 4 + 54 * Math.pow(Math.max(0, Math.cos(f)), 1.5) * amp;
+    p['s' + i] = -15 * Math.sin(f) * amp;
+    p['e' + i] = 12 + 14 * Math.max(0, -Math.sin(f)) * amp;
+  }
+  p.lean = 4;
+  return p;
+}
+
+// Joints in the figure's own frame: f forward, l to its left, y up; feet on the ground.
+function joints(p) {
+  const leg = (h, k, side) => {
+    const hip = [0, side * L.hip, 0];
+    const knee = [hip[0] + L.thigh * Math.sin(rad(h)), hip[1], -L.thigh * Math.cos(rad(h))];
+    const a = rad(h - k);
+    const ankle = [knee[0] + L.shin * Math.sin(a), hip[1], knee[2] - L.shin * Math.cos(a)];
+    return { hip, knee, ankle };
+  };
+  const g0 = leg(p.h0, p.k0, 1), g1 = leg(p.h1, p.k1, -1);
+  let lift = 0;
+  for (const gg of [g0, g1]) lift = Math.max(lift, .07 - gg.ankle[2], .05 - gg.knee[2]);
+  const up = v => [v[0], v[1], v[2] + lift];
+  const lean = rad(p.lean), sy = lift + L.torso * Math.cos(lean) + p.breath, sx = L.torso * Math.sin(lean);
+  const sh0 = [sx, L.sh, sy], sh1 = [sx, -L.sh, sy];
+  const hd = rad(p.lean + p.tilt);
+  const head = [sx + L.head * Math.sin(hd), 0, sy + L.head * Math.cos(hd)];
+  const arm = (S, s, e, ab, side) => {
+    const d1 = [Math.cos(rad(ab)) * Math.sin(rad(s)), side * Math.sin(rad(ab)), -Math.cos(rad(ab)) * Math.cos(rad(s))];
+    const el = [S[0] + L.upper * d1[0], S[1] + L.upper * d1[1], S[2] + L.upper * d1[2]];
+    const d2 = [Math.cos(rad(ab)) * Math.sin(rad(s + e)), side * Math.sin(rad(ab)), -Math.cos(rad(ab)) * Math.cos(rad(s + e))];
+    return [el, [el[0] + L.fore * d2[0], el[1] + L.fore * d2[1], el[2] + L.fore * d2[2]]];
+  };
+  const [el0, wr0] = arm(sh0, p.s0, p.e0, p.a0, 1), [el1, wr1] = arm(sh1, p.s1, p.e1, p.a1, -1);
+  return { head, sh: [sh0, sh1], el: [el0, el1], wr: [wr0, wr1],
+    hip: [up(g0.hip), up(g1.hip)], knee: [up(g0.knee), up(g1.knee)], ankle: [up(g0.ankle), up(g1.ankle)] };
+}
+
+// How far a walker travels for a phase: the foot on the ground never slides.
+const STEPS = 2048, TRAVEL = new Float64Array(STEPS + 1);
+(() => {
+  let x = 0;
+  for (let i = 0; i < STEPS; i++) {
+    const a = joints(walk(2 * Math.PI * i / STEPS)), b = joints(walk(2 * Math.PI * (i + 1) / STEPS));
+    const st = a.ankle[0][2] <= a.ankle[1][2] ? 0 : 1;
+    x += Math.max(0, a.ankle[st][0] - b.ankle[st][0]);
+    TRAVEL[i + 1] = x;
+  }
+})();
+const CYCLE = TRAVEL[STEPS];
+function dist(phi) {
+  const n = Math.floor(phi / (2 * Math.PI)), r = (phi / (2 * Math.PI) - n) * STEPS, i = Math.floor(r);
+  return n * CYCLE + lerp(TRAVEL[i], TRAVEL[Math.min(STEPS, i + 1)], r - i);
+}
+const OMEGA = 2 * Math.PI / 1.5; // one stride cycle every 1.5 s: unhurried
+
+// Place joints in the world: X right, Y up, Z away from the camera.
+function world(root, yaw, v) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return [root[0] + v[0] * c - v[1] * s, v[2], root[1] + v[0] * s + v[1] * c];
+}
+// Reach a hand to a point (two-link, elbow bending down and out).
+function reach(S, T, side) {
+  let d = [T[0] - S[0], T[1] - S[1], T[2] - S[2]];
+  let n = Math.hypot(...d); const max = L.upper + L.fore - .002;
+  if (n > max) { d = d.map(x => x * max / n); n = max; }
+  const u = d.map(x => x / n), a = (L.upper ** 2 - L.fore ** 2 + n * n) / (2 * n), hh = Math.sqrt(Math.max(0, L.upper ** 2 - a * a));
+  let b = [0, -1, 0], dot = b[0] * u[0] + b[1] * u[1] + b[2] * u[2];
+  b = b.map((x, i) => x - u[i] * dot); const bn = Math.hypot(...b) || 1; b = b.map(x => x / bn);
+  const el = S.map((x, i) => x + u[i] * a + b[i] * hh);
+  return [el, S.map((x, i) => x + d[i])];
+}
+
+/* ── the camera ───────────────────────────────────────────────────────── */
+const SCALE = 200, GROUND = 880, HORIZON = 250, PERSP = .2;
+let camX = 0;
+function proj(v) {
+  const p = 1 / (1 + PERSP * v[2]);
+  return [W / 2 + (v[0] - camX) * SCALE * p, HORIZON + (GROUND - HORIZON) * p - v[1] * SCALE * p, p];
+}
+
+/* ── who is where, and when ───────────────────────────────────────────── */
+const T = { walkIn: 31, arrive: 84, reach: 87, held: 92, rise: 96, risen: 108, release: 111, turn: 113, go: 119,
+  circle: 183, still: 284, raise: 292, raised: 300, card: 316, end: 329.4 };
+const B_X = 0, B_Z = .32, GAP = 1.02;
+const A_START = B_X - GAP - dist(OMEGA * (T.arrive - T.walkIn));
+const groupPhi = t => OMEGA * Math.max(0, t - T.go);
+const A_X = t => t < T.arrive ? A_START + dist(OMEGA * Math.max(0, t - T.walkIn)) : t < T.go ? B_X - GAP : B_X - GAP + dist(groupPhi(t));
+const B_LEAD = 1.3 / (CYCLE / (2 * Math.PI)); // B moves a stride ahead of A, so the two don't overlap
+const bPhi = t => OMEGA * Math.max(0, t - T.go - .5) + B_LEAD * ss(T.go + 2, T.go + 16, t);
+const B_Xt = t => t < T.go + .5 ? B_X : B_X + dist(bPhi(t));
+
+const JOIN = [ // depth, start, place in the group (metres from A)
+  { z: 1.4, t: 124, slot: -1.7 }, { z: 2.3, t: 133, slot: 1.6 }, { z: -.6, t: 142, slot: -2.9 },
+  { z: 3.0, t: 151, slot: .4 }, { z: .9, t: 159, slot: -4.0 }];
+const CATCH = 24, K = CYCLE / (2 * Math.PI);
+JOIN.forEach(j => {
+  const back = 4.7 * (1 + PERSP * j.z) + 1.2;
+  j.x0 = A_X(j.t) + 1 - back;               // just off the left edge
+  j.extra = (j.slot - (j.x0 - A_X(j.t))) / K; // the phase it must gain to reach its place
+});
+const joinPhi = (j, t) => OMEGA * (t - j.t) + j.extra * ss(j.t, j.t + CATCH, t);
+
+const RING = 7, R = 2.0, RING_Z = 2.7;
+let ringX = 0;
+const ringTurn = t => .012 * (Math.min(t, T.still) - T.circle) - .006 * Math.max(0, Math.min(t, T.still + 4) - T.still) ** 2 / 8;
+const breathe = (t, ph = 0) => Math.sin(2 * Math.PI * BREATH * t + ph);
+
+function figures(t) {
+  const out = [];
+  const walkers = 1 - ss(T.circle - 5, T.circle + 1, t);
+  // A: walks in, stops, reaches down, lifts B, walks on.
+  if (t >= T.walkIn - 1 && walkers > 0) {
+    let p;
+    if (t < T.arrive) p = walk(OMEGA * (t - T.walkIn));
+    else if (t < T.go) p = mix(walk(OMEGA * (T.arrive - T.walkIn)), STAND, ss(T.arrive, T.arrive + 1.6, t));
+    else p = mix(STAND, walk(groupPhi(t)), ss(T.go, T.go + 1.2, t));
+    if (t > T.arrive && t < T.go) { p.lean = lerp(p.lean, 14, win(t, T.reach - 1, T.release + 1, 2) * (1 - ss(T.rise, T.risen, t) * .6)); p.tilt = 18 * win(t, T.reach - 1, T.risen + 1, 2); }
+    p.breath = .006 * breathe(t);
+    out.push({ id: 'A', x: A_X(t), z: 0, yaw: 0, p, alpha: ss(T.walkIn - 1, T.walkIn + 2, t) * walkers, hand: t > T.reach - 1 && t < T.release + 3 ? 0 : -1 });
+  }
+  // B: kneels, takes A's hand, rises, turns and walks with A.
+  if (t > 56 && walkers > 0) {
+    let p = mix(KNEEL, STAND, ss(T.rise, T.risen, t));
+    if (t >= T.go + .5) p = mix(STAND, walk(bPhi(t)), ss(T.go + .5, T.go + 1.7, t));
+    p.breath = .006 * breathe(t, 1);
+    const yaw = Math.PI + Math.PI * ss(T.turn, T.go, t);
+    out.push({ id: 'B', x: B_Xt(t), z: B_Z, yaw, p, alpha: ss(58, 66, t) * walkers, hand: t > T.reach && t < T.release + 3 ? 1 : -1 });
+  }
+  // Others join the walk, one by one, catching up from behind.
+  JOIN.forEach((j, i) => {
+    if (t < j.t || walkers <= 0) return;
+    const ph = joinPhi(j, t), p = walk(ph); p.breath = .006 * breathe(t, i);
+    out.push({ id: 'J' + i, x: j.x0 + dist(ph), z: j.z, yaw: 0, p, alpha: ss(j.t, j.t + 3, t) * walkers });
+  });
+  // The circle: hands joined, swaying together, hands lifted at the end.
+  const ring = ss(T.circle - 2, T.circle + 5, t);
+  if (ring > 0) {
+    const raise = ss(T.raise, T.raised, t), rot = ringTurn(t);
+    for (let i = 0; i < RING; i++) {
+      const a = rot + 2 * Math.PI * i / RING;
+      const sway = .05 * breathe(t, i * .35);
+      const x = ringX + R * Math.cos(a), z = RING_Z + R * Math.sin(a);
+      const yaw = Math.atan2(-Math.sin(a), -Math.cos(a));
+      const p = pose({ k0: 6 + 3 * (1 + breathe(t, i * .35)), k1: 6 + 3 * (1 + breathe(t, i * .35 + .4)), breath: .008 * breathe(t, i * .35), tilt: -8 * raise });
+      out.push({ id: 'R' + i, x: x - Math.sin(a) * sway, z: z + Math.cos(a) * sway, yaw, p, alpha: ring * (1 - .78 * ss(T.card, T.card + 4, t)), ring: i, raise });
+    }
+  }
+  return out;
+}
+
+/* ── drawing ──────────────────────────────────────────────────────────── */
+function rand(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
+const rnd = rand(7);
+const DUST = Array.from({ length: 110 }, () => ({ x: rnd() * 60, y: .2 + rnd() * 4, z: -1 + rnd() * 10, r: .6 + rnd() * 1.6, a: .04 + rnd() * .12, sp: .02 + rnd() * .05, ph: rnd() * 6.28 }));
+const STONES = Array.from({ length: 70 }, () => ({ x: rnd() * 48, z: -1.5 + rnd() * 9, a: .05 + rnd() * .08 }));
+
+function dot(x, y, r, a, glow) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r * glow);
+  gr.addColorStop(0, `rgba(${LIGHT},${a * .38})`); gr.addColorStop(1, `rgba(${LIGHT},0)`);
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * glow, 0, 7); g.fill();
+  g.fillStyle = `rgba(${LIGHT},${a})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+
+function sky(t) {
+  g.fillStyle = INK; g.fillRect(0, 0, W, H);
+  const dawn = ss(2, 20, t) * (1 - .35 * ss(T.card, T.end, t)), b = 1 + .05 * breathe(t);
+  let gr = g.createRadialGradient(W / 2, HORIZON + 40, 0, W / 2, HORIZON + 40, 1100);
+  gr.addColorStop(0, `rgba(${GOLD},${.15 * dawn * b})`); gr.addColorStop(.45, `rgba(${GOLD},${.05 * dawn * b})`); gr.addColorStop(1, 'rgba(243,180,22,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  gr = g.createLinearGradient(0, HORIZON - 160, 0, H);
+  gr.addColorStop(0, 'rgba(251,236,196,0)'); gr.addColorStop(.3, `rgba(${LIGHT},${.035 * dawn})`); gr.addColorStop(1, 'rgba(251,236,196,0)');
+  g.fillStyle = gr; g.fillRect(0, HORIZON - 160, W, H - HORIZON + 160);
+  // The light at the circle's heart, growing as the song ends.
+  const heart = ss(T.still - 2, T.raised, t) * (1 - .4 * ss(T.card + 2, T.end, t));
+  if (heart > 0) {
+    const [hx, hy, hp] = proj([ringX, 0, RING_Z]);
+    gr = g.createRadialGradient(hx, hy - 60 * hp, 0, hx, hy - 60 * hp, 520 * hp);
+    gr.addColorStop(0, `rgba(${GOLD},${.24 * heart * b})`); gr.addColorStop(1, 'rgba(243,180,22,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  // A ring of light on the ground where the circle stands, so it reads as a circle.
+  const ringA = ss(T.circle, T.circle + 8, t) * (1 - .6 * ss(T.card, T.card + 4, t));
+  if (ringA > 0) {
+    g.lineWidth = 2.2; g.strokeStyle = `rgba(${GOLD},${.32 * ringA * b})`; g.beginPath();
+    for (let i = 0; i <= 96; i++) { const a = 2 * Math.PI * i / 96, [x, y] = proj([ringX + R * Math.cos(a), 0, RING_Z + R * Math.sin(a)]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+  }
+  // Faint stones on the ground and dust in the air, so a moving camera is felt, gently.
+  const span = 48;
+  for (const s of STONES) {
+    const x = camX - span / 2 + ((s.x - camX % span) % span + span) % span;
+    const [px, py, p] = proj([x, 0, s.z]);
+    g.fillStyle = `rgba(${LIGHT},${s.a * dawn * p})`; g.beginPath(); g.arc(px, py, 1.6 * p, 0, 7); g.fill();
+  }
+  for (const d of DUST) {
+    const x = camX - 30 + ((d.x + t * d.sp - camX % 60) % 60 + 60) % 60;
+    const [px, py, p] = proj([x, d.y + .15 * Math.sin(t * .1 + d.ph), d.z]);
+    g.fillStyle = `rgba(${LIGHT},${d.a * dawn})`; g.beginPath(); g.arc(px, py, d.r * p, 0, 7); g.fill();
+  }
+}
+
+function drawFigures(t, figs) {
+  const pts = [];
+  const shoulders = {};
+  for (const f of figs) {
+    const J = joints(f.p), w = v => world([f.x, f.z], f.yaw, v);
+    f.W = { head: w(J.head), sh: J.sh.map(w), el: J.el.map(w), wr: J.wr.map(w), hip: J.hip.map(w), knee: J.knee.map(w), ankle: J.ankle.map(w) };
+    if (f.ring !== undefined) shoulders[f.ring] = f.W.sh;
+  }
+  const byId = Object.fromEntries(figs.map(f => [f.id, f]));
+  // Joined hands: A and B meet at a point between them; the circle holds its neighbours.
+  const A = byId.A, B = byId.B;
+  if (A && B && A.hand >= 0) {
+    const kneel = 1 - ss(T.rise, T.risen, t), sa = A.W.sh[1], sb = B.W.sh[0];
+    const meet = [lerp(sa[0], sb[0], .52), lerp(.82, 1.02, 1 - kneel), lerp(sa[2], sb[2], .5)];
+    const ta = win(t, T.reach, T.release + 2, 3), tb = win(t, T.reach + 1.5, T.release + 2, 3);
+    const ra = reach(sa, meet, -1), rb = reach(sb, meet, 1);
+    A.W.el[1] = A.W.el[1].map((x, i) => lerp(x, ra[0][i], ta)); A.W.wr[1] = A.W.wr[1].map((x, i) => lerp(x, ra[1][i], ta));
+    B.W.el[0] = B.W.el[0].map((x, i) => lerp(x, rb[0][i], tb)); B.W.wr[0] = B.W.wr[0].map((x, i) => lerp(x, rb[1][i], tb));
+  }
+  for (const f of figs) {
+    if (f.ring === undefined) continue;
+    for (const [side, other, os] of [[0, (f.ring + 1) % RING, 1], [1, (f.ring + RING - 1) % RING, 0]]) {
+      const S = f.W.sh[side], O = shoulders[other][os];
+      const T2 = [(S[0] + O[0]) / 2, lerp(.92, 2.05, f.raise) + .03 * breathe(t, f.ring * .35), (S[2] + O[2]) / 2];
+      const [el, wr] = reach(S, T2, side ? -1 : 1);
+      f.W.el[side] = el; f.W.wr[side] = wr;
+    }
+  }
+  for (const f of figs) {
+    const all = [f.W.head, ...f.W.sh, ...f.W.el, ...f.W.wr, ...f.W.hip, ...f.W.knee, ...f.W.ankle];
+    for (const v of all) pts.push({ v, a: f.alpha });
+  }
+  pts.sort((a, b) => b.v[2] - a.v[2]);
+  for (const q of pts) {
+    if (q.a <= 0) continue;
+    const [x, y, p] = proj(q.v);
+    dot(x, y, 6.2 * p, q.a * (.55 + .45 * p), 4.2);
+  }
+}
+
+/* ── words ────────────────────────────────────────────────────────────── */
+let LYRICS = [];
+function text(s, x, y, font, a, color = LIGHT, track = 0) {
+  if (a <= 0) return;
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.fillStyle = `rgba(${color},${a})`;
+  if (track) { g.letterSpacing = track + 'px'; }
+  g.fillText(s, x, y); g.letterSpacing = '0px';
+}
+function wrap(s, font, max, balanced = false) {
+  g.font = font; const words = s.split(' '), lines = []; let cur = '';
+  for (const w of words) { const n = cur ? cur + ' ' + w : w; if (g.measureText(n).width > max && cur) { lines.push(cur); cur = w; } else cur = n; }
+  if (cur) lines.push(cur);
+  if (lines.length > 1 && !balanced) { // balance the lines: no word left alone on the last one
+    const even = g.measureText(s).width / lines.length + 60;
+    const again = wrap(s, font, even, true); if (again.length === lines.length) return again;
+  }
+  return lines;
+}
+let SEAL = null;
+function words(t) {
+  const title = win(t, 5, 27, 3);
+  text('The Healer of Africa', W / 2, 430, '600 112px "Cormorant Garamond"', title);
+  text('AFROVANGUARD', W / 2, 500, '600 26px "Source Sans 3"', title * .8, GOLD, 7);
+  // One line at a time, low and large enough to read across a room.
+  for (const l of LYRICS) {
+    const a = ss(l.start - .5, l.start, t) * (1 - ss(l.end, l.end + .6, t));
+    if (a <= 0) continue;
+    const font = '600 50px "Source Sans 3"', lines = wrap(l.text, font, 1500);
+    const y0 = 990 - (lines.length - 1) * 62;
+    const pad = g.createLinearGradient(0, y0 - 120, 0, H);
+    pad.addColorStop(0, 'rgba(11,18,32,0)'); pad.addColorStop(1, `rgba(11,18,32,${.7 * a})`);
+    g.fillStyle = pad; g.fillRect(0, y0 - 120, W, H - y0 + 120);
+    lines.forEach((s, i) => text(s, W / 2, y0 + i * 62, font, a));
+  }
+  const card = ss(T.card, T.card + 4, t);
+  if (card > 0 && SEAL) { g.globalAlpha = card; g.drawImage(SEAL, W / 2 - 100, 150, 200, 200); g.globalAlpha = 1; }
+  text('The Healer of Africa', W / 2, 455, '600 88px "Cormorant Garamond"', card);
+  text('AFROVANGUARD  ·  afrovanguard.org.ng/anthem', W / 2, 515, '600 24px "Source Sans 3"', card * .85, GOLD, 5);
+}
+
+/* ── one frame ────────────────────────────────────────────────────────── */
+// The camera follows the walk with a soft spring, worked out once for every frame.
+const CAM = new Float64Array(Math.ceil(DUR * FPS) + 2);
+(() => {
+  let x = A_START + 5.6, v = 0; const k = .55, dt = 1 / FPS;
+  for (let i = 0; i < CAM.length; i++) {
+    const t = i / FPS;
+    let target;
+    if (t < 76) target = Math.max(A_START + 5.6, A_X(t) + 1.6);
+    else if (t < T.go) target = (A_X(t) + B_X) / 2;
+    else if (t < T.circle - 6) target = A_X(t) + .3;
+    else target = ringX || (ringX = x + 1.2);
+    // A critically damped spring: no overshoot, no jolt.
+    const acc = k * k * (target - x) - 2 * k * v; v += acc * dt; x += v * dt;
+    CAM[i] = x;
+  }
+})();
+
+function render(t) {
+  camX = CAM[Math.min(CAM.length - 1, Math.round(t * FPS))];
+  sky(t);
+  drawFigures(t, figures(t));
+  words(t);
+  const fade = ss(0, 3, t) * (1 - ss(T.end - 3, T.end, t));
+  if (fade < 1) { g.fillStyle = `rgba(11,18,32,${1 - fade})`; g.fillRect(0, 0, W, H); }
+}
+
+window.ready = (async () => {
+  try { const r = await fetch('lyrics.json'); if (r.ok) LYRICS = await r.json(); } catch (e) {}
+  await Promise.all([document.fonts.load('600 40px "Cormorant Garamond"'), document.fonts.load('600 40px "Source Sans 3"')]);
+  SEAL = new Image(); SEAL.src = 'seal.png'; await SEAL.decode().catch(() => { SEAL = null; });
+  const q = new URLSearchParams(location.search).get('t');
+  render(q === null ? 0 : +q);
+  return true;
+})();
+window.render = render;
+window.frameJpeg = (t, q = .9) => { render(t); return cv.toDataURL('image/jpeg', q); };
+</script>
+</body>
+</html>

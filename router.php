@@ -47,7 +47,7 @@ if (str_ends_with(strtolower($uri), '.pdf')) {
 }
 
 // Audio: by byte range, never compressed (audio.php; .htaccess sends it there on the live host).
-if (preg_match('~^/assets/audio/[a-z0-9-]+\.(mp3|m4a|ogg)$~', $uri)) { require __DIR__ . '/audio.php'; return true; }
+if (preg_match('~^/assets/(audio/[a-z0-9-]+\.(mp3|m4a|ogg)|video/[a-z0-9-]+\.mp4)$~', $uri)) { require __DIR__ . '/audio.php'; return true; }
 
 // Serve existing static files (css, js, images, .html) directly.
 // /llms.txt for AI assistants (mirrors .htaccess).

@@ -204,7 +204,7 @@ $n = 0;
   <div class="avan-wrap">
     <h2 id="avan-songs-h">More of our songs</h2>
     <ul class="avan-song-list">
-<?php foreach ($songs as $si => [$src, $title, $len]): ?>
+<?php foreach ($songs as $si => [$src, $title, $len, $vid, $vsize]): ?>
       <li class="avan-song" data-avp-card>
         <span class="avan-song-art" aria-hidden="true"><img src="/assets/site/av-seal-96.png" alt="" width="44" height="44" loading="lazy" decoding="async"></span>
         <div class="avan-song-meta">
@@ -215,6 +215,12 @@ $n = 0;
           <source src="<?= e($src) ?>" type="audio/mpeg">
           <a href="<?= e($src) ?>">Download <?= e($title) ?></a>
         </audio>
+<?php if ($vid !== ''): ?>
+        <p class="avan-song-video">
+          <a class="avan-song-watch" href="<?= e($vid) ?>" target="_blank" rel="noopener">Watch the video</a>
+          <a class="avan-song-dl" href="<?= e($vid) ?>" download="<?= e($title) ?> (Afrovanguard).mp4">Download for a meeting <span>(MP4, <?= e($vsize) ?>)</span></a>
+        </p>
+<?php endif; ?>
       </li>
 <?php endforeach; ?>
     </ul>
