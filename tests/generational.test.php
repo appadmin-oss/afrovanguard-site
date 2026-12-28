@@ -77,6 +77,12 @@ ck('plan: nobody is left waiting', $plan['waiting'] === []);
 ck('plan: the preview saves nothing', (int) $db->query("SELECT COUNT(*) FROM circles WHERE status = 'open'")->fetchColumn() === 1);
 
 /* ── the daily run ─────────────────────────────────────────────────────── */
+$regWas = (string) (Database::metaGet(CoiRegister::META) ?? '');
+Database::metaSet(CoiRegister::META, '');
+$wait = Circles::daily();
+ck('daily: waits for the COI register: nothing formed', !empty($wait['register_waiting']) && $wait['opened'] === 0 && (int) $db->query("SELECT COUNT(*) FROM circles WHERE status = 'open'")->fetchColumn() === 1);
+Database::metaSet('circles_daily_run', '');
+Database::metaSet(CoiRegister::META, $regWas !== '' ? $regWas : '2026-12-28 00:00:00');
 $day = Circles::daily();
 ck('daily: forms and places everyone', !empty($day['ran']) && $day['opened'] === 2 && $day['placed'] === 12 && $day['waiting'] === 0);
 ck('daily: once a UTC day', (Circles::daily()['why'] ?? '') === 'done today');

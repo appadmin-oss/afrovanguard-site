@@ -570,6 +570,7 @@ require_once __DIR__ . '/LoveExchangeFeed.php';   /* Love Exchange needs from Af
 require_once __DIR__ . '/MemberBreak.php';        /* taking a break at 90 quiet days, and coming back (ADR 0034) */
 require_once __DIR__ . '/ReferenceLetters.php';   /* volunteer reference letters, record first (ADR 0036) */
 require_once __DIR__ . '/CoiOnboarding.php';      /* a new member's first COI steps, read from records (ADR 0037) */
+require_once __DIR__ . '/CoiRegister.php';        /* the founding circles COI 001–009, loaded once by staff (ADR 0142) */
 require_once __DIR__ . '/CoiCharter.php';         /* why the COI exists and the principle a member commits to (ADR 0098) */
 require_once __DIR__ . '/CircleBoard.php';        /* a circle's own board between sessions: support, opportunities, lessons (ADR 0098) */
 require_once __DIR__ . '/CoiActions.php';         /* what a person can do in COI right now, as actions linked to the forms (ADR 0101) */

@@ -962,6 +962,26 @@ final class Circles
         return $out;
     }
 
+    /** Rename an open circle (the COI register gives the founding circles their COI names, ADR 0142). */
+    public static function rename(int $circleId, string $name): bool
+    {
+        self::ensure();
+        $name = trim($name);
+        if ($name === '' || mb_strlen($name) > 120) return false;
+        return Database::pdo()->prepare("UPDATE circles SET name = ? WHERE id = ? AND status = 'open'")->execute([$name, $circleId]);
+    }
+
+    /** End one member's place to make room (the COI register, ADR 0142); they are told why, and the daily run places them again. */
+    public static function release(int $circleId, int $uid, string $reason): bool
+    {
+        self::ensure();
+        $r = self::endPlace($circleId, $uid, 'left', $reason);
+        if (empty($r['ok'])) return false;
+        self::closeMovesFor($uid, 'Closed: the member was placed by the COI register.');
+        self::notify($uid, 'Your circle has changed', $reason);
+        return true;
+    }
+
     /* ── the generational model, run by the site (ADR 0141) ──────── */
 
     /**
@@ -975,9 +995,11 @@ final class Circles
         $day = gmdate('Y-m-d', $now);
         if ((string) (Database::metaGet('circles_daily_run') ?? '') === $day) return ['ran' => false, 'why' => 'done today'];
         Database::metaSet('circles_daily_run', $day);
+        $out = ['ran' => true, 'opened' => 0, 'placed' => 0, 'waiting' => 0, 'refused' => 0];
+        /* The founding circles come from the COI register (ADR 0142): nothing is formed or handed over until staff load it. */
+        if (class_exists('CoiRegister') && CoiRegister::waiting()) return $out + ['register_waiting' => true];
         /* Half-months count only from the day the model first ran: nobody is handed over for sessions missed before the rule existed. */
         if ((string) (Database::metaGet('circles_generational_since') ?? '') === '') Database::metaSet('circles_generational_since', gmdate('Y-m-d H:i:s', $now));
-        $out = ['ran' => true, 'opened' => 0, 'placed' => 0, 'waiting' => 0, 'refused' => 0];
         foreach (['org', 'external'] as $seg) {
             $r = self::formApply($seg, 'the site', 0);
             $out['opened'] += $r['opened']; $out['placed'] += $r['placed']; $out['waiting'] += count($r['waiting']); $out['refused'] += count($r['refused']);

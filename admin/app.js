@@ -3791,6 +3791,8 @@
       var html = '<div class="ov-grid" style="margin:0 0 18px">' + statCard(cs.length, 'Open circles') + statCard(cs.reduce(function (a, c) { return a + c.taken; }, 0), 'Members placed')
         + statCard(un.length, 'Members with no circle') + statCard(flagged, 'Circles flagged') + statCard(mv.length, 'Requests to move') + '</div>';
 
+      html += '<div class="circ-form"><h3 class="circ-h">The COI register</h3><p class="muted tiny">The founding circles, COI 001 to 009, as the register sets them out. The site forms no other circle until it is loaded.</p>'
+        + '<button class="btn btn-primary btn-sm" type="button" data-coireg-plan>Preview the register</button><div id="coiRegBox"></div></div>';
       html += '<div class="circ-form"><button class="btn btn-primary btn-sm" type="button" data-circ-form-plan>Preview circles for everyone waiting</button><div id="circFormBox"></div></div>';
       html += '<h3 class="circ-h">Requests to move</h3><p class="muted tiny">The member\'s reason is for staff only. Their Lead is not told it.</p>';
       html += mv.length ? mv.map(function (m) {
@@ -3855,6 +3857,50 @@
       box.innerHTML = html;
     });
   }
+  var coiRegPick = {};
+  function coiRegShow() {
+    var box = document.getElementById('coiRegBox'); if (!box) return;
+    box.innerHTML = '<p class="muted">Matching names…</p>';
+    api('coi_register_plan&pick=' + encodeURIComponent(JSON.stringify(coiRegPick))).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not read the register.') + '</p>'; return; }
+      var how = { exact: 'Matched', part: 'Matched by part of the name: check', chosen: 'Chosen by you', several: 'Several accounts: choose one', none: 'No account found: choose one' };
+      var row = function (p, role) {
+        var tone = p.how === 'exact' || p.how === 'chosen' ? 'green' : (p.how === 'part' ? 'amber' : 'red');
+        var pick = (p.how === 'several' || p.how === 'none' || p.how === 'part')
+          ? '<label class="tiny"> Account: <select data-coireg-key="' + escapeHtml(p.key) + '"><option value="">' + (p.how === 'part' ? 'Keep ' + escapeHtml(p.account) : 'Choose…') + '</option>'
+            + (p.candidates || []).map(function (c) { return '<option value="' + c.id + '"' + (coiRegPick[p.key] === c.id ? ' selected' : '') + '>' + escapeHtml(c.name + ' · ' + c.email) + '</option>'; }).join('')
+            + '</select></label> <label class="tiny">or member number <input type="number" min="1" data-coireg-id="' + escapeHtml(p.key) + '" style="width:6em"></label>' : '';
+        return '<li class="mt-h-' + tone + '">' + role + '<b>' + escapeHtml(p.name) + '</b> <span class="muted">· ' + escapeHtml(how[p.how] || p.how) + (p.account && p.how !== 'none' ? ': ' + escapeHtml(p.account) : '') + '</span>' + pick + '</li>';
+      };
+      var html = d.loaded ? '<p class="muted tiny">Loaded on ' + escapeHtml(d.loaded.slice(0, 10)) + '. Loading again changes only what differs.</p>' : '';
+      html += d.circles.map(function (c) {
+        return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(c.name) + '</b> <span class="muted">· Generation ' + c.generation + '</span><ul class="circ-reg">' + row(c.lead, 'Lead: ') + c.members.map(function (m) { return row(m, ''); }).join('') + '</ul></div></div>';
+      }).join('');
+      (d.problems || []).forEach(function (p) { html += '<p class="circ-flag">' + escapeHtml(p) + '</p>'; });
+      html += '<p class="muted tiny">' + (d.unresolved ? d.unresolved + ' name' + (d.unresolved === 1 ? ' has' : 's have') + ' no account yet. They are not placed; the rest are.' : 'Every name has an account.') + ' Anyone the site seated elsewhere moves here, and anyone else in these circles is given a new place within a day.</p>'
+        + '<button class="btn btn-outline btn-sm" type="button" data-coireg-plan>Check again</button> <button class="btn btn-primary btn-sm" type="button" data-coireg-load' + ((d.problems || []).length ? ' disabled' : '') + '>Load the register</button>';
+      box.innerHTML = html;
+    });
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.hasAttribute && t.hasAttribute('data-coireg-key')) { if (+t.value) coiRegPick[t.getAttribute('data-coireg-key')] = +t.value; else delete coiRegPick[t.getAttribute('data-coireg-key')]; }
+    if (t.hasAttribute && t.hasAttribute('data-coireg-id')) { if (+t.value) coiRegPick[t.getAttribute('data-coireg-id')] = +t.value; }
+  });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('[data-coireg-plan]')) { coiRegShow(); return; }
+    var b = e.target.closest && e.target.closest('[data-coireg-load]'); if (!b) return;
+    b.disabled = true;
+    post('coi_register_load', { pick: coiRegPick }).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { toast(d.error || 'Could not load the register.', false); b.disabled = false; return; }
+      toast('Register loaded: ' + d.opened + ' circles opened, ' + d.reused + ' kept, ' + (d.placed + d.moved) + ' members placed.', true);
+      var box = document.getElementById('coiRegBox');
+      if (box && (d.skipped.length || d.refused.length)) box.insertAdjacentHTML('afterbegin', '<div class="circ-flag"><b>Not placed:</b><ul>' + d.skipped.concat(d.refused).map(function (x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul></div>');
+      mtCircles();
+    });
+  });
   document.addEventListener('submit', function (e) {
     var f = e.target.closest && e.target.closest('form[data-circ-place], form[data-circ-move], form[data-circ-close], form[data-circ-lead], form[data-rep-resolve], form[data-lf-mod]');
     if (!f) return;

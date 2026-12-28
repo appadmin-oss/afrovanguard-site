@@ -3652,3 +3652,21 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - The COI page was opened in a browser: it shows the placement text and the new "How a circle runs", with no page errors.
   - Full suite: 18,838 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: The COI register (ADR 0142)
+
+- **What changed:**
+  - Staff can preview and load the founding circles COI 001 to 009. Each name links to an existing member account and is never guessed.
+  - The daily run forms nothing until the register is loaded.
+- **Staff action `coi_register_load`:**
+  - CSRF: it is in `$writing`;
+  - capability: `$managementOnly`;
+  - own-record refusal: refused for staff who are in the register;
+  - hard to undo: no; placements are reversed by the usual move and hand-over, so no approval step;
+  - audited: `AdminAudit::log`.
+  - The preview, `coi_register_plan`, is read-only.
+- **Proof:**
+  - `tests/coiregister.test.php` (34 checks).
+  - Guard breaks, each caught: exact duplicates guessed, a part match guessed among several, own-record, twice refused, making room, skipping unresolved names, loading twice, the daily wait, dropping "Van.".
+  - Full suite: 18,875 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

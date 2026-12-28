@@ -1,6 +1,6 @@
 # 0141: Circles grow by generation, formed by the site
 
-- **Status:** Accepted (2026-12-28). Changes who opens and leads circles under ADR 0130 and ADR 0132. Both models stay in the code; `circles.generational` chooses.
+- **Status:** Accepted (2026-12-28). Changes who opens and leads circles under ADR 0130 and ADR 0132. Both models stay in the code; `circles.generational` chooses. Amended by ADR 0142: the daily run waits for the COI register.
 
 ## Context
 
