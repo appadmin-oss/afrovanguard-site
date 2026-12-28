@@ -468,6 +468,9 @@ if (class_exists('Birthdays')) {
     /* Birthday wishes the AI could not check when sent: ask again (ADR 0109). */
     try { $result['birthday_wishes_checked'] = BirthdayGifts::moderateHeld(); }
     catch (Throwable $e) { error_log('[cron] wish moderation: ' . $e->getMessage()); }
+    /* Profile changes the AI could not read when sent: ask again (ADR 0146). */
+    try { $result['profile_changes_checked'] = ProfileReview::retryHeld(); }
+    catch (Throwable $e) { error_log('[cron] profile changes: ' . $e->getMessage()); }
 }
 /* …and the other days worth celebrating (lib/Milestones): once a day, not every tick. */
 if (class_exists('Milestones')) {

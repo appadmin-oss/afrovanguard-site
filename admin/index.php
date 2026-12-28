@@ -487,6 +487,7 @@
       <button class="subtab" data-mv="offline" role="tab">Offline payments <span class="badge draft" id="offHeldBadge" hidden></span></button>
       <button class="subtab" data-mv="bdaypay" role="tab">Gift payouts <span class="badge draft" id="bdayPayBadge" hidden></span></button>
       <button class="subtab" data-mv="bdaywish" role="tab">Birthday wishes <span class="badge draft" id="bdayWishBadge" hidden></span></button>
+      <button class="subtab" data-mv="profrev" role="tab">Profile changes <span class="badge draft" id="profRevBadge" hidden></span></button>
     </div>
 
     <div class="side-card mem-create" id="memCreate" hidden>
@@ -655,6 +656,11 @@
       <p class="muted">Birthday wishes members send each other in the portal. The AI (Groq first) checks each one as it is sent: a kind wish reaches the member at once, an unkind one, or one with a link or phone number, is declined and never shown (ADR 0109). Only while the AI cannot answer does a wish wait; the cron asks again, and you may pass it on or decline it yourself. Nobody decides a wish they sent or one sent to them.</p>
       <div class="mem-filters"><select id="bdayWishStatus" aria-label="Which wishes"><option value="all">All</option><option value="held">Waiting for the AI</option><option value="released">Passed on</option><option value="declined">Declined</option></select></div>
       <div class="entry-list" id="bdayWishList" aria-live="polite"></div>
+    </section>
+    <section class="mem-pane" data-pane="profrev" hidden>
+      <p class="muted">Changes members make to their own profile. The AI reads a new name, place or "About you" before it is saved (ADR 0146). A fine change is saved at once and a rude, fake or advertising one is declined with a reason. A new name that looks like another person waits here for you, and so does any change while the AI cannot answer (the cron asks it again). Phone numbers and emergency contacts are never shown here. Nobody decides their own.</p>
+      <div class="mem-filters"><select id="profRevStatus" aria-label="Which changes"><option value="held">Waiting</option><option value="applied">Saved</option><option value="declined">Declined</option><option value="all">All</option></select></div>
+      <div class="entry-list" id="profRevList" aria-live="polite"></div>
     </section>
     <section class="mem-pane" data-pane="offline" hidden>
       <p class="muted">Money paid by transfer, cash, POS or deposit. Nothing is credited on anybody’s word: the receipt is read (Gemini vision) and checked — the amount, the date, that it went to Afrovanguard, that it has not been used before — and credited only if every check passes. A payment that fails is held, with the reasons.</p>

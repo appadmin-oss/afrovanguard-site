@@ -69,7 +69,7 @@
                          somebody else or is sized L — the two cases where "finished" is most
                          often read two ways (tasks.js askOutcome). */ ?>
                 <label class="task-af task-af--grow task-outcome"><span>Done when</span>
-                  <input type="text" id="taskOutcome" maxlength="300" placeholder="Optional — e.g. 200 flyers at the hall door" aria-describedby="taskOutcomeHint">
+                  <input type="text" id="taskOutcome" maxlength="300" placeholder="Optional, like 200 flyers at the hall door" aria-describedby="taskOutcomeHint">
                 </label>
                 <p class="task-outcome-hint" id="taskOutcomeHint" hidden></p>
               </form>

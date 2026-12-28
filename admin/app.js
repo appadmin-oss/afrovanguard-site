@@ -6975,6 +6975,7 @@
     if (which === 'offline') loadOffline();
     if (which === 'bdaypay') loadBdayPay();
     if (which === 'bdaywish') loadBdayWish();
+    if (which === 'profrev') loadProfRev();
     if (which === 'dues') { loadDues(); loadAcademyMembership(); }
   }
   function loadMembers() { memTab(($('.subtab[data-mv].active') || { getAttribute: function () { return 'dash'; } }).getAttribute('data-mv')); }
@@ -7796,6 +7797,29 @@
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load.</p>'; });
   }
 
+  /* Members' own profile changes (lib/ProfileReview.php, ADR 0146): the AI decides most; a person decides the rest. */
+  var PROF_W = { held: 'Waiting', applied: 'Saved', declined: 'Declined' };
+  var PROF_F = { first_name: 'First name', last_name: 'Last name', location: 'Place', about: 'About' };
+  function loadProfRev() {
+    var box = $('#profRevList'); if (!box) return; box.innerHTML = '<p class="muted">Loading…</p>';
+    api('profile_reviews&status=' + encodeURIComponent($('#profRevStatus').value)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">Could not load.</p>'; return; }
+      var cs = d.changes || [], waiting = cs.filter(function (c) { return c.status === 'held'; }).length;
+      $('#profRevBadge').hidden = !waiting; $('#profRevBadge').textContent = waiting;
+      box.innerHTML = cs.length ? cs.map(function (c) {
+        var own = d.me && d.me === c.email;
+        var acts = c.status === 'held' ? (own ? '<span class="muted tiny">Yours: somebody else decides it.</span>'
+          : '<button class="btn btn-primary btn-sm" data-profrev="apply" data-id="' + c.id + '">Save the change</button><button class="btn btn-outline btn-sm" data-profrev="decline" data-id="' + c.id + '">Decline the change</button>') : '';
+        var vals = Object.keys(PROF_F).filter(function (k) { return c.changed.indexOf(k) > -1; }).map(function (k) { return '<div><b>' + PROF_F[k] + ':</b> ' + escapeHtml(c['new'][k] || '') + '</div>'; }).join('');
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(c.name || c.email)
+          + ' <span class="badge ' + (c.status === 'applied' ? 'published' : 'draft') + '">' + escapeHtml(c.status === 'held' ? (c.waits_for === 'office' ? 'Waiting for you' : 'Waiting for the AI') : (PROF_W[c.status] || c.status)) + '</span></div>'
+          + '<div class="eng-text">' + (vals || '<span class="muted">Numbers or choices only.</span>') + '</div><div class="entry-meta">' + escapeHtml(['changed: ' + c.changed.join(', ').replace(/_/g, ' '), 'sent ' + String(c.at).slice(0, 16), c.reviewed_by ? 'by ' + (c.reviewed_by.indexOf('ai:') === 0 ? 'the AI' : c.reviewed_by) : '', c.reason || ''].filter(Boolean).join(' · ')) + '</div></div>'
+          + '<div class="entry-ops">' + acts + '</div></div>';
+      }).join('') : emptyHtml('No profile changes here.');
+    }).catch(function () { box.innerHTML = '<p class="muted">Could not load.</p>'; });
+  }
+
   /* Birthday gift payouts (lib/BirthdayGifts.php, ADR 0093): approve, then a different person records the transfer. */
   var BDAY_W = { requested: 'Asked', approved: 'Approved, to pay', paid: 'Paid', rejected: 'Not paid', cancelled: 'Cancelled' };
   function loadBdayPay() {
@@ -8513,6 +8537,18 @@
     });
     $('#bdayPayStatus').addEventListener('change', loadBdayPay);
     $('#bdayWishStatus').addEventListener('change', loadBdayWish);
+    $('#profRevStatus').addEventListener('change', loadProfRev);
+    $('#profRevList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-profrev]'); if (!b) return;
+      var d = b.getAttribute('data-profrev'), note = '';
+      if (d === 'decline') { note = prompt('Why is it declined? The member is shown this.'); if (!note) return; }
+      b.disabled = true;
+      post('profile_review_decide', { id: +b.getAttribute('data-id'), do: d, note: note }).then(function (r) {
+        var x = r.data || {};
+        toast(x.ok ? (d === 'apply' ? 'Saved to their profile.' : 'Declined. The member is told why.') : (x.error || 'Refused.'), !!x.ok);
+        loadProfRev();
+      }).finally(function () { b.disabled = false; });
+    });
     $('#bdayWishList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-bdaywish]'); if (!b) return;
       var d = b.getAttribute('data-bdaywish');

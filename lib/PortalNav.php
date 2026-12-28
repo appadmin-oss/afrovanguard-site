@@ -39,7 +39,7 @@ final class PortalNav
      * You (owner, 2026-12-28: "combine the you"): the member's account, money and growth in one
      * group under their own name, in this order, with Settings last. It was You and Money.
      */
-    public const YOU_ORDER = ['membership', 'wallet', 'bills', 'fines', 'requests', 'growth', 'settings'];
+    public const YOU_ORDER = ['profile', 'membership', 'wallet', 'bills', 'fines', 'requests', 'growth', 'settings'];
 
     /** The group a section sits in for this account. */
     public static function groupOf(string $id, array $ctx): string
@@ -55,6 +55,8 @@ final class PortalNav
      */
     public const SECTIONS = [
         'overview'    => ['group' => 'Home', 'label' => 'Today', 'for' => ['all'], 'view' => 'today'],
+        /* At the top, under Today: members could not find it inside a folded Vanguard Quest group (ADR 0146). */
+        'mentorship'  => ['group' => 'Home', 'label' => 'Circle of Influence', 'for' => ['all'], 'view' => 'mentorship'],
         'tools'       => ['group' => 'Home', 'label' => 'Suite', 'for' => ['all'], 'view' => 'tools'],
         'community'   => ['group' => 'Home', 'label' => 'Community', 'for' => ['all'], 'view' => 'community'],
         'exchange'    => ['group' => 'Home', 'label' => 'Exchange', 'for' => ['org'], 'view' => 'exchange'],
@@ -83,7 +85,6 @@ final class PortalNav
         'wifi'        => ['group' => 'Work', 'label' => 'Wi-Fi', 'for' => ['inventory'], 'view' => 'wifi'],
 
         'quest'       => ['group' => 'Vanguard Quest', 'label' => 'The Quest', 'for' => ['all'], 'view' => 'quest'],
-        'mentorship'  => ['group' => 'Vanguard Quest', 'label' => 'Circle of Influence', 'for' => ['all'], 'view' => 'mentorship'],
         /* COI's wider layer: Cycles of Influence, the community for one area of growth, whose small groups are COI circles (lib/Cycles, ADR 0063, 0065). Org members only. */
         /* Drawn inside the Circle of Influence page, not as an entry of its own (`in`):
            "Circle" and "Cycles" of Influence side by side read as the same thing twice.
@@ -118,6 +119,8 @@ final class PortalNav
         /* One statement of the member's money from every ledger (lib/MemberStatement.php). */
         'wallet'      => ['group' => 'You', 'label' => 'Wallet', 'for' => ['all'], 'view' => 'wallet'],
         /* The member's own goals for the year, availability and skills (lib/Aspirations, lib/MemberDetails, ADR 0060). Org members only. */
+        /* One's own details, edited here and read by the AI before they are saved (lib/ProfileReview.php, ADR 0146). */
+        'profile'     => ['group' => 'You', 'label' => 'Your profile', 'for' => ['all'], 'view' => 'profile'],
         'growth'      => ['group' => 'You', 'label' => 'My growth', 'for' => ['org'], 'view' => 'growth'],
         'membership'  => ['group' => 'You', 'label' => 'Membership', 'label_guest' => 'Account', 'for' => ['all'], 'view' => 'membership'],
         'requests'    => ['group' => 'You', 'label' => 'Finance requests', 'for' => ['all'], 'view' => 'requests'],
@@ -177,6 +180,7 @@ final class PortalNav
         'membership'  => 'M3 5h18v14H3zM9 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM14 10h4M14 14h4',
         'requests'    => 'M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8',
         'cycles'      => 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 2.5v3M19.5 16l-2.6-1.5M4.5 16l2.6-1.5',
+        'profile'     => 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
         'growth'      => 'M12 21V11M12 11c0-4 3-7 7-7 0 4-3 7-7 7zM12 14c0-3-2.5-5.5-6-5.5 0 3.5 2.5 5.5 6 5.5z',
         'projects'    => 'M3 7h18v13H3zM8 7V4h8v3M9 13l2 2 4-4',
         'settings'    => 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
@@ -281,6 +285,7 @@ final class PortalNav
         'volunteer'   => ['Your volunteer dashboard: shifts, hours and tasks.', 'volunteer volunteering shifts hours'],
         'diary'       => ['Your diary: write today in your own words; read past entries.', 'diary journal write entry reflection'],
         'wallet'      => ['Your wallet: one statement of your money from every ledger, birthday gifts included; what you owe and are owed.', 'wallet money balance statement owe owed gift birthday gift'],
+        'profile'     => ['Your profile: your name, phone, profession, place, about you and your emergency contact. A change is checked before it is saved.', 'profile edit name phone about details emergency contact location'],
         'growth'      => ['My growth: your goals for the year, availability and skills, and your growth signature.', 'growth goals goal skills availability aspirations'],
         'membership'  => ['Membership: your dues and paying them, your membership details and member ID, join date.', 'membership dues pay dues renew subscription member id details join date member since'],
         'mem-card'    => ['Membership, Your card tab: your membership card to show or download.', 'card membership card id card download'],

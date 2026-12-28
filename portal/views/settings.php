@@ -16,9 +16,9 @@ declare(strict_types=1);
           <!-- How the portal looks: the same switch as the phone's More sheet
                (portal/shell.js, window.avpSetTheme). -->
           <section class="avp-card" id="appearanceCard" aria-labelledby="avpLookH">
-            <div class="pcard-head"><h2 id="avpLookH">Appearance</h2></div>
+            <div class="pcard-head"><h2 id="avpLookH">Appearance and accessibility</h2></div>
             <div class="pcard-body">
-              <p class="pcard-note">Light, dark, or follow your phone or computer.</p>
+              <p class="pcard-note">Light, dark, or follow your phone or computer. Text size, contrast, motion and reading aids are in the accessibility settings.</p>
               <div class="avm-segs avp-set-segs" role="radiogroup" aria-label="Appearance" data-mode="<?= e($ptheme) ?>"><span class="avm-thumb" aria-hidden="true"></span><?php foreach (['light' => 'Light', 'dark' => 'Dark', 'auto' => 'Auto'] as $mv => $ml): ?><button type="button" class="avm-seg" role="radio" data-mode="<?= $mv ?>" aria-checked="<?= $ptheme === $mv ? 'true' : 'false' ?>"><?= $ml ?></button><?php endforeach; ?></div>
               <p><button type="button" class="btn btn-outline btn-sm" data-a11y-open>Open accessibility settings</button></p>
             </div>

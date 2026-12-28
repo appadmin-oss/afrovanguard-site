@@ -62,15 +62,15 @@ ck('portal nav: a learner sees the Quest, mentorship, learning and their account
    && PortalNav::label('membership', $guest) === 'Account');
 /* A section drawn inside another (`in`: Cycles, on the Circle of Influence page) has no entry of its own. */
 ck('portal nav: everything the account opens is listed exactly once', count($ids($all)) === count(array_filter(PortalNav::SECTIONS, static fn($s) => !isset($s['in']))) - count(PortalNav::FOOT) && count(array_unique($ids($all))) === count($ids($all)));
-ck('portal nav: the Vanguard Quest groups the Quest with mentorship and attendance; bills and fines are under You, after Membership and the wallet (ADR 0145)',
-   array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['Vanguard Quest'], 0) === ['quest', 'mentorship', 'attendance']
-   && array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['You'], 0) === ['membership', 'wallet', 'bills', 'fines', 'requests', 'settings']
+ck('portal nav: the Vanguard Quest groups the Quest with attendance; bills and fines are under You, after your profile, Membership and the wallet (ADR 0145, 0146)',
+   array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['Vanguard Quest'], 0) === ['quest', 'attendance']
+   && array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['You'], 0) === ['profile', 'membership', 'wallet', 'bills', 'fines', 'requests', 'settings']
    && !isset(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['Money']));
 ck('portal nav: a vanguard gets their own programme group straight after Home — programme, year, fees, gate, fines — and the Quest keeps the rest',
    array_slice(array_keys(PortalNav::groups($all)), 0, 2) === ['Home', 'NextGen Vanguard']
    && array_column(PortalNav::groups($all)['NextGen Vanguard'], 0) === ['ngv', 'ngv-year', 'ngv-account', 'attendance', 'ngv-fines']
-   && array_column(PortalNav::groups($all)['Vanguard Quest'], 0) === ['quest', 'mentorship']
-   && array_slice(array_column(PortalNav::groups($all)['You'], 0), 0, 5) === ['membership', 'wallet', 'bills', 'fines', 'requests']
+   && array_column(PortalNav::groups($all)['Vanguard Quest'], 0) === ['quest']
+   && array_slice(array_column(PortalNav::groups($all)['You'], 0), 0, 6) === ['profile', 'membership', 'wallet', 'bills', 'fines', 'requests']
    && PortalNav::label('attendance', $all) === 'Attendance, pass & leave');
 ck('portal nav: the gate is open to a gate-pass holder or a vanguard, and to nobody else',
    PortalNav::visible('attendance', ['gate' => true] + $guest) && PortalNav::visible('attendance', ['ngv' => true] + $guest) && !PortalNav::visible('attendance', $guest));
@@ -92,3 +92,7 @@ ck('portal nav: the account menu closes on Esc and gives focus back to the photo
 $avpJs = (string) file_get_contents(AV_ROOT . '/portal/avp.js');
 ck('portal nav: the highlighted item is scrolled into sight inside the menu, not the page', str_contains($avpJs, "cur.closest('.avn-nav')") && str_contains($avpJs, 'list.scrollTop +='));
 ck('top bar: the site search adds no second icon to a page with its own search', str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avsearch.js'), "document.querySelector('[data-search-open], [data-cmdk]')"));
+ck('portal nav: the Circle of Influence sits at the top, straight under Today, for everyone (ADR 0146)',
+   array_slice(array_column(PortalNav::groups($guest)['Home'], 0), 0, 2) === ['overview', 'mentorship'] && array_slice(array_column(PortalNav::groups($all)['Home'], 0), 0, 2) === ['overview', 'mentorship']);
+ck('portal nav: the sidebar foot no longer carries Sign out or Accessibility (Accessibility is in Settings)', !preg_match('~<div class="avn-foot">(?:(?!</div>).)*(?:data-logout|data-a11y-open)~s', (string) file_get_contents(AV_ROOT . '/portal/index.php'))
+   && str_contains((string) file_get_contents(AV_ROOT . '/portal/views/settings.php'), 'data-a11y-open>Open accessibility settings</button>'));

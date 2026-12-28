@@ -228,6 +228,8 @@ try {
         'bday_payouts', 'bday_payout_decide',
         // Birthday wishes members send each other, held until somebody passes them on (ADR 0108).
         'bday_wishes', 'bday_wish_decide',
+        // Members' own profile changes the AI could not settle: names, places and words about them (lib/ProfileReview.php, ADR 0146).
+        'profile_reviews', 'profile_review_decide',
         // The holiday gift: members' addresses and phones for delivery, and the tracking (lib/HolidayGift.php, ADR 0124).
         'holiday_report', 'holiday_export', 'holiday_move',
         // The engagement board (ADR 0131) names every member with their activity: management, like the member desk.
@@ -3045,6 +3047,16 @@ try {
             $do = (string) ($body['do'] ?? '');
             if (!in_array($do, ['release', 'decline'], true)) json_out(['ok' => false, 'error' => 'Unknown decision.'], 422);
             $r = BirthdayGifts::decideWish((int) ($body['id'] ?? 0), $do === 'release', av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own' ? 403 : (($r['code'] ?? '') === 'not_found' ? 404 : 422)));
+        }
+        case 'profile_reviews':
+            json_out(['ok' => true, 'changes' => ProfileReview::queue((string) ($_GET['status'] ?? 'held')), 'me' => strtolower(av_admin_actor())]);
+        case 'profile_review_decide': {
+            /* A member's profile change waiting for a person (ADR 0146): save it or decline it with a reason. Nobody decides their own. */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $do = (string) ($body['do'] ?? '');
+            if (!in_array($do, ['apply', 'decline'], true)) json_out(['ok' => false, 'error' => 'Unknown decision.'], 422);
+            $r = ProfileReview::decide((int) ($body['id'] ?? 0), $do === 'apply', av_admin_actor(), (string) ($body['note'] ?? ''));
             json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own' ? 403 : (($r['code'] ?? '') === 'not_found' ? 404 : 422)));
         }
         case 'bday_payouts':

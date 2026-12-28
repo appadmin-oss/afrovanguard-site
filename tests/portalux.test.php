@@ -53,7 +53,7 @@ ck('portal ux: the phone tab bar keeps Chat for an org member',
 ck('portal ux: Community space links stay in the portal (they bounced off Team Chat)',
    str_contains((string) file_get_contents(AV_ROOT . '/lib/community_view.php'), "'/portal/' . (\$slug !== '' ? '?space=' . rawurlencode(\$slug) : '') . '#community'"));
 ck('portal ux: You holds the wallet, bills, fines and finance requests with Membership (ADR 0145)',
-   array_slice(array_column(PortalNav::groups($org + ['fines' => true])['You'], 0), 0, 5) === ['membership', 'wallet', 'bills', 'fines', 'requests']);
+   array_slice(array_column(PortalNav::groups($org + ['fines' => true])['You'], 0), 0, 6) === ['profile', 'membership', 'wallet', 'bills', 'fines', 'requests']);
 ck('portal ux: Settings is a page of its own, and its link is under You',
    PortalNav::SECTIONS['settings']['view'] === 'settings' && in_array('settings', PortalNav::views($org), true)
    && in_array('settings', array_column(PortalNav::groups($org)['You'], 0), true));

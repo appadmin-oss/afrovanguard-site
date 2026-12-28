@@ -3754,3 +3754,25 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Follow-up, same day:**
   - At the owner's word, You left the sidebar. It opens from the photo in the top bar as a menu with the member's name, email, every You page with its status, and Sign out. A dot on the photo shows when something there needs them.
   - Proof: removing the sidebar skip, and Esc not returning focus, each fail a check. In a browser the menu opens, routes to Wallet and closes, and Esc returns focus to the photo, with no page errors.
+
+## 2026-12-28: Your profile, checked by the AI (ADR 0146)
+
+- **What changed:**
+  - "Your profile" in the You menu, with `lib/ProfileReview.php`, migration 0078 and a cron retry.
+  - The Studio's "Profile changes" queue.
+  - The Circle of Influence moved under Today.
+  - The sidebar foot is trimmed.
+  - The Tasks page is restyled.
+- **Staff actions:** `profile_reviews`, `profile_review_decide`.
+  - Management-only, in `$managementOnly`.
+  - The POST is CSRF-checked by the Studio.
+  - Own record: nobody decides their own change (code `own`, 403).
+  - Not money, and undone by another edit, so no Approvals or HOLD_ABOVE.
+  - Logged with `AdminAudit::log`: field names only.
+- **Member endpoint:** `portal/profile-update.php`. It is CSRF-checked, allows 20 saves an hour, and takes the account from the session.
+- **Proof:**
+  - profilereview: 20 checks. Breaking each of these fails a check: the own-record refusal, the phone-in-About refusal, and the limit on what the AI sees.
+  - portalnav: 23 checks. Moving the Circle of Influence back, and putting Sign out back in the foot, each fail a check.
+  - portalux, home, portalviews, portalpages, a11ypanel, assets, coiportal, membersetup and docs pass.
+  - In a browser, a place change waits for a check (no AI here), and a phone number in About is refused.
+- **HawkScan:** not run (HAWK_API_KEY unset).

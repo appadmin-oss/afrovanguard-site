@@ -331,15 +331,12 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
 <?php endif; ?>
     </div>
 <?php endif; ?>
+    <?php /* The foot: the main site and dark mode. Sign out is under your photo; Accessibility is in Settings (ADR 0146). */ ?>
     <div class="avn-foot">
-      <a href="/accessibility/" data-a11y-open class="avn-foot-a">Accessibility</a>
       <a href="<?= e(rtrim(SITE_URL, '/')) ?>/" class="avn-foot-a">Main site ↗</a>
       <button type="button" class="avn-icon" id="portalTheme" aria-pressed="<?= $ptheme === 'dark' ? 'true' : 'false' ?>" aria-label="Dark mode" title="Dark mode">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       </button>
-      <a class="avn-icon" href="#" data-logout title="Sign out" aria-label="Sign out">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-      </a>
     </div>
   </aside>
   <div class="avp-scrim" id="avpScrim" hidden></div>
@@ -545,6 +542,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
   <script src="<?= e(av_asset('/portal/projects.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/member-requests.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/growth.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/portal/profile.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/cycles.js')) ?>" defer></script>
   <?php /* Chioma, the site's guide, in the portal too (ADR 0102): she knows its pages and the member's own record. */ ?>
   <script src="<?= e(av_asset('/assets/site/chioma.js')) ?>" defer></script>

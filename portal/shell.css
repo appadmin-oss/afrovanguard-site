@@ -346,3 +346,47 @@ body.avp .avn-me-out { margin-top:6px; padding-top:0; border-top:1px solid var(-
 body.avp .avn-foot { flex-wrap:nowrap; gap:2px }
 body.avp .avn-foot-a { flex:0 1 auto; padding:0 10px; background:none }
 body.avp .avn-foot .avn-icon:first-of-type { margin-left:auto }
+
+/* Your profile (ADR 0146): two columns of fields on a wide screen, one on a phone. */
+body.avp .pf-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px 18px }
+body.avp .pf-grid .pf-wide { grid-column:1 / -1 }
+body.avp .pf-grid .avp-fld { margin:0 }
+body.avp .pf-grid input, body.avp .pf-grid select, body.avp .pf-grid textarea { width:100%; box-sizing:border-box; min-height:44px; padding:10px 12px; font:inherit; font-size:0.9375rem; font-weight:400;
+  border:1px solid var(--avn-line); border-radius:10px; background:var(--avn-card); color:var(--avn-ink) }
+body.avp .pf-grid textarea { min-height:110px; resize:vertical; line-height:1.5 }
+body.avp .pf-grid input:focus-visible, body.avp .pf-grid select:focus-visible, body.avp .pf-grid textarea:focus-visible { outline:3px solid #2F6FDB; outline-offset:1px }
+body.avp .pf-fixed { margin:0; min-height:44px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:400; color:var(--avn-text-2) }
+body.avp .pf-fixed small, body.avp .pf-hint { font-size:0.8125rem; font-weight:400; color:var(--avn-muted) }
+body.avp .pf-wait { margin:0; padding:12px 14px; border-radius:10px; background:var(--avn-gold-bg); color:var(--avn-ink); font-size:0.9063rem }
+body.avp .pf-actions { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+body.avp .pf-actions .avp-msg.is-bad { color:var(--avn-bad) }
+@media (max-width: 639px) { body.avp .pf-grid { grid-template-columns:1fr } }
+
+/* Tasks (ADR 0146): one look for every field in the add form, empty cards that take one line,
+   chips that all read the same, and filter tabs that scroll instead of being cut off on a phone. */
+body.avp #view-tasks .pc-empty { padding:4px 0; margin:0; text-align:left; font-size:0.9063rem; color:var(--avn-muted) }
+body.avp #view-tasks .pcard-body { padding-top:16px; padding-bottom:18px }
+body.avp #view-tasks .pcard-head h2 { font-size:1.0625rem; font-weight:600 }
+body.avp #view-tasks .pchip { display:inline-flex; align-items:center; min-height:24px; padding:2px 10px; border-radius:999px; font-size:0.75rem; font-weight:600; white-space:nowrap }
+body.avp #view-tasks .pchip:not([class*="pchip--"]) { background:var(--avn-hover); color:var(--avn-text-2) }
+body.avp #taskAdd #taskInput, body.avp #taskAdd #taskOutcome,
+body.avp #taskAdd .task-af input:not([type="checkbox"]), body.avp #taskAdd .task-af select {
+  font:inherit; font-size:0.9375rem; font-weight:400; letter-spacing:0; text-transform:none; color:var(--avn-ink);
+  height:44px; min-height:44px; box-sizing:border-box; padding:0 12px; border:1px solid var(--avn-line); border-radius:10px; background:var(--avn-card) }
+body.avp #taskAdd #taskInput { height:48px; font-size:1rem }
+body.avp #taskAdd #taskInput::placeholder, body.avp #taskAdd #taskOutcome::placeholder { color:var(--avn-muted); font-family:inherit }
+body.avp #taskAdd #taskInput:focus-visible, body.avp #taskAdd #taskOutcome:focus-visible,
+body.avp #taskAdd .task-af input:focus-visible, body.avp #taskAdd .task-af select:focus-visible { outline:3px solid #2F6FDB; outline-offset:1px; border-color:var(--avn-line) }
+body.avp #taskAdd .task-af { font-size:0.8125rem; font-weight:600; letter-spacing:0; text-transform:none; color:var(--avn-text-2); gap:6px }
+body.avp #taskAdd .task-add-meta { align-items:end; gap:12px }
+body.avp #taskAdd .task-af.task-af--check { min-height:44px; padding:0 12px; border:1px solid var(--avn-line); border-radius:10px; background:var(--avn-card); font-size:0.875rem; font-weight:500; color:var(--avn-ink); cursor:pointer }
+body.avp #taskAdd .task-af--check input { width:18px; height:18px; margin:0; accent-color:var(--avn-ink) }
+body.avp #taskAdd .task-add-meta .pbtn { min-height:44px; padding:0 20px }
+body.avp #view-tasks .pseg { max-width:100%; overflow-x:auto; scrollbar-width:none }
+body.avp #view-tasks .pseg::-webkit-scrollbar { display:none }
+body.avp #view-tasks .pseg-btn { flex:0 0 auto; min-height:36px; font-size:0.8125rem; white-space:nowrap }
+@media (max-width: 639px) {
+  body.avp #taskAdd .task-add-meta .task-af { flex:1 1 calc(50% - 6px) }
+  body.avp #taskAdd .task-add-meta .task-af.task-af--check { flex:1 1 100% }
+  body.avp #view-tasks .pcard-head { flex-wrap:wrap; gap:6px 10px }
+}
