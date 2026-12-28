@@ -102,6 +102,11 @@ final class AvRules
             'label' => 'The site forms circles, generation by generation (1 on, 0 off)',
             'help'  => 'On: once a day the site places everyone waiting, oldest account first, and every circle member leads the next generation. Members cannot open or ask to join circles (ADR 0141).',
         ],
+        'circles.register_auto' => [
+            'type' => 'int', 'default' => 1, 'min' => 0, 'max' => 1, 'group' => 'Mentorship',
+            'label' => 'The site loads the COI register by itself (1 on, 0 off)',
+            'help'  => 'On: the first daily run loads the founding circles, COI 001 to 009, placing names that match one account exactly. Staff choose the rest and load again. Off: nothing forms until staff load it (ADR 0142).',
+        ],
         'circles.lead_missed_limit' => [
             'type' => 'int', 'default' => 3, 'min' => 0, 'max' => 6, 'group' => 'Mentorship',
             'label' => 'Half-months with no session before a circle gets a new Lead',

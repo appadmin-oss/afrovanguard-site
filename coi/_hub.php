@@ -589,7 +589,7 @@ $mnCard = static function (array $c, string $foot): string {
 <?php if (Circles::generational() && !$inCircle && Circles::isPatron((int) $u['id'])): ?>
         <p class="mn-empty">As a patron, you stand outside the circles: the site does not place you in one. You can still see the network of circles.</p>
 <?php elseif (Circles::generational() && !$inCircle): ?>
-        <div class="mn-wait"><p><b>The site places you in a circle within a day.</b> Every member belongs to a circle, placed oldest account first. You don't need to ask: you get an email when you are placed. Once you are in, you go on to lead the next generation, a circle of your own.</p></div>
+        <div class="mn-wait"><p><b><?= e(Circles::waitLine()) ?></b> Every member belongs to a circle. You don't need to ask. Once you are in, you go on to lead the next generation, a circle of your own.</p></div>
 <?php elseif ($hubStand['top'] && !$inCircle): ?>
         <p class="mn-empty">Nobody is above your level, so no circle can be led for it: you lead circles, at any level below yours. <?= $hubStand['led'] ? 'Your circle is ' . e($hubStand['led'][0]['name']) . '.' : 'Open a circle under Leading.' ?></p>
 <?php elseif ($inCircle && Circles::oneCircle()): ?>

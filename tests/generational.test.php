@@ -15,7 +15,8 @@
  */
 declare(strict_types=1);
 
-AvRules::save(['circles.generational' => '1', 'circles.lead_missed_limit' => '3', 'circles.size' => '5', 'circles.max_led' => '1'], 'test');
+AvRules::save(['circles.generational' => '1', 'circles.lead_missed_limit' => '3', 'circles.size' => '5', 'circles.max_led' => '1', 'circles.register_auto' => '0'], 'test');   // the site's own register load: coiregisterauto
+Database::metaSet(CoiRegister::PENDING, '');
 
 reset_users();
 $db = Database::pdo();
@@ -181,4 +182,4 @@ ck('studio: the board has a Hand over the circle form', str_contains($js, "post(
 $cron = (string) file_get_contents(AV_ROOT . '/tasks/cron.php');
 ck('cron: the daily run is wired', str_contains($cron, 'Circles::daily()'));
 
-AvRules::save(['circles.generational' => '0', 'circles.lead_missed_limit' => '3'], 'test');
+AvRules::save(['circles.generational' => '0', 'circles.lead_missed_limit' => '3', 'circles.register_auto' => '1'], 'test');

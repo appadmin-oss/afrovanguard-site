@@ -34,11 +34,29 @@ final class CoiRegister
     ];
 
     public const META = 'coi_register_loaded';
+    /** "count|since": founding names still waiting for staff after a load. */
+    public const PENDING = 'coi_register_pending';
+    /** Days the site keeps founding seats free for names staff have not resolved. */
+    public const HOLD_DAYS = 7;
 
     /** True until staff load the register: the daily run waits for it. */
     public static function waiting(): bool
     {
         return (string) (Database::metaGet(self::META) ?? '') === '';
+    }
+
+    /**
+     * True while the site holds back from placing anyone else: the register is not
+     * loaded, or founding names wait for staff (for up to HOLD_DAYS). Keeps their
+     * seats free, so a founding circle is never filled by someone off the list.
+     */
+    public static function holding(?int $now = null): bool
+    {
+        if (self::waiting()) return true;
+        $p = explode('|', (string) (Database::metaGet(self::PENDING) ?? ''));
+        if ((int) ($p[0] ?? 0) <= 0) return false;
+        $since = strtotime(((string) ($p[1] ?? '')) . ' UTC') ?: 0;
+        return ($now ?? time()) < $since + self::HOLD_DAYS * 86400;
     }
 
     public static function circleName(string $code, string $lead): string
@@ -129,9 +147,15 @@ final class CoiRegister
      * unresolved are reported and not placed. Running it again changes nothing
      * that is already right.
      */
-    public static function load(array $pick, string $by, int $actorUid): array
+    public static function load(array $pick, string $by, int $actorUid, bool $exactOnly = false): array
     {
         $plan = self::plan($pick);
+        /* The site's own load (autoLoad) places only names that match an account word for word.
+           A part match waits for staff, like a name with no account. */
+        if ($exactOnly) foreach ($plan['circles'] as $i => $c) {
+            if ($c['lead']['how'] === 'part') $plan['circles'][$i]['lead']['id'] = 0;
+            foreach ($c['members'] as $j => $m) if ($m['how'] === 'part') $plan['circles'][$i]['members'][$j]['id'] = 0;
+        }
         if ($plan['problems']) return ['ok' => false, 'error' => implode(' ', $plan['problems'])];
         foreach ($plan['circles'] as $c) foreach (array_merge([$c['lead']], $c['members']) as $p) {
             if ($actorUid > 0 && $p['id'] === $actorUid) return ['ok' => false, 'error' => 'You are in the register, so another member of staff must load it.'];
@@ -157,7 +181,10 @@ final class CoiRegister
         /* Then the members: those the site seated elsewhere move; anyone else in these circles makes room. */
         foreach ($plan['circles'] as $c) {
             $cid = $ids[$c['code']] ?? 0;
-            if (!$cid) continue;
+            if (!$cid) {
+                foreach ($c['members'] as $p) $skipped[] = $p['name'] . ' (' . $c['name'] . '): waits until its Lead is chosen.';
+                continue;
+            }
             $want = array_values(array_filter(array_map(static fn($p) => $p['id'], $c['members'])));
             foreach (Circles::members($cid) as $m) {
                 if (in_array((int) $m['user_id'], $want, true)) continue;
@@ -175,6 +202,55 @@ final class CoiRegister
             }
         }
         Database::metaSet(self::META, gmdate('Y-m-d H:i:s'));
+        $left = count($skipped) + count($refused);
+        $was = explode('|', (string) (Database::metaGet(self::PENDING) ?? ''));
+        Database::metaSet(self::PENDING, $left > 0 ? $left . '|' . ((int) ($was[0] ?? 0) > 0 && !empty($was[1]) ? $was[1] : gmdate('Y-m-d H:i:s')) : '');
         return ['ok' => true, 'opened' => $opened, 'reused' => $reused, 'placed' => $placed, 'moved' => $moved, 'released' => $released, 'skipped' => $skipped, 'refused' => $refused];
+    }
+
+    /**
+     * The site loads the register by itself on the first daily run after upload
+     * (owner, 2026-12-28; ADR 0142 amendment 2). Only names that match one account
+     * word for word are placed; the rest are listed for staff, who resolve them in
+     * the Studio and load again (which changes only what differs). If one account
+     * is matched twice, nothing loads and staff are told once.
+     */
+    public static function autoLoad(): array
+    {
+        if (!self::waiting()) return ['ok' => true, 'already' => true];
+        if (class_exists('AvRules') && (int) AvRules::get('circles.register_auto') !== 1) return ['ok' => false, 'error' => 'off'];
+        $r = self::load([], 'the site', 0, true);
+        if (empty($r['ok'])) {
+            if ((string) (Database::metaGet('coi_register_auto_refused') ?? '') === '') {
+                Database::metaSet('coi_register_auto_refused', gmdate('Y-m-d H:i:s'));
+                self::tellStaff('The COI register could not load by itself', 'The site tried to load the founding circles (COI 001 to 009) and stopped: ' . (string) ($r['error'] ?? 'unknown') . ' Choose the right accounts under Mentorship > Circles > The COI register, then load it.');
+            }
+            return $r;
+        }
+        if (class_exists('AdminAudit')) {
+            try { AdminAudit::log('mentorship', 'coi_register_load', 'COI 001-009', 'The site loaded the COI register: ' . $r['opened'] . ' opened, ' . $r['reused'] . ' reused, ' . $r['placed'] . ' placed, ' . $r['moved'] . ' moved, ' . $r['released'] . ' made room, ' . count($r['skipped']) . ' waiting for staff, ' . count($r['refused']) . ' refused', null, 'the site'); }
+            catch (Throwable $e) { error_log('[coiregister] audit: ' . $e->getMessage()); }
+        }
+        $left = array_merge($r['skipped'], $r['refused']);
+        if ($left) self::tellStaff('COI register loaded: ' . count($left) . ' name' . (count($left) === 1 ? '' : 's') . ' need you',
+            'The site loaded the founding circles. These names matched no single account word for word, so they were not placed: ' . implode(' ', $left) . ' Choose each account under Mentorship > Circles > The COI register, then load it again. Until you do, the site places nobody else, so their seats stay free, for up to ' . self::HOLD_DAYS . ' days.');
+        return $r;
+    }
+
+    /** Email the admins who can act on it (the same circle as other staff alerts). */
+    private static function tellStaff(string $subject, string $line): void
+    {
+        if (!class_exists('Mailer') || !class_exists('AdminRoles')) return;
+        try {
+            $to = [];
+            foreach (AdminRoles::list() as $a) {
+                $e = trim((string) ($a['email'] ?? ''));
+                if ($e !== '' && filter_var($e, FILTER_VALIDATE_EMAIL) && in_array((string) ($a['role'] ?? ''), ['superadmin', 'admin'], true)) $to[] = $e;
+            }
+            if (!$to) return;
+            $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : '';
+            $html = Mailer::shell('Circles of Influence', [htmlspecialchars($line, ENT_QUOTES, 'UTF-8')], ['url' => $site . '/admin/#mentorship', 'text' => 'Open the Studio'], $subject);
+            foreach (array_slice(array_unique($to), 0, 10) as $addr) { try { @Mailer::send($addr, $subject, $html); } catch (Throwable $e) {} }
+        } catch (Throwable $e) { error_log('[coiregister] staff alert: ' . $e->getMessage()); }
     }
 }

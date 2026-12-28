@@ -3792,3 +3792,17 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - impact, impactreports, home and siteaudit pass.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+## 2026-12-28: the COI register loads itself (ADR 0142, amendment 2)
+
+- **What changed:**
+  - The first scheduled run after upload loads the founding circles, placing exact name matches only.
+  - Staff are emailed the names that wait.
+  - Founding seats stay free while names wait, for up to 7 days.
+  - Members with no circle are no longer promised "within a day" until then.
+  - `circles.register_auto` turns this off.
+- **Staff actions:** none new. The site's own load is audited as "the site". The staff load keeps its CSRF check, management-only capability, own-record refusal and audit.
+- **Proof:**
+  - coiregisterauto: 16 checks. Each of these was broken in turn and failed checks: no hold (3), placing part matches (5), the old wording (3), no automatic load (4).
+  - coiregister, generational, circles, circlenetwork, coiportal, coiactions and rules pass.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+

@@ -1022,11 +1022,18 @@ final class Circles
         if (!self::generational()) return ['ran' => false, 'why' => 'off'];
         $now = $now ?? time();
         $day = gmdate('Y-m-d', $now);
+        /* The founding circles come from the COI register (ADR 0142). The site loads it itself on the first
+           run after upload, whatever the day (amendment 2); if it cannot, nothing is formed or handed over. */
+        $reg = null;
+        if (class_exists('CoiRegister') && CoiRegister::waiting()) {
+            $reg = CoiRegister::autoLoad();
+            if (CoiRegister::waiting()) return ['ran' => false, 'why' => 'register', 'opened' => 0, 'placed' => 0, 'register' => $reg, 'register_waiting' => true];
+        }
+        /* Founding names still wait for staff: keep their seats free (up to CoiRegister::HOLD_DAYS). */
+        if (class_exists('CoiRegister') && CoiRegister::holding($now)) return ['ran' => false, 'why' => 'register', 'opened' => 0, 'placed' => 0, 'register' => $reg, 'register_holding' => true];
         if ((string) (Database::metaGet('circles_daily_run') ?? '') === $day) return ['ran' => false, 'why' => 'done today'];
         Database::metaSet('circles_daily_run', $day);
-        $out = ['ran' => true, 'opened' => 0, 'placed' => 0, 'waiting' => 0, 'refused' => 0];
-        /* The founding circles come from the COI register (ADR 0142): nothing is formed or handed over until staff load it. */
-        if (class_exists('CoiRegister') && CoiRegister::waiting()) return $out + ['register_waiting' => true];
+        $out = ['ran' => true, 'opened' => 0, 'placed' => 0, 'waiting' => 0, 'refused' => 0] + ($reg ? ['register' => $reg] : []);
         /* Half-months count only from the day the model first ran: nobody is handed over for sessions missed before the rule existed. */
         if ((string) (Database::metaGet('circles_generational_since') ?? '') === '') Database::metaSet('circles_generational_since', gmdate('Y-m-d H:i:s', $now));
         foreach (['org', 'external'] as $seg) {
@@ -1245,5 +1252,12 @@ final class Circles
                 ['text' => 'Open your circle', 'url' => $site . '/coi/']);
             Mailer::send((string) $u['email'], $subject, $html);
         } catch (Throwable $e) { error_log('[circles] notify: ' . $e->getMessage()); }
+    }
+
+    /** What a member with no circle is told: honest while the founding circles are still being set up. */
+    public static function waitLine(): string
+    {
+        if (class_exists('CoiRegister') && CoiRegister::holding()) return 'Your circle is being set up from the founding list. You get an email when you are placed.';
+        return 'The site places you in a circle within a day, oldest account first. You get an email when you are placed.';
     }
 }

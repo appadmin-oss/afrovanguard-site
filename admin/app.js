@@ -3793,7 +3793,7 @@
       var html = '<div class="ov-grid" style="margin:0 0 18px">' + statCard(cs.length, 'Open circles') + statCard(cs.reduce(function (a, c) { return a + c.taken; }, 0), 'Members placed')
         + statCard(un.length, 'Members with no circle') + statCard(flagged, 'Circles flagged') + statCard(mv.length, 'Requests to move') + '</div>';
 
-      html += '<div class="circ-form"><h3 class="circ-h">The COI register</h3><p class="muted tiny">The founding circles, COI 001 to 009, as the register sets them out. The site forms no other circle until it is loaded.</p>'
+      html += '<div class="circ-form"><h3 class="circ-h">The COI register</h3><p class="muted tiny">The founding circles, COI 001 to 009, as the register sets them out. The site loads it by itself on its first daily run, placing names that match one account exactly; the rest wait here for you to choose, then load again.</p>'
         + '<button class="btn btn-primary btn-sm" type="button" data-coireg-plan>Preview the register</button><div id="coiRegBox"></div></div>';
       html += '<div class="circ-form"><button class="btn btn-primary btn-sm" type="button" data-circ-form-plan>Preview circles for everyone waiting</button><div id="circFormBox"></div></div>';
       html += '<h3 class="circ-h">Requests to move</h3><p class="muted tiny">The member\'s reason is for staff only. Their Lead is not told it.</p>';

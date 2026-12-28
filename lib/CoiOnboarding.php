@@ -148,7 +148,7 @@ final class CoiOnboarding
                 '/portal/#coi-welcome', 'Read and commit'],
             'circle' => ['Join a circle',
                 $active ? 'You are in ' . ($mine['name'] ?? 'a circle') . ', led by ' . ($mine['lead_name'] ?? 'your Lead') . '.'
-                    : (Circles::generational() ? (Circles::isPatron($uid) ? 'As a patron, you stand outside the circles: the site does not place you in one.' : 'The site places you in a circle within a day, oldest account first. You will get an email.')
+                    : (Circles::generational() ? (Circles::isPatron($uid) ? 'As a patron, you stand outside the circles: the site does not place you in one.' : Circles::waitLine())
                         : ($pending ? 'You asked to join. The Lead accepts or declines; you will be told.' : 'Pick an open circle at your level and ask to join with a short note.')),
                 '/coi/#find-a-circle', $pending ? 'See my request' : 'Find a circle'],
             'partner' => ['Meet your COI partner',

@@ -13,7 +13,7 @@
  */
 declare(strict_types=1);
 
-AvRules::save(['circles.generational' => '1', 'circles.size' => '5', 'circles.max_led' => '1'], 'test');
+AvRules::save(['circles.generational' => '1', 'circles.size' => '5', 'circles.max_led' => '1', 'circles.register_auto' => '0'], 'test');   // staff load it here; coiregisterauto covers the site's own load
 reset_users();
 $db = Database::pdo();
 foreach (['circles', 'circle_members', 'circle_sessions', 'circle_move_requests', 'mentorships', 'mentor_sessions', 'mentor_profiles'] as $t) {
@@ -136,4 +136,4 @@ $api = (string) file_get_contents(dirname(__DIR__) . '/admin/api.php');
 ck('studio: load is CSRF-checked (in $writing)', (bool) preg_match("/\\\$writing = in_array\(\\\$action, \[[^\]]*'coi_register_load'/s", $api));
 ck('studio: management-only', (bool) preg_match("/\\\$managementOnly\s*=\s*\[[^\]]*'coi_register_load'/s", $api));
 ck('studio: passes the actor (own-record refusal) and audits', str_contains($api, "CoiRegister::load(\$pick, av_admin_actor(), (int) (\$me['id'] ?? 0))") && str_contains($api, "AdminAudit::log('mentorship', 'coi_register_load'"));
-AvRules::save(['circles.generational' => '0'], 'test');
+AvRules::save(['circles.generational' => '0', 'circles.register_auto' => '1'], 'test');

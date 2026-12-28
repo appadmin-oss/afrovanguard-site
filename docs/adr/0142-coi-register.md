@@ -40,3 +40,20 @@ The team confirmed that patrons are kept out of circles.
 - Their COI onboarding shows only the profile and the charter steps, and the COI page tells them they stand outside the circles.
 - Staff can still place a patron by hand if one asks to join.
 - A patron with no email on the People page isn't recognised, so link the row's email for each patron.
+
+## Amendment 2 (2026-12-28): the site loads the register itself
+
+The owner asked for the register to load automatically, and for members not to be promised a place "within a day" while it hadn't loaded.
+
+- **The first scheduled run after upload loads it** (`CoiRegister::autoLoad`, from `Circles::daily`, before the once-a-day gate). It is audited as "the site".
+- **Only exact name matches are placed.**
+  - The site places a name only when it matches one account word for word.
+  - A part match (such as "Simeon"), a name with two accounts or a name with none waits for staff.
+  - A circle whose Lead waits is not opened, and its members are listed as waiting for it.
+- **Staff are emailed** (admins and superadmins) with the names that wait. They choose the accounts in the Studio and load again, which changes only what differs.
+- **If one account is matched twice,** nothing loads and staff are told once.
+- **The site holds back while founding names wait** (`CoiRegister::holding`, meta `coi_register_pending`). It places nobody else, so a founding seat is never given to someone off the list. The hold ends when staff resolve every name, or after 7 days (`HOLD_DAYS`), whichever comes first. After that the usual daily placing resumes.
+- **The wording is honest.** While the register waits or holds, a member with no circle reads "Your circle is being set up from the founding list. You get an email when you are placed." (`Circles::waitLine`, used on the COI page, by its next step and in onboarding). Afterwards it reads "within a day".
+- **There is an off switch.** `circles.register_auto` (Studio > Rules, default 1) turns this off, and the register then waits for staff as before.
+- **Staff-action rules.** The load is the site's action, not a member of staff's, so there is no CSRF check and no own-record check. A staff load in the Studio keeps all four guards.
+

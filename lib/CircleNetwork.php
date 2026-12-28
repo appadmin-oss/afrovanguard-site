@@ -133,7 +133,7 @@ final class CircleNetwork
         } elseif ($pending) {
             $next = ['text' => 'Your request to join ' . ($c[$pending]['name'] ?? 'a circle') . ' is with its Lead.', 'href' => '/coi/#find-a-circle', 'label' => 'See your request'];
         } elseif (Circles::generational()) {
-            $next = ['text' => 'The site places you in a circle within a day, oldest account first, and emails you when it does.', 'href' => '/coi/#find-a-circle', 'label' => 'How you are placed'];
+            $next = ['text' => Circles::waitLine(), 'href' => '/coi/#find-a-circle', 'label' => 'How you are placed'];
         } elseif ($openToMe) {
             $n = count($openToMe);
             $next = ['text' => $n . ' circle' . ($n === 1 ? ' open to you has' : 's open to you have') . ' room. Ask to join one; they are marked "Open to you" below.', 'href' => '/coi/#find-a-circle', 'label' => 'Find a circle'];
