@@ -310,24 +310,36 @@ body.avp .chioma-root { inset-inline-end: 20px; bottom: calc(var(--avp-bottom-ui
   body.avp .avn-gh { min-height:28px; margin-top:6px }
 }
 
-/* You (ADR 0145): the member's own row heads their account, money and growth. It is the
-   group's fold button, so it reads as a row, not a label: photo with the gold ring, full
-   name, "Your account". */
-body.avp .avn-gh.avn-you { gap:12px; justify-content:flex-start; min-height:56px; margin:12px 0 4px; padding:8px 12px; border-radius:12px;
-  color:var(--avn-ink); font-size:inherit; font-weight:400; background:var(--avn-card); box-shadow:0 0 0 1px var(--avn-line) }
-body.avp .avn-gh.avn-you:hover { box-shadow:0 0 0 1px var(--avn-line-2) }
-body.avp .avn-gh.avn-you > svg { margin-left:auto; color:var(--avn-muted); flex-shrink:0 }
-body.avp .avn-you-av { flex:0 0 36px; width:36px; height:36px; border-radius:50%; overflow:hidden; display:inline-flex; align-items:center; justify-content:center;
-  background:var(--avn-side); color:var(--avn-ink); font-weight:700; font-size:13px; box-shadow:0 0 0 2px var(--avn-card), 0 0 0 3.5px var(--avn-gold) }
-body.avp .avn-you-av img { width:100%; height:100%; object-fit:cover; display:block }
-body.avp .avn-you-t { display:flex; flex-direction:column; min-width:0; line-height:1.25; text-align:left }
-body.avp .avn-you-t b { font-weight:600; font-size:0.9063rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-body.avp .avn-you-t small { font-size:0.75rem; color:var(--avn-muted); white-space:nowrap }
-/* The pages under it sit a step in, so they read as the member's own. */
-body.avp .avn-group[data-group="You"] .avn-items { padding-left:8px }
-
-/* With the sidebar on screen the account row is in it, so the top bar does not repeat the photo. */
-@media (min-width: 960px) { body.avp .avn-me { display:none } }
+/* You (ADR 0145): the member's account, money and growth open from their photo in the
+   top bar. The photo keeps its gold ring; the menu drops from it. On a phone the
+   More sheet holds the same pages, so the photo is not in the phone's top bar. */
+body.avp .avn-me-wrap { position:relative }
+body.avp button.avn-me { position:relative; padding:0; cursor:pointer; overflow:visible; box-shadow:0 0 0 2px var(--avn-card) inset }
+body.avp button.avn-me img, body.avp button.avn-me > span[aria-hidden] { width:100%; height:100%; border-radius:50%; object-fit:cover; display:flex; align-items:center; justify-content:center }
+body.avp button.avn-me:hover, body.avp button.avn-me[aria-expanded="true"], body.avp button.avn-me.is-here { box-shadow:0 0 0 3px var(--avn-gold-bg) }
+body.avp .avn-me-dot { position:absolute; top:-1px; right:-1px; width:11px; height:11px; border-radius:50%; background:var(--avn-bad); border:2px solid var(--avn-card) }
+body.avp .avn-me-menu { position:absolute; top:calc(100% + 10px); right:0; z-index:60; width:300px; max-width:calc(100vw - 24px); padding:8px;
+  background:var(--avn-card); border:1px solid var(--avn-line); border-radius:14px; box-shadow:0 12px 32px rgba(17,24,39,.14), 0 2px 6px rgba(17,24,39,.06) }
+body.avp .avn-me-menu[hidden] { display:none }
+body.avp .avn-me-head { display:flex; align-items:center; gap:12px; padding:10px 10px 14px; margin-bottom:6px; border-bottom:1px solid var(--avn-hair) }
+body.avp .avn-me-av { flex:0 0 44px; width:44px; height:44px; border-radius:50%; overflow:hidden; display:inline-flex; align-items:center; justify-content:center;
+  background:var(--avn-side); color:var(--avn-ink); font-weight:700; font-size:14px; box-shadow:0 0 0 2px var(--avn-card), 0 0 0 3.5px var(--avn-gold) }
+body.avp .avn-me-av img { width:100%; height:100%; object-fit:cover; display:block }
+body.avp .avn-me-id { display:flex; flex-direction:column; min-width:0; line-height:1.3 }
+body.avp .avn-me-id b { font-weight:600; font-size:0.9375rem; color:var(--avn-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+body.avp .avn-me-id small { font-size:0.8125rem; color:var(--avn-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+body.avp .avn-me-list { display:flex; flex-direction:column }
+body.avp .avn-me-link { display:flex; align-items:center; gap:12px; min-height:42px; padding:0 10px; border-radius:9px; color:var(--avn-text-2);
+  font-size:0.9063rem; font-weight:500; text-decoration:none }
+body.avp .avn-me-link > span:not(.pnav-badge) { flex:1; min-width:0 }
+body.avp .avn-me-link svg { flex-shrink:0; color:var(--avn-muted) }
+body.avp .avn-me-link:hover, body.avp .avn-me-link:focus-visible { background:var(--avn-hover); color:var(--avn-ink) }
+body.avp .avn-me-link[aria-current] { background:var(--avn-hover); color:var(--avn-ink); font-weight:700 }
+body.avp .avn-me-out { margin-top:6px; padding-top:0; border-top:1px solid var(--avn-hair); border-radius:0 0 9px 9px }
+@media (prefers-reduced-motion: no-preference) {
+  body.avp .avn-me-menu:not([hidden]) { animation:avnMeIn .14s ease-out }
+  @keyframes avnMeIn { from { opacity:0; transform:translateY(-4px) } to { opacity:1; transform:none } }
+}
 
 /* The foot holds the way out: Accessibility and Main site as words, dark mode and Sign out
    as icons, on one line with no pill left behind (Settings moved under You). */

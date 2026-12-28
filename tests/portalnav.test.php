@@ -84,9 +84,11 @@ ck('portal nav: the phone bar is four tabs chosen by who is signed in, the fourt
 /* The menu as seen on a laptop (owner, 2026-12-22: "why is the nav like this"). */
 ck('portal nav: You (Membership) comes right after Home, not below the fold', PortalNav::GROUPS[1] === 'You' && array_search('You', PortalNav::GROUPS_NGV, true) <= 2);
 ck('portal nav: Settings is the last page under You, and no longer in the footer (ADR 0145)', end(array_column(PortalNav::groups($all)['You'], 0)) === 'settings' && !str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), 'class="avn-foot-a">Settings</a>'));
-ck('portal nav: You is headed by the member\'s own row, which folds the group like any heading', str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), '<button type="button" class="avn-gh avn-you" aria-expanded="true" aria-controls=')
-   && str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), '<small>Your account</small>'));
-ck('portal nav: with the sidebar on screen the top bar does not repeat the photo', str_contains((string) file_get_contents(AV_ROOT . '/portal/shell.css'), '@media (min-width: 960px) { body.avp .avn-me { display:none } }'));
+$pIdx = (string) file_get_contents(AV_ROOT . '/portal/index.php');
+ck('portal nav: You is not in the sidebar; it opens from the photo in the top bar (ADR 0145)', str_contains($pIdx, 'if ($group === \'You\') continue;')
+   && str_contains($pIdx, '<button type="button" class="avn-me" id="avnMeBtn" aria-expanded="false" aria-controls="avnMeMenu">')
+   && str_contains($pIdx, '<div class="avn-me-menu" id="avnMeMenu" hidden>') && str_contains($pIdx, 'foreach ($youItems as [$id, $label, $st]):'));
+ck('portal nav: the account menu closes on Esc and gives focus back to the photo', str_contains((string) file_get_contents(AV_ROOT . '/portal/shell.js'), "if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); set(false, true); }"));
 $avpJs = (string) file_get_contents(AV_ROOT . '/portal/avp.js');
 ck('portal nav: the highlighted item is scrolled into sight inside the menu, not the page', str_contains($avpJs, "cur.closest('.avn-nav')") && str_contains($avpJs, 'list.scrollTop +='));
 ck('top bar: the site search adds no second icon to a page with its own search', str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avsearch.js'), "document.querySelector('[data-search-open], [data-cmdk]')"));

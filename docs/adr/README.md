@@ -152,4 +152,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0142](0142-coi-register.md) | The COI register (COI 001–009) is loaded once by staff, matched to member accounts and never guessed; the daily run waits for it | Accepted |
 | [0143](0143-people-phone.md) | A private phone on People profiles; a linked profile writes the member's own phone, and no public payload or log carries the number | Accepted |
 | [0144](0144-expression-mandates.md) | Every Expression page carries its mandate from the brief; the hero explores instead of registering; Africa GATES has its page here again; Lives Reached is the Expressions' reach added up; School Storm is 3,000 and 2,000 | Accepted |
-| [0145](0145-portal-you-group.md) | One You group in the portal sidebar (account, money, growth, Settings), headed by the member's own row; Money is folded into it | Accepted |
+| [0145](0145-portal-you-group.md) | One You menu (account, money, growth, Settings) that opens from the member's photo in the portal's top bar; Money is folded into it and it leaves the sidebar | Accepted |

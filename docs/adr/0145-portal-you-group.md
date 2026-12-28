@@ -1,4 +1,4 @@
-# 0145: One "You" group in the portal sidebar, headed by the member's own row
+# 0145: One "You" menu, opened from the member's photo in the portal's top bar
 
 - **Status:** Accepted (2026-12-28).
 
@@ -16,12 +16,15 @@ The research pointed the same way:
 ## Decision
 
 1. **One You group:** Membership, Wallet, Bills & appeals, Fines, Finance requests, My growth and Settings, in that order (`PortalNav::YOU_ORDER`). The Money group is gone (`GROUPS`, `GROUPS_NGV`).
-2. **The member's own row heads it.** It shows their photo with the gold ring, their full name and "Your account". It is the group's fold button (`.avn-gh.avn-you`), so it opens and closes the group like any other heading, and every page under it keeps its own link.
-3. **Settings moves from the footer to the end of You** (`FOOT` is empty). The footer keeps Accessibility, Main site, dark mode and Sign out on one line.
-4. **The top bar drops the photo when the sidebar is on screen** (960px and wider). On a tablet the sidebar is a drawer, so the photo stays in the top bar there.
+2. **You opens from the photo in the top bar, not from the sidebar.** The owner rejected a You group in the sidebar headed by the member's row ("The you should just display when you click the profile icon on the nav").
+   - The photo, with its gold ring, is a button. It opens a menu with the member's name and email, every You page with its status (such as "Due"), and Sign out.
+   - A red dot on the photo shows when something there needs them.
+   - The menu is a disclosure. Esc, a click outside or choosing a page closes it, and Esc gives focus back to the photo (`portal/shell.js`, "me").
+3. **The sidebar holds the work:** Home, Work, Vanguard Quest, Learn and the rest, with every link in its own row. Its footer has Accessibility, Main site, dark mode and Sign out. Settings is in the You menu.
+4. **On a phone** the top bar has no photo. The More sheet starts with the member and lists the same You pages.
 
 ## Consequences
 
-- Nothing is hidden: every page still has its own row in the sidebar.
-- A member's money and their account are in one place, under their own name.
+- The sidebar is shorter, and every page still has one click to it: work in the sidebar, the member's own things under their photo.
+- A member's money and their account are in one place.
 - A vanguard's programme fees stay in their NextGen Vanguard group, as before.

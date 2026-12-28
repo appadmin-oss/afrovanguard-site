@@ -53,6 +53,33 @@
     });
   });
 
+  /* ── You: the account menu under the photo in the top bar (ADR 0145) ─────
+     A disclosure: the button says whether it is open; Esc, a click outside or
+     choosing a page closes it, and Esc puts focus back on the photo. */
+  run('me', function () {
+    var wrap = document.querySelector('[data-avn-me]');
+    var btn = document.getElementById('avnMeBtn'), menu = document.getElementById('avnMeMenu');
+    if (!wrap || !btn || !menu) return;
+    function set(open, refocus) {
+      menu.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) { var first = menu.querySelector('a'); if (first) first.focus(); }
+      else if (refocus) btn.focus();
+    }
+    btn.addEventListener('click', function () { set(menu.hidden, false); });
+    document.addEventListener('click', function (e) { if (!menu.hidden && !wrap.contains(e.target)) set(false, false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { e.preventDefault(); set(false, true); } });
+    wrap.addEventListener('focusout', function (e) { if (!menu.hidden && e.relatedTarget && !wrap.contains(e.relatedTarget)) set(false, false); });
+    menu.addEventListener('click', function (e) { if (e.target.closest('a')) set(false, false); });
+    /* The page on screen is marked in the menu too. */
+    document.addEventListener('portal:view', function (e) {
+      var v = e.detail && e.detail.view;
+      [].forEach.call(menu.querySelectorAll('.avn-me-link[data-goto]'), function (a) {
+        if (a.getAttribute('data-goto') === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      btn.classList.toggle('is-here', !!menu.querySelector('[aria-current]'));
+    });
+  });
+
   /* Today's phone header sits on the hero's cream band; every other view keeps a plain bar. */
   run('today', function () {
     var on = function (v) { body.classList.toggle('avn-on-today', v === 'overview'); };

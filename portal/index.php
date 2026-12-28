@@ -290,11 +290,9 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
     </button>
 
     <nav class="avp-nav avn-nav" aria-label="Sections">
-<?php foreach ($nav as $group => $items): $gid = 'avnG' . preg_replace('/[^a-z]/', '', strtolower($group)); $titled = !in_array($group, PortalNav::UNTITLED, true); ?>
+<?php foreach ($nav as $group => $items): if ($group === 'You') continue; /* You opens from the photo in the top bar (ADR 0145) */ $gid = 'avnG' . preg_replace('/[^a-z]/', '', strtolower($group)); $titled = !in_array($group, PortalNav::UNTITLED, true); ?>
       <div class="avn-group" data-group="<?= e($group) ?>">
-<?php if ($group === 'You'): /* You (ADR 0145): the member's own row heads their account, money and growth, as Apple's System Settings does. */ ?>
-        <button type="button" class="avn-gh avn-you" aria-expanded="true" aria-controls="<?= e($gid) ?>"><span class="avn-you-av" aria-hidden="true"><?php if ($navPhoto !== ''): ?><img src="<?= e($navPhoto) ?>" alt=""><?php else: ?><?= e($pInitials) ?><?php endif; ?></span><span class="avn-you-t"><b><?= e(trim((string) $u['name'])) ?></b><small>Your account</small></span><span class="avn-sr">: your account, money and growth</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-<?php elseif ($titled): ?>
+<?php if ($titled): ?>
         <button type="button" class="avn-gh" aria-expanded="true" aria-controls="<?= e($gid) ?>"><?= e($group) ?><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 <?php endif; ?>
         <div class="avn-items" id="<?= e($gid) ?>">
@@ -371,7 +369,22 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
             <div class="avp-notif-list notif-list" id="notifList"><p class="notif-empty">Loading…</p></div>
           </div>
         </div>
-        <a class="avn-me" href="#membership" data-goto="membership" aria-label="Your profile — <?= e(trim((string) $u['name'])) ?>"><?php if ($navPhoto !== ''): ?><img src="<?= e($navPhoto) ?>" alt=""><?php else: ?><?= e($pInitials) ?><?php endif; ?></a>
+<?php /* You (ADR 0145): the member's account, money and growth open from their photo, as on
+         Google and most web apps. A dot on the photo when something there needs them. */
+      $youItems = $nav['You'] ?? [];
+      $youDot = (bool) array_filter($youItems, static fn($it) => ($it[2][1] ?? '') !== '' && in_array($it[2][2] ?? '', ['bad', 'warn'], true) && ($it[2][1] ?? '') !== 'Clear'); ?>
+        <div class="avn-me-wrap" data-avn-me>
+          <button type="button" class="avn-me" id="avnMeBtn" aria-expanded="false" aria-controls="avnMeMenu"><?php if ($navPhoto !== ''): ?><img src="<?= e($navPhoto) ?>" alt=""><?php else: ?><span aria-hidden="true"><?= e($pInitials) ?></span><?php endif; ?><span class="avn-sr">Your account<?= $youDot ? ', something needs you' : '' ?></span><?php if ($youDot): ?><i class="avn-me-dot" aria-hidden="true"></i><?php endif; ?></button>
+          <div class="avn-me-menu" id="avnMeMenu" hidden>
+            <div class="avn-me-head"><span class="avn-me-av" aria-hidden="true"><?php if ($navPhoto !== ''): ?><img src="<?= e($navPhoto) ?>" alt=""><?php else: ?><?= e($pInitials) ?><?php endif; ?></span><span class="avn-me-id"><b><?= e(trim((string) $u['name'])) ?></b><small><?= e((string) $u['email']) ?></small></span></div>
+            <nav class="avn-me-list" aria-label="Your account">
+<?php foreach ($youItems as [$id, $label, $st]): ?>
+              <a class="avn-me-link" href="<?= e(PortalNav::href($id)) ?>" data-goto="<?= e($id) ?>"><?= $navIco($id, 18) ?><span><?= e($label) ?></span><?= $navEnd($st) ?></a>
+<?php endforeach; ?>
+            </nav>
+            <a class="avn-me-link avn-me-out" href="#" data-logout><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Sign out</span></a>
+          </div>
+        </div>
       </div>
     </header>
 

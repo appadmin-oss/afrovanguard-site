@@ -3751,3 +3751,6 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Putting Settings back in the footer, and dropping the desktop rule for the top-bar photo, each fail a check.
   - Desktop and phone screenshots show no page errors.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+- **Follow-up, same day:**
+  - At the owner's word, You left the sidebar. It opens from the photo in the top bar as a menu with the member's name, email, every You page with its status, and Sign out. A dot on the photo shows when something there needs them.
+  - Proof: removing the sidebar skip, and Esc not returning focus, each fail a check. In a browser the menu opens, routes to Wallet and closes, and Esc returns focus to the photo, with no page errors.
