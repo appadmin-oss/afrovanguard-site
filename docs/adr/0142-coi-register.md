@@ -69,3 +69,13 @@ The owner asked for the register to load automatically, and for members not to b
 - **Not on the People page.** "Christiana" (COI 009) and "Talabi Oluwaseyi" (COI 007) aren't there, and "Temitope Adebayo" is listed twice. Staff choose these accounts in the Studio if they don't match.
 - **To undo:** annulled circles can't be reopened automatically. Staff open and place by hand.
 
+
+## Amendment 4 (2026-12-28): "Your circle" no longer says "Find a circle"
+
+- **What was wrong:** the "Your circle" box on My circle (in the Circle of Influence and in the portal) still said "You are not in a circle yet … Find a circle". With generational circles the site places members, so this sent them looking for a circle they cannot join on their own.
+- **Decision:** both boxes now use `Circles::notPlaced()`. It gives the same wording as the Overview:
+  - while the founding list loads: "Your circle is being set up from the founding list";
+  - afterwards: "The site places you in a circle within a day";
+  - for a patron: that they stand outside the circles.
+- **The button** now reads "How you are placed" (for a patron, "How circles work"). "Find a circle" stays only where generational circles are off.
+- **Proof:** `tests/coinotplaced.test.php`. Breaking any of its cases fails 2 checks.

@@ -1288,6 +1288,18 @@ final class Circles
     }
 
     /** What a member with no circle is told: honest while the founding circles are still being set up. */
+    /**
+     * What a member who is not in a circle reads in "Your circle". With generational circles the site places
+     * them, so the box says how and when, not "Find a circle"; a patron is told they stand outside the circles.
+     * @return array{text:string,label:string}
+     */
+    public static function notPlaced(int $uid): array
+    {
+        if (!self::generational()) return ['text' => 'You are not in a circle yet. A circle is a Lead and up to ' . self::size() . ' members, meeting every week.', 'label' => 'Find a circle'];
+        if (self::isPatron($uid)) return ['text' => 'As a patron, you stand outside the circles: the site does not place you in one.', 'label' => 'How circles work'];
+        return ['text' => self::waitLine(), 'label' => 'How you are placed'];
+    }
+
     public static function waitLine(): string
     {
         if (class_exists('CoiRegister') && CoiRegister::holding()) return 'Your circle is being set up from the founding list. You get an email when you are placed.';

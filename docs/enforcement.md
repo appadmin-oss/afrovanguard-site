@@ -3855,3 +3855,13 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Confirm the six held-back lines and the chant.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+## 2026-12-28: "Your circle" tells members how they are placed (ADR 0142 amendment 4)
+
+- **What changed:** `Circles::notPlaced()` gives the text of both "Your circle" boxes (`coi/_hub.php` and `portal/views/mentorship.php`). They no longer send members to "Find a circle" while the site places them.
+- **Staff actions:** none.
+- **Proof:**
+  - coinotplaced: 5 checks. Removing the patron case, the old case or the new button each fails 2.
+  - generational, coiportal, circles, circlenetwork, coiregister, portalviews and docs pass.
+  - In a browser, My circle reads "Your circle is being set up from the founding list. You get an email when you are placed." with a "How you are placed" button.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+

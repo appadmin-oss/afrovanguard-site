@@ -249,8 +249,9 @@ $coiHubOut = [
 <?php elseif (!$myCircle): ?>
       <div class="cm-card mn-card" id="my-circle">
         <h2 class="mn-h">Your circle</h2>
-        <p class="mn-empty">You are not in a circle yet. A circle is a Lead and up to <?= Circles::size() ?> members, meeting every week.</p>
-        <p class="mn-actions"><a class="cm-post-btn mn-sm" href="#find-a-circle">Find a circle</a></p>
+<?php $np = Circles::notPlaced((int) $u['id']); ?>
+        <p class="mn-empty"><?= e($np['text']) ?></p>
+        <p class="mn-actions"><a class="cm-post-btn mn-sm" href="#find-a-circle"><?= e($np['label']) ?></a></p>
       </div>
 <?php endif; ?>
 <?php if ($inCircle): ?>
