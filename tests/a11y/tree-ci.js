@@ -45,6 +45,14 @@ function outline(yaml) {
     .map(l => l.replace(/:\s*$/, '').replace(/^(\s*)/, (m, s) => ' '.repeat(Math.floor(s.length / 2) * 2)))
     .map(l => l.trimEnd()).join('\n') + '\n';
 }
+/* Playwright versions differ in what they add to a role and name: a radio's value
+   (`radio "125%": "125"`, a switch's too) and a link's `/url:`. Those are not what a screen reader is
+   given as the name, so they are left out on both sides of the comparison. */
+function norm(t) {
+  return t.split('\n').filter(l => !/^\s*- \/url:/.test(l))
+    .map(l => l.replace(/^(\s*- (?:radio|switch|checkbox) "[^"]*"(?: \[[^\]]*\])*):.*$/, '$1').replace(/^(\s*- link "[^"]*"(?: \[[^\]]*\])*):\s*$/, '$1'))
+    .join('\n');
+}
 function diff(a, b) {
   const A = a.split('\n'), B = b.split('\n'), out = [];
   const n = Math.max(A.length, B.length);
@@ -59,7 +67,7 @@ function diff(a, b) {
   async function check(name, text) {
     const file = path.join(DIR, name + '.yml');
     if (UPDATE || !fs.existsSync(file)) { fs.writeFileSync(file, text); report.push(`• ${name}: snapshot ${UPDATE ? 'updated' : 'written'}`); return; }
-    const want = fs.readFileSync(file, 'utf8');
+    const want = norm(fs.readFileSync(file, 'utf8')); text = norm(text);
     if (want === text) report.push(`✓ ${name}`);
     else { failures.push(name); report.push(`✗ ${name} — the accessibility tree changed:\n${diff(want, text)}`); }
   }
