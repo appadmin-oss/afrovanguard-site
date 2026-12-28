@@ -603,6 +603,27 @@ final class MemberRoster
         return $st->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
+    /** The member's own phone (member_profiles.phone), or ''. Private: staff screens only. */
+    public static function phoneOf(int $id): string
+    {
+        self::ensure();
+        return (string) (self::profile($id)['phone'] ?? '');
+    }
+
+    /**
+     * Set only the member's phone, from a People profile linked to the account (ADR 0143).
+     * The caller checks and audits; the number is cleaned here and never logged.
+     */
+    public static function setPhone(int $id, string $phone): void
+    {
+        self::ensure();
+        $phone = mb_substr(self::cleanPhone($phone), 0, 24);
+        $pdo = Database::pdo();
+        $chk = $pdo->prepare('SELECT 1 FROM member_profiles WHERE user_id = ?'); $chk->execute([$id]);
+        if ($chk->fetchColumn()) $pdo->prepare('UPDATE member_profiles SET phone = ?, updated_at = ? WHERE user_id = ?')->execute([$phone, gmdate('Y-m-d H:i:s'), $id]);
+        else $pdo->prepare("INSERT INTO member_profiles (phone, source, updated_at, user_id) VALUES (?, 'people', ?, ?)")->execute([$phone, gmdate('Y-m-d H:i:s'), $id]);
+    }
+
     private static function profile(int $id): array
     {
         /* profession and location: the member's own, from joining (lib/MemberSetup.php, ADR 0030); read here, written there. */

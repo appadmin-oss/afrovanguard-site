@@ -500,7 +500,7 @@ try {
             $cands = $fuid > 0 ? [] : ProfileAdmin::findAccounts(Database::pdo(), (string) ($tr['name'] ?? ''), true);
             $face = ['account' => $fuid > 0, 'account_name' => (string) ($acct['name'] ?? ''), 'account_email' => (string) ($acct['email'] ?? ''), 'account_active' => (bool) $acct, 'candidates' => $cands, 'profile_email' => (string) ($tr['email'] ?? ''), 'minor' => $fuid > 0 && FaceMatch::minor(Database::pdo(), $fuid, gmdate('Y-m-d')),
                      'self' => $fuid > 0 && $fuid === $memberCtx()['self_id']] + ($fuid > 0 ? FaceMatch::statusFor(Database::pdo(), $fuid) : ['on' => false]);
-            json_out(['ok' => true, 'member' => $tp['member'], 'held' => trim((string) ($tr['hidden_at'] ?? '')) !== '' ? (string) $tr['hidden_reason'] : null,
+            json_out(['ok' => true, 'member' => $tp['member'], 'phone' => ProfileAdmin::phoneOf(Database::pdo(), $tr), 'held' => trim((string) ($tr['hidden_at'] ?? '')) !== '' ? (string) $tr['hidden_reason'] : null,
                       'opted_out' => trim((string) ($tr['opted_out_at'] ?? '')) !== '', 'face' => $face + ['may' => AdminRoles::hasCap('people')],
                       /* The pictures the member added (ADR 0029): the Studio can take one down, with a reason. */
                       'pictures' => ProfileGallery::forTeam(Database::pdo(), (int) $tp['member']['id'])]);

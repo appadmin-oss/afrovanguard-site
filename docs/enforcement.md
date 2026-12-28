@@ -3683,3 +3683,21 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Guard breaks, each caught: patrons waiting to be placed, patrons made Lead, patron onboarding, email letter case.
   - Full suite: 18,884 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: A private phone on People profiles (ADR 0143)
+
+- **What changed:**
+  - Staff can add, change and clear a phone on a People profile.
+  - A linked profile sets the member's own phone too.
+  - Migration 0076 adds `team.phone`.
+- **Staff action `team_save` (existing), now with the phone:**
+  - CSRF: it is in `$writing`;
+  - capability: the People area, as before;
+  - own-record refusal: `ProfileAdmin::own`;
+  - hard to undo: no; a phone is cleared or changed back, so no approval step;
+  - audited: `profile_phone`, without the number.
+- **Proof:**
+  - `tests/peoplephone.test.php` (13 checks).
+  - Guard breaks, each caught: too short, account sync, account number first, the number in the log, a leak into the People data, own record, blank clears.
+  - Full suite: 18,875 OK across 76 files.
+- **HawkScan:** not run (HAWK_API_KEY unset).

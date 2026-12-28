@@ -150,3 +150,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0140](0140-today-one-list.md) | Today is one list for now; the redesigned portal sidebar, You pages and page headings | Accepted |
 | [0141](0141-generational-circles.md) | Circles grow by generation: the site forms them daily, every member leads the next generation, and a Lead with no session in three half-months hands over to the most consistent member | Accepted |
 | [0142](0142-coi-register.md) | The COI register (COI 001–009) is loaded once by staff, matched to member accounts and never guessed; the daily run waits for it | Accepted |
+| [0143](0143-people-phone.md) | A private phone on People profiles; a linked profile writes the member's own phone, and no public payload or log carries the number | Accepted |

@@ -125,9 +125,16 @@ final class ProfileAdmin
         if (array_key_exists('bio', $in)) $in['bio'] = Bio::tidy((string) $in['bio']);
         if (self::own($old, $in, $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'This is your own profile. Change it from your portal, or ask another admin.'];
         if (($err = self::check($pdo, $in, $id)) !== null) return ['ok' => false, 'code' => 'invalid', 'error' => $err];
+        /* The phone (ADR 0143): checked before anything is saved. */
+        $phone = null;
+        if (array_key_exists('phone', $in)) {
+            $phone = MemberRoster::cleanPhone((string) $in['phone']);
+            if ($phone !== '' && strlen((string) preg_replace('/\D/', '', $phone)) < 7) return ['ok' => false, 'code' => 'invalid', 'error' => 'That phone number is too short. Use the full number, like 0803 123 4567.'];
+        }
         /* The form does not hide or show a profile that exists: setShown() does, with a reason. */
         if ($old) $in['active'] = (int) $old['active'];
         $newId = av_team_save($pdo, $in);
+        if ($phone !== null) self::savePhone($pdo, $newId, $phone, $actor);
         $new = self::row($pdo, $newId) ?? [];
         $keep = ['name', 'role', 'tier', 'featured', 'operations', 'tagline', 'bio', 'location', 'photo_url', 'grp', 'body', 'office',
                  'socials', 'email', 'birthday', 'votm_month', 'votm_reason', 'votm_quote', 'position', 'active', 'late', 'late_on'];
@@ -141,6 +148,38 @@ final class ProfileAdmin
                 ['late' => ['from' => (int) ($old['late'] ?? 0), 'to' => (int) ($new['late'] ?? 0)]]);
         }
         return ['ok' => true, 'id' => $newId];
+    }
+
+    /**
+     * The phone staff see for a People profile (ADR 0143): the linked account's member phone
+     * when there is one (the number WhatsApp uses), else the one kept on the profile. Private:
+     * only the Studio reads it; no public payload carries it.
+     */
+    public static function phoneOf(PDO $pdo, array $row): string
+    {
+        $uid = class_exists('PersonRecord') ? PersonRecord::accountId($pdo, (string) ($row['email'] ?? '')) : 0;
+        if ($uid > 0) {
+            $p = MemberRoster::phoneOf($uid);
+            if ($p !== '') return $p;
+        }
+        return (string) ($row['phone'] ?? '');
+    }
+
+    /**
+     * One number per person: kept on the profile, and written to the linked account's member
+     * profile too, so the People page and the member desk never disagree. The number itself is
+     * never written to the activity log, only that it changed.
+     */
+    private static function savePhone(PDO $pdo, int $teamId, string $phone, string $actor): void
+    {
+        $row = self::row($pdo, $teamId);
+        if (!$row) return;
+        $was = self::phoneOf($pdo, $row);
+        $pdo->prepare('UPDATE team SET phone = ? WHERE id = ?')->execute([$phone, $teamId]);
+        $uid = class_exists('PersonRecord') ? PersonRecord::accountId($pdo, (string) ($row['email'] ?? '')) : 0;
+        if ($uid > 0 && $phone !== '') MemberRoster::setPhone($uid, $phone);
+        if ($was !== $phone) AdminAudit::log('people', 'profile_phone', 'team:' . $teamId,
+            ($phone === '' ? 'Removed the phone of ' : ($was === '' ? 'Added a phone for ' : 'Changed the phone of ')) . (string) $row['name'] . ($uid > 0 && $phone !== '' ? ' (their member account too)' : ''), null, $actor);
     }
 
     /** @return array{ok:bool, unchanged?:bool, code?:string, error?:string} */

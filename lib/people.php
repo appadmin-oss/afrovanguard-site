@@ -396,6 +396,9 @@ function av_team_ensure(PDO $pdo): void
         /* Where somebody sits in the constitutional structure (AV_TEAM_STRUCTURE):
            a body key and an office key. Blank = not placed yet, and
            av_team_placement() works it out from the tier and role. */
+        /* A private phone for staff (ADR 0143; migration 0076): never in any payload the
+           public sees. A profile linked to an account uses the account's member phone. */
+        "ALTER TABLE team ADD COLUMN phone TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE team ADD COLUMN body TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE team ADD COLUMN office TEXT NOT NULL DEFAULT ''",
         /* 1 = the person hid their activity (tasks, projects, timeline) from their
