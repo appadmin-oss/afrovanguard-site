@@ -110,14 +110,14 @@ $shJs = (string) file_get_contents(AV_ROOT . '/portal/shell.js');
 $shCss = (string) file_get_contents(AV_ROOT . '/portal/shell.css');
 $prefs = (string) file_get_contents(AV_ROOT . '/portal/prefs.php');
 $avpJs = (string) file_get_contents(AV_ROOT . '/portal/avp.js');
-ck('nav: its stylesheet and script are on the portal, the stylesheet last', str_contains($idx, "'/portal/home.css',") && str_contains($idx, "'/portal/shell.css', '/portal/system.css'],") && str_contains($idx, "av_asset('/portal/shell.js')"));
-ck('nav: the sidebar is the approved places (hubs), with no group headings; Today first', str_contains($idx, '$hubs = PortalNav::hubs($portalCtx);') && !str_contains($idx, 'class="avn-gh"') && array_key_first(PortalNav::HUBS) === 'overview');
+ck('nav: its stylesheet and script are on the portal, the stylesheet last', str_contains($idx, "'/portal/home.css',") && str_contains($idx, "'/portal/shell.css'],") && str_contains($idx, "av_asset('/portal/shell.js')"));
+ck('nav: Home sits at the top under no heading; every other group folds', PortalNav::UNTITLED === ['Home'] && str_contains($idx, 'class="avn-gh" aria-expanded="true" aria-controls='));
 ck('nav: a folded group still opens for the section on screen', str_contains($shJs, "document.addEventListener('portal:view'") && str_contains($shJs, "set(h, true, false)"));
 ck('nav: every section has an icon in the registry', !array_diff(array_keys(PortalNav::SECTIONS), array_keys(PortalNav::ICONS)));
 ck('nav: the Vanguard Quest is in the design\'s order', array_slice(array_keys(array_filter(PortalNav::SECTIONS, static fn($s) => $s['group'] === 'Vanguard Quest')), 0, 3) === ['quest', 'mentorship', 'cycles']);
 ck('nav: status is a word — "1 late", "Due", owed money — and a count is quiet', str_contains($idx, "\$tasksOverdue ? \$tasksOverdue . ' late' : ''") && str_contains($idx, "? 'Due' : '', 'warn'") && str_contains($shCss, '.avn-chip--bad { background:var(--avn-bad-bg); color:var(--avn-bad) }'));
 ck('nav: the palette still strips a row\'s status from its label', str_contains($idx, '<span class="pnav-badge avn-end">'));
-ck('nav: the online count and the bell stay; the profile icon is gone from the top bar (owner, 2026-12-27)', str_contains($idx, 'id="topOnline"') && str_contains($idx, 'id="notifBtn"') && !str_contains($idx, 'class="avn-me"'));
+ck('nav: the top bar has the online count, the bell and you', str_contains($idx, 'id="topOnline" href="/people/"') && str_contains($idx, 'id="notifBtn"') && str_contains($idx, 'class="avn-me" href="#membership"'));
 ck('nav: the view name is still announced, though the crumb is gone from sight', str_contains($idx, '<p class="avn-sr" aria-live="polite">Portal: <span id="crumbHere">'));
 
 ck('sheet: More opens the sheet, no longer the drawer', str_contains($idx, 'id="avpMore" aria-haspopup="dialog" aria-controls="avpSheet"') && str_contains($avpJs, "more = null;"));

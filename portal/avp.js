@@ -128,16 +128,8 @@
       }
       var navHas = navLinks.some(function (l) { return l.getAttribute('data-view') === asked; });
       views.forEach(function (v) { v.hidden = v.getAttribute('data-view') !== name; });
-      /* A sidebar row is a hub (data-kids): it is lit for any section inside it.
-         The section asked for wins over the view it is drawn in (#meetings is
-         drawn in the Suite view but lights Meetings). */
-      var kidsOf = function (l) { return (l.getAttribute('data-kids') || '').split(' '); };
-      var hubHasAsked = navLinks.some(function (l) { return kidsOf(l).indexOf(asked) > -1; });
       navLinks.forEach(function (l) {
-        var kids = kidsOf(l);
-        var on = l.getAttribute('data-view') === (navHas && !SUB[asked] ? asked : name)
-          || kids.indexOf(asked) > -1 || (!hubHasAsked && kids.indexOf(name) > -1);
-        if (l.closest('.avp-tabs')) on = l.getAttribute('data-view') === (navHas && !SUB[asked] ? asked : name);
+        var on = l.getAttribute('data-view') === (navHas && !SUB[asked] ? asked : name);
         l.classList.toggle('is-active', on);
         if (on) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current');
       });

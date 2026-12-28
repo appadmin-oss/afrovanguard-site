@@ -5,19 +5,21 @@
         <!-- TASKS  (dedicated productivity view)                         -->
         <!-- ============================================================ -->
         <section class="pview" id="view-tasks" data-view="tasks" hidden>
-          <div class="view-head avp-view-head">
-            <div class="avp-head-t"><h1 class="avp-h1">Tasks</h1><p class="view-sub avp-purpose">Your work and your promises, most pressing first.</p></div>
+          <div class="view-head">
+            <div><h1>Tasks</h1><p class="view-sub">Plan the work, share it with the team, and let AI turn goals into a plan. Anyone can claim an open task.</p></div>
           </div>
 
           <!-- Everything you owe: one list across what this page already loads — your
                tasks, what waits for your answer, your commitments, Goalspace and the
                CACENTRE week — grouped by when (portal/tasks.js renderOwe). No new
                request: each card hands its items over as it loads ('av:owe'). -->
-          <section class="avp-status owe" id="owe" aria-labelledby="oweH">
-            <div class="avp-status-main">
-              <h2 class="avp-status-k" id="oweH">Everything you owe</h2>
-              <p class="avp-status-v avp-status-v--text" id="oweCount">…</p>
-              <div class="owe-body" id="oweList" aria-live="polite"><p class="pc-empty avp-status-s">Gathering your tasks, commitments and goals…</p></div>
+          <section class="pcard owe" id="owe" aria-labelledby="oweH">
+            <div class="pcard-head">
+              <h2 id="oweH">Everything you owe</h2>
+              <span class="pchip" id="oweCount">…</span>
+            </div>
+            <div class="pcard-body">
+              <div id="oweList" aria-live="polite"><p class="pc-empty">Gathering your tasks, commitments and goals…</p></div>
             </div>
           </section>
 

@@ -17,33 +17,9 @@
 declare(strict_types=1);
 ?>
       <section class="pview avp-view avp-membership" id="view-membership" data-view="membership" hidden aria-labelledby="avpMemH">
-<?php $mIco = static fn(string $d): string => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' . $d . '"/></svg>';
-      $mCv   = '<svg class="avr-cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
-      $mJoin = $isOrg && class_exists('MemberRoster') ? MemberRoster::joined((int) $u['id']) : null;
-      $mRec  = $isOrg && class_exists('MemberRoster') ? MemberRoster::get((int) $u['id']) : null;
-      $mCirc = null;
-      if ($isOrg && class_exists('Circles')) { try { $mp = Circles::placeOf((int) $u['id']); $mCirc = $mp ? Circles::get((int) $mp['circle_id']) : null; } catch (Throwable $e) { $mCirc = null; } }
-      $mCircName = $mCirc ? (string) ($mCirc['name'] ?? '') : '';
-      $mLine = array_filter([$mJoin && $mJoin['year'] !== '' ? 'Member since ' . ($mJoin['exact'] ? date('F Y', (int) strtotime($mJoin['date'] . ' 00:00:00 UTC')) : $mJoin['year']) : ($isOrg ? '' : 'Learner'), $mCircName !== '' ? $mCircName . ' Circle' : (string) ($mRec['centre'] ?? '')]);
-      /* Masked on screen, as the approved design shows them: this page is often open in a hall. */
-      $mMaskPhone = static function (string $p): string { $p = trim($p); return strlen($p) > 8 ? substr($p, 0, 4) . ' ··· ' . substr($p, -4) : $p; };
-      $mMaskMail  = static function (string $m): string { $at = strpos($m, '@'); return $at > 1 ? substr($m, 0, 1) . '···' . substr($m, $at) : $m; };
-      /* A row: coloured square, label (and a line under it), value, and a chevron when it opens something. */
-      $mRow = static function (string $sq, string $icon, string $label, string $value, string $open = '', string $sub = '', string $href = '') use ($mCv): string {
-          $inner = '<span class="avr-sq avr-sq--' . $sq . '">' . $icon . '</span><span class="avr-t"><b>' . e($label) . '</b>' . ($sub !== '' ? '<small>' . e($sub) . '</small>' : '') . '</span><span class="avr-v">' . $value . '</span>';
-          if ($href !== '') return '<li><a class="avr-row" href="' . e($href) . '" data-goto="' . e(ltrim($href, '#')) . '">' . $inner . $mCv . '</a></li>';
-          if ($open !== '') return '<li><button type="button" class="avr-row" data-mem-open="' . e($open) . '">' . $inner . $mCv . '</button></li>';
-          return '<li><div class="avr-row">' . $inner . '</div></li>';
-      }; ?>
-        <?php /* The approved You page (owner, 2026-12-27): who you are, your dues, About you, Contact, Your membership. */ ?>
-        <div class="avr-me">
-          <div class="avr-me-av"><?php if ($navPhoto !== ''): ?><img src="<?= e($navPhoto) ?>" alt=""><?php else: ?><?= e($pInitials) ?><?php endif; ?></div>
-          <h1 class="avp-h1" id="avpMemH"><?= e(trim((string) $u['name'])) ?></h1>
-          <p class="avr-me-s"><?= e(implode(' · ', $mLine)) ?></p>
-          <button type="button" class="avr-me-a" data-mem-open="mem-card-tab"><?= $navPhoto !== '' ? 'Change photo' : 'Add a photo' ?></button>
-        </div>
+        <div class="avp-view-head"><h1 class="avp-h1" id="avpMemH"><?= $isOrg ? 'Membership' : 'Account' ?></h1></div>
 <?php $memCommit = class_exists('MeetingDiary'); /* Four tabs (portal/view-tabs.js, ADR 0100): the page was 7–9 screens. */ ?>
-        <div class="coi-tabs avr-hidden-tabs" role="tablist" aria-label="<?= $isOrg ? 'Membership' : 'Account' ?>" data-pv-tabs>
+        <div class="coi-tabs" role="tablist" aria-label="<?= $isOrg ? 'Membership' : 'Account' ?>" data-pv-tabs>
           <button type="button" class="coi-tab" role="tab" id="mem-dues-tab" aria-controls="mem-dues" aria-selected="true"><?= $isOrg ? 'Dues and details' : 'Details' ?></button>
           <button type="button" class="coi-tab" role="tab" id="mem-card-tab" aria-controls="mem-card" aria-selected="false" tabindex="-1">Your card</button>
 <?php if ($memCommit): ?>          <button type="button" class="coi-tab" role="tab" id="mem-commit-tab" aria-controls="mem-commit" aria-selected="false" tabindex="-1">Commitment</button>
@@ -79,24 +55,41 @@ if ($mvPending): ?>
     $duesOweN = (int) ($duesOwe['months'] ?? 0);
     if ($duesOweN > 0) { $duesPill = 'Behind'; $duesTone = 'red'; }
 ?>
-<?php
-    /* Where they stand, in one line and one number (portal/system.css). */
-    if (!empty($dues['lifetime']))      { $duesBig = 'Lifetime member'; $duesSub = 'No dues are due, ever.'; $duesTxt = true; }
-    elseif ($duesOweN > 0)              { $duesBig = '₦' . number_format((int) $duesOwe['amount_ngn']); $duesSub = $duesOweN . ' month' . ($duesOweN === 1 ? '' : 's') . ' of dues, owed since ' . date('j M Y', (int) strtotime((string) $duesOwe['since'])) . '. A payment covers the oldest month owed first.'; $duesTxt = false; }
-    elseif ($duesState === 'active')    { $duesBig = $duesPT ? 'Paid through ' . $duesPT : 'Paid up'; $duesSub = 'You are a member in good standing.'; $duesTxt = true; }
-    elseif ($duesState === 'overdue')   { $duesBig = 'Lapsed' . ($duesPT ? ' on ' . $duesPT : ''); $duesSub = 'Renew to stay a verified member.'; $duesTxt = true; }
-    elseif ($duesState === 'due_soon')  { $duesBig = $duesPT ? 'Due ' . $duesPT : 'Due soon'; $duesSub = 'Renew soon to stay current.'; $duesTxt = true; }
-    else                                { $duesBig = 'Not paid yet'; $duesSub = 'Pay your first dues to become a verified member.'; $duesTxt = true; }
-?>
-          <section class="avr-box avr-hero avp-dues dues-<?= e($duesState) ?>" id="membership" data-csrf="<?= e($duesCsrf) ?>" aria-labelledby="avpDuesH">
-            <div class="avr-hero-main">
-              <p class="avr-hero-k" id="avpDuesH">Dues</p>
-              <p class="avr-hero-v avr-hero-v--word"><?= e($duesOweN > 0 ? $duesBig . ' owed' : $duesBig) ?></p>
-              <p class="avr-hero-s"><?= e($duesOweN > 0 ? $duesOweN . ' month' . ($duesOweN === 1 ? '' : 's') . ' of dues, since ' . date('j F Y', (int) strtotime((string) $duesOwe['since'])) . '.' : $duesSub) ?><?= $duesCanPay ? '' : ' Online payment isn’t open yet: the office can take it.' ?></p>
-<?php if ($duesCanPay && $duesOweN === 0 && $duesState !== 'active'): ?>
-              <button type="button" class="avr-textbtn" data-dues-pay data-period="year">Pay a year instead</button>
+          <section class="avp-card avp-dues dues-<?= e($duesState) ?>" id="membership" data-csrf="<?= e($duesCsrf) ?>" aria-labelledby="avpDuesH">
+            <div class="avp-card-head"><h2 id="avpDuesH">Membership dues</h2><span class="avp-chip avp-chip--<?= e($duesTone) ?>"><?= e($duesPill) ?></span></div>
+            <div class="avp-card-body avp-dues-body">
+<?php if ($duesTotal > 0): ?>
+              <div class="avp-dues-total"><span>Total dues paid</span><strong class="av-num">₦<?= number_format($duesTotal) ?></strong><span class="avp-dues-n av-num">· <?= $duesN ?> payment<?= $duesN === 1 ? '' : 's' ?></span></div>
 <?php endif; ?>
+<?php if ($duesOweN > 0): ?>
+              <div class="avp-dues-owe">
+                <span>Owed since <?= e(date('j M Y', (int) strtotime((string) $duesOwe['since']))) ?></span>
+                <strong class="av-num">₦<?= number_format((int) $duesOwe['amount_ngn']) ?></strong>
+                <span class="av-num"><?= $duesOweN ?> month<?= $duesOweN === 1 ? '' : 's' ?> of dues</span>
+              </div>
+              <p class="avp-note">Dues fall due every month. A payment covers the oldest month owed first.</p>
+<?php endif; ?>
+<?php if (!empty($dues['lifetime'])): ?>
+              <p class="avp-dues-line is-ok">✓ <strong>Lifetime membership</strong> — no dues due.</p>
+<?php elseif ($duesState === 'active'): ?>
+              <p class="avp-dues-line is-ok">✓ Paid<?= $duesPT ? ' through ' . e($duesPT) : '' ?>.</p>
+<?php elseif ($duesState === 'overdue'): ?>
+              <p class="avp-dues-line is-warn">Lapsed<?= $duesPT ? ' on ' . e($duesPT) : '' ?> — please renew.</p>
+<?php elseif ($duesState === 'due_soon'): ?>
+              <p class="avp-dues-line is-warn">Renew soon to stay current.</p>
+<?php endif; ?>
+<?php if ($duesCanPay): ?>
+              <div class="avp-row-btns">
+<?php if ($duesOweN > 0): ?>
+                <button type="button" class="avp-btn avp-btn--ink" data-dues-pay data-period="arrears">Pay what’s owed — ₦<?= number_format((int) $duesOwe['amount_ngn']) ?></button>
+<?php endif; ?>
+                <button type="button" class="avp-btn<?= ($duesState === 'active' || $duesOweN > 0) ? '' : ' avp-btn--ink' ?>" data-dues-pay data-period="year"><?= $duesState === 'active' ? 'Renew a year' : 'Pay a year' ?></button>
+                <button type="button" class="avp-btn" data-dues-pay data-period="month"><?= $duesRecurring ? 'Monthly' : 'Pay a month' ?></button>
+              </div>
               <p class="avp-msg dues-msg" role="status" hidden></p>
+<?php else: ?>
+              <p class="avp-box">Online payment isn’t available yet. If you cannot wait, ask the office: offline payment can be opened for you.</p>
+<?php endif; ?>
 <?php /* Paystack first: offline only under an exception a Super Admin opened for them (lib/OfflinePayments.php). */ ?>
 <?php if (empty($dues['lifetime']) && class_exists('OfflinePayments') && OfflinePayments::openException((int) ($u['id'] ?? 0), 'dues') !== null): ?>
               <details class="avp-disclose" id="duesOffline">
@@ -118,74 +111,47 @@ if ($mvPending): ?>
               </details>
 <?php endif; ?>
             </div>
-<?php if ($duesCanPay): ?>
-<?php if ($duesOweN > 0): ?>
-            <button type="button" class="avr-pill" data-dues-pay data-period="arrears">Pay ₦<?= number_format((int) $duesOwe['amount_ngn']) ?></button>
-<?php elseif ($duesState === 'active'): ?>
-            <button type="button" class="avr-pill avr-pill--quiet" data-dues-pay data-period="year">Renew a year</button>
-<?php else: ?>
-            <button type="button" class="avr-pill" data-dues-pay data-period="month"><?= $duesRecurring ? 'Pay monthly' : 'Pay a month' ?></button>
-<?php endif; ?>
-<?php endif; ?>
           </section>
 <?php endif; ?>
 
-<?php $bday = Birthdays::of((int) $u['id']);
-      require_once AV_ROOT . '/lib/IdCard.php'; $myId = IdCard::printedId((int) $u['id']);
-      $mWork  = trim((string) ($mRec['profession'] ?? ''));
-      $mPhone = trim((string) ($mRec['phone'] ?? ''));
-      $mLevel = (string) ($mRec['level'] ?? '');
-      $mAdd   = '<span class="avr-v--add">Add</span>'; ?>
-          <section class="avr-box"<?= ($isOrg && $dues) ? '' : ' id="membership"' ?> aria-labelledby="avpDetH">
-            <div class="avr-bh"><h2 id="avpDetH">About you</h2><p>Members see this on your profile.</p></div>
-            <ul class="avr-list">
-              <?= $mRow('blue', $mIco('M12 4.5a3.8 3.8 0 1 1 0 7.6 3.8 3.8 0 0 1 0-7.6zM4.5 20c1.2-3.8 4-5.5 7.5-5.5s6.3 1.7 7.5 5.5'), 'Name', e((string) $u['name']), 'mem-ask-tab') ?>
-              <?= $mRow('red', $mIco('M4 5.5h16v14.5H4zM4 10h16M8.5 3.5v4M15.5 3.5v4'), 'Birthday', $bday ? e(preg_replace('/\s\d{4}$/', '', Birthdays::label($bday))) : $mAdd, 'mem-ask-tab', $bday ? 'Members see the day, not the year' : '') ?>
-<?php if ($isOrg): ?>
-              <?= $mRow('grey', $mIco('M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'), 'Work', $mWork !== '' ? e($mWork) : $mAdd, 'mem-ask-tab') ?>
+          <section class="avp-card"<?= ($isOrg && $dues) ? '' : ' id="membership"' ?> aria-labelledby="avpDetH">
+            <div class="avp-card-head"><h2 id="avpDetH"><?= $isOrg ? 'Membership details' : 'Account details' ?></h2><span class="avp-chip avp-chip--<?= $isOrg ? 'green' : 'indigo' ?>"><?= $isOrg ? 'Active' : 'Learner' ?></span></div>
+            <dl class="avp-dl">
+              <div><dt>Name</dt><dd><?= e($u['name']) ?></dd></div>
+              <div><dt>Email</dt><dd><?= e($u['email']) ?></dd></div>
+<?php /* When they joined: the one answer the profile and ID card give (MemberRoster::joined, ADR 0099). */
+      $memJoined = $isOrg && class_exists('MemberRoster') ? MemberRoster::joined((int) $u['id']) : null;
+      if ($memJoined && $memJoined['year'] !== ''): ?>
+              <div><dt>Member since</dt><dd><?= e($memJoined['exact'] ? date('F Y', (int) strtotime($memJoined['date'] . ' 00:00:00 UTC')) : $memJoined['year']) ?></dd></div>
 <?php endif; ?>
-            </ul>
-          </section>
-
-          <section class="avr-box" aria-labelledby="avpConH">
-            <div class="avr-bh"><h2 id="avpConH">Contact</h2><p>Only the secretariat and your circle lead see these.</p></div>
-            <ul class="avr-list">
-<?php if ($isOrg): ?>
-              <?= $mRow('green', $mIco('M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2'), 'Phone', $mPhone !== '' ? e($mMaskPhone($mPhone)) : $mAdd, 'mem-ask-tab') ?>
+<?php /* Recorded by the office (Studio → Members, or the NGV console), not here. */
+      $bday = Birthdays::of((int) $u['id']); if ($bday): ?>
+              <div><dt>Birthday</dt><dd><?= e(Birthdays::label($bday)) ?></dd></div>
 <?php endif; ?>
-              <?= $mRow('blue', $mIco('M3.5 5.5h17v13h-17zM4 7l8 6 8-6'), 'Email', e($mMaskMail((string) $u['email'])), '', '', '#settings') ?>
-            </ul>
-          </section>
-
-          <section class="avr-box" aria-labelledby="avpYmH">
-            <div class="avr-bh"><h2 id="avpYmH">Your membership</h2></div>
-            <ul class="avr-list">
-<?php if ($myId !== ''): ?>
-              <?= $mRow('brown', $mIco('M3 5h18v14H3zM9 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM14 10h4M14 14h4'), IdCard::kindLabel($myId), '<span class="av-num">' . e($myId) . '</span>') ?>
-<?php endif; ?>
-<?php if ($isOrg): ?>
-              <?= $mRow('gold', $mIco('M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z'), 'Circle', $mCircName !== '' ? e($mCircName) : 'Not in one yet', '', '', '#cycles') ?>
-<?php if ($mLevel !== '' && class_exists('Levels')): ?>
-              <?= $mRow('orange', $mIco('M4 18l5-6 4 3 7-9M15 6h5v5'), 'Level', e(Levels::labelOf($mLevel)), $memCommit ? 'mem-commit-tab' : '') ?>
-<?php endif; ?>
+<?php /* The ID they hold — an NGV ID only for a vanguard's NGV number. */
+      require_once AV_ROOT . '/lib/IdCard.php';
+      $myId = IdCard::printedId((int) $u['id']);
+      if ($myId !== ''): ?>
+              <div><dt><?= e(IdCard::kindLabel($myId)) ?></dt><dd class="av-num"><?= e($myId) ?></dd></div>
 <?php endif; ?>
 <?php if ($isNgv): ?>
-              <?= $mRow('teal', $mIco('M5 21V4M5 4h12l-2 4 2 4H5'), 'NextGen Vanguard', $ngvOwed > 0 ? '<span class="avr-v--due">₦' . number_format($ngvOwed) . ' owed</span>' : 'All clear', '', (string) $ngvVars['myTrack'], '#ngv-account') ?>
+              <div><dt>Programme</dt><dd>NextGen Vanguard<?= $ngvVars['myTrack'] !== '' ? ' · ' . e((string) $ngvVars['myTrack']) : '' ?></dd></div>
+              <div><dt>NGV account</dt><dd><a href="#ngv-account" data-goto="ngv-account"><?= $ngvOwed > 0 ? '₦' . number_format($ngvOwed) . ' outstanding →' : 'All clear →' ?></a></dd></div>
 <?php endif; ?>
 <?php if ($hasGate): ?>
-              <?= $mRow('teal', $mIco('M4 5h16v15H4zM3 10h18M9 15l2 2 4-4'), 'CACENTRE gate', $gateWhy === '' ? 'Pass ready' : '<span class="avr-v--due">Not allowed in</span>', '', '', '#attendance') ?>
+              <div><dt>CACENTRE gate</dt><dd><a href="#attendance" data-goto="attendance"><?= $gateWhy === '' ? 'Pass ready →' : 'Not allowed in — see why →' ?></a></dd></div>
 <?php endif; ?>
-            </ul>
+              <div><dt><?= $isOrg ? 'Access' : 'Account' ?></dt><dd><?= $isOrg ? e($accessLevel) : 'Learner' ?></dd></div>
+            </dl>
           </section>
+
         </div>
         <div class="avp-stack" id="mem-card" role="tabpanel" aria-labelledby="mem-card-tab" tabindex="-1">
-          <button type="button" class="avn-back" data-mem-open="mem-dues-tab"><svg class="avn-back-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Membership</button>
 <?php require AV_ROOT . '/portal/_card.php'; ?>
         </div>
 
 <?php if ($memCommit): ?>
         <div class="avp-stack" id="mem-commit" role="tabpanel" aria-labelledby="mem-commit-tab" tabindex="-1">
-          <button type="button" class="avn-back" data-mem-open="mem-dues-tab"><svg class="avn-back-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Membership</button>
 <?php
     $cm = MeetingDiary::standing((int) ($u['id'] ?? 0), class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d'));
     $cmRow = static function (array $q): string {
@@ -219,7 +185,6 @@ if ($mvPending): ?>
 <?php endif; ?>
 
         <div class="avp-stack" id="mem-ask" role="tabpanel" aria-labelledby="mem-ask-tab" tabindex="-1">
-          <button type="button" class="avn-back" data-mem-open="mem-dues-tab"><svg class="avn-back-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Membership</button>
 <?php $mreqCentres = class_exists('Centres') ? Centres::names() : [];
       $mreqMe = class_exists('MemberRoster') ? MemberRoster::get((int) $u['id']) : null; ?>
           <!-- Asking for a change to your own record — another centre,
@@ -257,6 +222,25 @@ if ($mvPending): ?>
         </section>
         </div>
 
+        <div class="avp-stack mem-foot">
+
+          <p class="pcard-note">Reminders, messages, taking a break, your People profile and your data are in
+            <a href="#settings" data-goto="settings">Settings →</a></p>
+
+          <!-- Money is asked for in Finance requests (views/requests.php). One
+               card, one id: every view is rendered into the same document, so
+               a second copy would be a duplicate id. -->
+          <p class="pcard-note">Paid for something, or need something bought?
+            <a href="#requests" data-goto="requests">Ask finance for money in Finance requests →</a></p>
+
+
+<?php if ($isOrg): ?>
+          <section class="avp-plan" aria-labelledby="avpPlanH">
+            <div class="avp-plan-head"><h2 id="avpPlanH">Continental Scaling Plan</h2><span class="avp-chip avp-chip--solid">Members only</span></div>
+            <p>The 2026–2040 strategic plan to one million incorruptible C-Level leaders — the phase-by-phase CACENTRE growth path, output targets and org structure.</p>
+            <a class="avp-btn avp-btn--paper" href="/blueprint">Read the plan →</a>
+          </section>
+<?php endif; ?>
+        </div>
         <script src="<?= e(av_asset('/portal/view-tabs.js')) ?>" defer></script>
-        <?php /* Rows ([data-mem-open]) open a panel through its visually hidden tab (portal/shell.js), so view-tabs.js stays the one place panels switch. */ ?>
       </section>

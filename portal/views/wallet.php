@@ -32,42 +32,32 @@ $wBal     = (int) $wS['balance_kobo'];
 $wRows    = array_reverse($wS['entries']);   /* newest first: the line just paid is the one looked for */
 ?>
       <section class="pview avp-view avp-wallet" id="view-wallet" data-view="wallet" hidden aria-labelledby="avpWalletH">
-        <div class="avp-view-head"><div class="avp-head-t"><h1 class="avp-h1" id="avpWalletH">Wallet</h1>
-          <p class="avp-purpose">What you owe, what you have paid, and where we pay you.</p></div></div>
+        <div class="avp-view-head"><h1 class="avp-h1" id="avpWalletH">Wallet</h1></div>
+        <p class="avp-wallet-intro">Everything charged to you and everything you have paid, from every part of Afrovanguard, on one page.</p>
 
 <?php if (!$wS['complete']): ?>
         <p class="avp-wallet-warn" role="alert">We could not read <?= e(implode(' or ', array_map(static fn($s) => $wMissing[$s] ?? $s, $wS['problems']))) ?> just now, so this is not all of it, and the balance below may be wrong. <?php /* A fresh query each render, so the link always reloads the page rather than only moving the hash. */ ?><a href="/portal/?r=<?= time() ?>#wallet">Try again</a></p>
 <?php endif; ?>
 
-<?php /* Where you stand (portal/system.css, .avr-*): the balance is the page's one big number,
-   with its one action; what was paid, and what waits to be confirmed, sit under it. */
-$wPayAt = in_array('ngv', $wS['sources'], true) ? 'ngv-account' : 'membership';
-$wClean = $wS['complete'] && !$wRows && $wBal === 0 && (int) $wS['pending_kobo'] === 0; /* nothing ever charged or paid */
-$wIco = static fn(string $d): string => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' . $d . '"/></svg>'; ?>
-        <section class="avr-box" aria-label="Your money at a glance">
-          <div class="avr-hero">
-            <div>
-              <p class="avr-hero-k"><?= $wBal > 0 ? 'To pay' : ($wBal < 0 ? 'In credit' : 'Your balance') ?></p>
-<?php if ($wClean): ?>              <p class="avr-hero-v avr-hero-v--word avr-hero-v--ok">All clear</p>
-              <p class="avr-hero-s">You owe nothing. Nothing has been charged to you or paid by you yet.</p>
-<?php else: ?>              <p class="avr-hero-v av-num<?= $wBal > 0 ? ' avr-hero-v--owe' : ($wBal < 0 ? ' avr-hero-v--ok' : '') ?>"><?= e($wMoney(abs($wBal))) ?></p>
-              <p class="avr-hero-s"><?= $wBal > 0 ? 'You owe this.' : ($wBal < 0 ? 'You have paid this much more than has been charged.' : 'You owe nothing.') ?><?= $wS['complete'] ? '' : ' Possibly incomplete.' ?></p>
-<?php endif; ?>
-            </div>
-<?php if ($wBal > 0): ?>            <a class="avr-pill" href="#<?= $wPayAt ?>" data-goto="<?= $wPayAt ?>">Pay what I owe</a>
-<?php endif; ?>
+        <div class="avp-kpis" role="group" aria-label="Your money at a glance">
+          <div class="avp-kpi">
+            <div class="avp-kpi-top"><span class="avp-kpi-l">Balance</span><?php if ($wBal > 0): ?><span class="avp-chip avp-chip--sm avp-chip--gold">To pay</span><?php elseif ($wBal < 0): ?><span class="avp-chip avp-chip--sm avp-chip--green">In credit</span><?php endif; ?></div>
+            <div class="avp-kpi-v av-num"><?= e($wMoney(abs($wBal))) ?></div>
+            <div class="avp-kpi-s"><?= $wBal > 0 ? 'You owe this.' : ($wBal < 0 ? 'You have paid this much more than has been charged.' : 'You owe nothing.') ?><?= $wS['complete'] ? '' : ' Possibly incomplete.' ?></div>
           </div>
-        </section>
-<?php if (!$wClean): ?>
-        <div class="avr-two">
-          <section class="avr-box"><p class="avr-hero-k">Paid</p><p class="avr-hero-v av-num"><?= e($wMoney((int) $wS['paid_kobo'])) ?></p><p class="avr-hero-s">Of <?= e($wMoney((int) $wS['charged_kobo'])) ?> charged.</p></section>
+          <div class="avp-kpi">
+            <div class="avp-kpi-top"><span class="avp-kpi-l">Paid</span></div>
+            <div class="avp-kpi-v av-num"><?= e($wMoney((int) $wS['paid_kobo'])) ?></div>
+            <div class="avp-kpi-s">Of <?= e($wMoney((int) $wS['charged_kobo'])) ?> charged.</div>
+          </div>
 <?php if ((int) $wS['pending_kobo'] > 0): ?>
-          <section class="avr-box"><p class="avr-hero-k">Waiting to be confirmed</p><p class="avr-hero-v av-num"><?= e($wMoney((int) $wS['pending_kobo'])) ?></p><p class="avr-hero-s">Not counted yet. The office checks the receipt, then it counts.</p></section>
-<?php else: ?>
-          <section class="avr-box"><p class="avr-hero-k">Charged</p><p class="avr-hero-v av-num"><?= e($wMoney((int) $wS['charged_kobo'])) ?></p><p class="avr-hero-s">Everything ever charged to you.</p></section>
+          <div class="avp-kpi">
+            <div class="avp-kpi-top"><span class="avp-kpi-l">Waiting to be confirmed</span><span class="avp-chip avp-chip--sm avp-chip--indigo">Not counted yet</span></div>
+            <div class="avp-kpi-v av-num"><?= e($wMoney((int) $wS['pending_kobo'])) ?></div>
+            <div class="avp-kpi-s">The office checks the receipt, then it counts.</div>
+          </div>
 <?php endif; ?>
         </div>
-<?php endif; ?>
 
 <?php
 /* Turning the wallet on (lib/MemberWallet.php, ADR 0125): where the office pays the member, and how
@@ -75,15 +65,13 @@ $wIco = static fn(string $d): string => '<svg viewBox="0 0 24 24" fill="none" st
 $wAcc = isset($u['id']) ? MemberWallet::of((int) $u['id']) : null;
 if ($wAcc !== null): ?>
         <section class="avp-card" id="walletAccount" aria-labelledby="walletAccH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>">
-          <div class="avp-card-head"><h2 id="walletAccH">Where we pay you</h2></div>
+          <div class="avp-card-head"><h2 id="walletAccH">Your wallet</h2><?php if ($wAcc['active']): ?><span class="avp-chip avp-chip--green">On</span><?php endif; ?></div>
           <div class="avp-card-body">
 <?php if ($wAcc['active']): ?>
-            <p class="avp-wallet-intro">Showers, approved bonuses, project pay and support go here.</p>
-            <div class="avr-row avr-row--flush"><span class="avr-sq avr-sq--blue"><?= $wIco('M3 21h18M5 21V10M19 21V10M12 3l9 5H3zM9 21v-7M15 21v-7') ?></span><span class="avr-t"><b><?= e($wAcc['bank']) ?> ····<?= e($wAcc['account_last4']) ?></b><small><?= e($wAcc['account_name']) ?></small></span><span class="avr-v">On</span></div>
+            <p class="avp-wallet-intro">Money for you is paid to <b><?= e($wAcc['bank']) ?> ····<?= e($wAcc['account_last4']) ?></b> (<?= e($wAcc['account_name']) ?>).</p>
             <p class="avp-wallet-acts"><button type="button" class="avp-btn" data-wa-edit>Change my account</button> <button type="button" class="avp-btn avp-btn--sq" data-wa-off>Turn my wallet off</button></p>
 <?php else: ?>
             <p class="avp-wallet-intro">Turn your wallet on to receive eligible community benefits: birthday and other showers, approved bonuses, project pay and support.</p>
-            <details class="avp-create"><summary>Turn on my wallet</summary><div class="avp-create-body">
 <?php endif; ?>
             <form class="avp-form" novalidate data-terms="<?= e(MemberWallet::TERMS_VERSION) ?>"<?= $wAcc['active'] ? ' hidden' : '' ?>>
               <label class="avp-form-wide">Bank <input name="bank" maxlength="80" required autocomplete="off"></label>
@@ -93,51 +81,44 @@ if ($wAcc !== null): ?>
               <label class="avp-form-wide"><span><input type="checkbox" name="agree"> I agree to how the wallet works</span></label>
               <div class="avp-form-wide avp-wallet-acts"><button class="avp-btn avp-btn--ink" type="submit"><?= $wAcc['active'] ? 'Save my account' : 'Activate my wallet' ?></button></div>
             </form>
-<?php if (!$wAcc['active']): ?>            </div></details>
-<?php endif; ?>
             <p class="avp-wallet-intro" data-wa-msg role="status" aria-live="polite"></p>
           </div>
         </section>
         <script src="<?= e(av_asset('/portal/wallet-account.js')) ?>" defer></script>
 <?php endif; ?>
 
-<?php if (!$wClean): ?>
-        <section class="avr-box" aria-labelledby="avpWalletListH">
-          <div class="avr-bh"><h2 id="avpWalletListH">Statement</h2><p><?= count($wRows) ?> <?= count($wRows) === 1 ? 'entry' : 'entries' ?>, newest first.</p></div>
+        <section class="avp-card" aria-labelledby="avpWalletListH">
+          <div class="avp-card-head"><h2 id="avpWalletListH">Statement</h2><span class="avp-wallet-count"><?= count($wRows) ?> <?= count($wRows) === 1 ? 'entry' : 'entries' ?></span></div>
+          <div class="avp-card-body">
 <?php if (!$wRows): ?>
-          <p class="pc-empty avr-bh"><?= $wS['complete'] ? 'Nothing has been charged to you or paid by you yet.' : 'Nothing could be shown. Try again in a minute.' ?></p>
+            <p class="pc-empty"><?= $wS['complete'] ? 'Nothing has been charged to you or paid by you yet.' : 'Nothing could be shown. Try again in a minute.' ?></p>
 <?php else: ?>
-          <ul class="avr-list avp-wallet-list">
-<?php foreach ($wRows as $wi => $w):
+            <ul class="avp-wallet-list">
+<?php foreach ($wRows as $w):
         $charge = (int) $w['charge_kobo']; $credit = (int) $w['credit_kobo'];
         /* Dues are a standing, not an invoice: charged and paid at once, so
            they are shown as paid and move no balance. */
         $both   = $charge > 0 && $credit > 0;
-        if (!empty($w['pending']))  { $amt = $wMoney($credit); $tone = 'avr-amt--mut'; $sr = 'reported, not counted yet'; $sq = ['grey', 'M12 19V5M5 12l7-7 7 7']; }
-        elseif ($both)              { $amt = 'Paid ' . $wMoney($credit); $tone = 'avr-amt--in'; $sr = ''; $sq = ['brown', 'M3 5h18v14H3zM9 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM14 10h4M14 14h4']; }
-        elseif ($credit > 0)        { $amt = '−' . $wMoney($credit); $tone = 'avr-amt--in'; $sr = 'paid'; $sq = ['green', 'M12 5v14M5 12l7 7 7-7']; }
-        else                        { $amt = '+' . $wMoney($charge); $tone = 'avr-amt--owe'; $sr = 'charged'; $sq = ['orange', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6']; }
-        $meta = array_filter([$wWhere[(string) $w['source']] ?? '', $wDay((string) $w['at']), (string) $w['method'] !== '' && !str_contains((string) $w['label'], (string) $w['method']) ? (string) $w['method'] : '']);
-        if ($wi === 6): ?>
-          </ul>
-          <details class="avr-all"><summary class="avr-more">See all <?= count($wRows) ?> entries</summary>
-          <ul class="avr-list avp-wallet-list">
-<?php endif; ?>
-            <li class="avp-wallet-row<?= !empty($w['pending']) ? ' is-pending' : '' ?>"><div class="avr-row">
-              <span class="avr-sq avr-sq--<?= $sq[0] ?>"><?= $wIco($sq[1]) ?></span>
-              <span class="avr-t"><b><?= e((string) $w['label']) ?></b><small><?= e(implode(' · ', $meta)) ?> · <?= !empty($w['pending']) ? 'Not counted yet' : 'Balance ' . e($wMoney((int) $w['balance_kobo'])) ?></small></span>
-              <span class="avr-amt <?= e($tone) ?> av-num"><?= e($amt) ?><?php if ($sr !== ''): ?><span class="avp-wallet-sr"> (<?= e($sr) ?>)</span><?php endif; ?></span>
-            </div></li>
+        if (!empty($w['pending']))  { $amt = $wMoney($credit); $tone = 'is-indigo'; $sr = 'reported, not counted yet'; }
+        elseif ($both)              { $amt = 'Paid ' . $wMoney($credit); $tone = 'is-green'; $sr = ''; }
+        elseif ($credit > 0)        { $amt = '−' . $wMoney($credit); $tone = 'is-green'; $sr = 'paid'; }
+        else                        { $amt = '+' . $wMoney($charge); $tone = 'is-gold'; $sr = 'charged'; }
+        $meta = array_filter([$wWhere[(string) $w['source']] ?? '', $wDay((string) $w['at']), (string) $w['method'] !== '' && !str_contains((string) $w['label'], (string) $w['method']) ? (string) $w['method'] : '']); ?>
+              <li class="avp-wallet-row<?= !empty($w['pending']) ? ' is-pending' : '' ?>">
+                <div class="avp-wallet-what"><b><?= e((string) $w['label']) ?></b><span><?= e(implode(' · ', $meta)) ?></span></div>
+                <div class="avp-wallet-amts">
+                  <span class="avp-wallet-amt <?= e($tone) ?> av-num"><?= e($amt) ?><?php if ($sr !== ''): ?><span class="avp-wallet-sr"> (<?= e($sr) ?>)</span><?php endif; ?></span>
+                  <span class="avp-wallet-run av-num"><?= !empty($w['pending']) ? 'Not counted yet' : 'Balance ' . e($wMoney((int) $w['balance_kobo'])) ?></span>
+                </div>
+              </li>
 <?php endforeach; ?>
-          </ul>
-<?php if (count($wRows) > 6): ?>          </details>
-<?php endif; ?>
+            </ul>
 <?php endif; ?>
 <?php if ($wBal > 0): ?>
-          <p class="avp-wallet-how avr-foot"><?php if (in_array('ngv', $wS['sources'], true)): ?>Pay NextGen Vanguard fees from <a href="#ngv-account">Fees &amp; account</a>. <?php endif; ?>You can also pay at the office or by transfer, then send the office the receipt or bank alert: it is checked, recorded, and appears here.</p>
+            <p class="avp-wallet-how"><?php if (in_array('ngv', $wS['sources'], true)): ?>Pay NextGen Vanguard fees from <a href="#ngv-account">Fees &amp; account</a>. <?php endif; ?>You can also pay at the office or by transfer, then send the office the receipt or bank alert: it is checked, recorded, and appears here.</p>
 <?php endif; ?>
+          </div>
         </section>
-<?php endif; ?>
 
         <?php /* NGG volunteer pay: money NGG owes them, read from NGG when this
                  view opens (portal/wallet.js → portal/ngg-pay.php → lib/NggPay.php).

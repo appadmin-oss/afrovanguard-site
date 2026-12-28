@@ -90,3 +90,12 @@ Research we applied:
 - Two fixes found while checking it in a browser:
   - the centred page heading took the 320px row width as its height, leaving a large gap under every page title. `.avp-head-t` now has `flex: 0 0 auto`.
   - the Settings title dropdown had no style. Plain dropdowns in a portal card now match the other fields (44px high).
+
+## Amendment 1 (2026-12-28): the redesign is withdrawn, Today stays
+
+- **Status:** Accepted (2026-12-28).
+- **Why:** the owner found links missing from the portal after the redesign: the hub sidebar folded sections into tabs, so they no longer had their own row. The owner asked to revert everything and keep the portal home.
+- **Decision:**
+  - The sidebar, the You pages, Membership, Wallet, Tasks and the shared page system (`portal/system.css`) go back to how they were before commit 061008d5.
+  - Today (`portal/views/today.php`, `home.css`, `home.js`), the year letter and the affirmation keep the redesign.
+- **Consequence:** the sidebar shows every section again under its group headings, and the profile photo is back in the top bar.

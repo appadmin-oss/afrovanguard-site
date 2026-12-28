@@ -177,54 +177,6 @@ final class PortalNav
         'settings'    => 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
     ];
 
-    /**
-     * The sidebar (owner-approved, 2026-12-27): eight places and You, no
-     * group headings. Each place is a hub of sections; the page shows the
-     * hub's other sections as tabs (portal/shell.js), so nothing was
-     * removed, only folded. You (profile, money, growth) sits at the top
-     * of the sidebar as the account row, as in Apple's System Settings.
-     * A hub is drawn when any of its sections is visible, and opens on
-     * the first visible one.
-     */
-    public const HUBS = [
-        'overview'  => ['Today', ['overview']],
-        'ngv'       => ['Programme', ['ngv', 'ngv-year', 'ngv-account', 'attendance', 'ngv-fines']],
-        'tasks'     => ['Tasks', ['tasks']],
-        'meetings'  => ['Meetings', ['meetings']],
-        'projects'  => ['Projects', ['projects']],
-        'quest'     => ['Quest', ['quest', 'mentorship', 'attendance']],
-        'learning'  => ['Learn', ['learning', 'reading', 'diary']],
-        'community' => ['Community', ['community', 'exchange']],
-        'tools'     => ['Suite', ['tools', 'inventory', 'wifi']],
-        'volunteer' => ['Volunteering', ['volunteer']],
-    ];
-    /** The account row's hub: everything about the member and their money. */
-    public const YOU = ['membership', 'wallet', 'bills', 'fines', 'requests', 'growth'];
-
-    /** Short tab labels inside a hub, where the sidebar label would repeat the hub. */
-    public const SUB_LABELS = ['overview' => 'Today', 'membership' => 'Profile', 'quest' => 'The Quest', 'learning' => 'Courses', 'community' => 'Community', 'tools' => 'Apps', 'ngv' => 'Programme'];
-
-    /**
-     * hub id => [label, [[id, label], …]] for this account, visible sections only.
-     * A section listed in two hubs (attendance) goes to the first one it can.
-     * Key 'you' is the account row.
-     */
-    public static function hubs(array $ctx): array
-    {
-        $out = []; $taken = [];
-        $hubs = self::HUBS + ['you' => ['You', self::YOU]];
-        foreach ($hubs as $hub => [$label, $ids]) {
-            $kids = [];
-            foreach ($ids as $id) {
-                if (isset($taken[$id]) || !self::visible($id, $ctx)) continue;
-                $taken[$id] = true;
-                $kids[] = [$id, self::SUB_LABELS[$id] ?? self::label($id, $ctx)];
-            }
-            if ($kids) $out[$hub] = [$label, $kids];
-        }
-        return $out;
-    }
-
     public static function icon(string $id): string { return self::ICONS[$id] ?? 'M12 12h.01'; }
 
     /** Where a section's link goes: its own page when it has one, else its view (#id). */

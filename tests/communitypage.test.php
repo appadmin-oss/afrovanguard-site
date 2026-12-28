@@ -67,7 +67,7 @@ ck('portal: Team Chat links to /community/', PortalNav::href('chat') === '/commu
 ck('portal: Team Chat is no longer drawn inside the portal', !in_array('chat', PortalNav::views(['org' => true]), true) && !is_file(AV_ROOT . '/portal/views/chat.php'));
 ck('portal: still in the member\'s menu and phone tabs', PortalNav::visible('chat', ['org' => true]) && in_array('chat', array_column(PortalNav::tabs(['org' => true]), 0), true));
 $idx = (string) file_get_contents(AV_ROOT . '/portal/index.php');
-ck('portal: menu, tabs and sheet take the section\'s own address', substr_count($idx, 'PortalNav::href($') >= 4 && !str_contains($idx, '/portal/chat-panel.js'));
+ck('portal: menu, tabs and sheet take the section\'s own address', substr_count($idx, 'PortalNav::href($id)') >= 4 && !str_contains($idx, '/portal/chat-panel.js'));
 $avp = (string) file_get_contents(AV_ROOT . '/portal/avp.js');
 ck('portal: #chat (old links, the palette) goes to /community/', str_contains($avp, "var EXTERNAL = { chat: '/community/' }") && str_contains($avp, 'if (EXTERNAL[name]) { location.assign(EXTERNAL[name]); return; }'));
 ck('portal: the menu still shows unread channels', str_contains($idx, '/portal/chat-badge.js') && str_contains((string) file_get_contents(AV_ROOT . '/portal/chat-badge.js'), 'av_chat_seen'));

@@ -29,7 +29,7 @@ $in = static fn(string $needle, string $panel, ?string $next) => $at($needle) > 
 ck('membership: dues (#membership) are on the first tab', $in('id="membership"', 'mem-dues', 'mem-card'));
 ck('membership: the card is on its own tab', $in("require AV_ROOT . '/portal/_card.php'", 'mem-card', 'mem-commit'));
 ck('membership: commitment (#commitmentCard) on its tab, requests (#memberRequests) on theirs', $in('id="commitmentCard"', 'mem-commit', 'mem-ask') && $in('id="memberRequests"', 'mem-ask', null));
-ck('membership: details say when they joined', str_contains($mv, "'Member since ' . (") && str_contains($mv, 'MemberRoster::joined('));
+ck('membership: details say when they joined', str_contains($mv, '<dt>Member since</dt>') && str_contains($mv, 'MemberRoster::joined('));
 ck('membership: the divs still balance', substr_count($mv, '<div') === substr_count($mv, '</div>'));
 
 $js = (string) file_get_contents(AV_ROOT . '/portal/view-tabs.js');

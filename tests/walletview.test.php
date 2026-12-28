@@ -41,15 +41,12 @@ $wvPdo->prepare("INSERT INTO offline_payments (user_id, purpose, months, amount_
 $wvHtml = $wvRender(MemberStatement::for($wv));
 
 ck('wallet view: the balance is the statement\'s — ₦7,500 owed across kobo and naira ledgers',
-   (bool) preg_match('~<p class="avr-hero-k">To pay</p>\s*<p class="avr-hero-v av-num avr-hero-v--owe">₦7,500</p>~', $wvHtml)
-   && str_contains($wvHtml, 'aria-label="Your money at a glance"') && str_contains($wvHtml, '>Pay what I owe</a>'));
-ck('wallet view: the wallet form waits behind its button until the member turns it on',
-   str_contains((string) file_get_contents(AV_ROOT . '/portal/views/wallet.php'), '<details class="avp-create"><summary>Turn on my wallet</summary>'));
+   (bool) preg_match('~Balance</span><span class="avp-chip[^"]*avp-chip--gold">To pay</span></div>\s*<div class="avp-kpi-v av-num">₦7,500</div>~', $wvHtml));
 ck('wallet view: paid ₦12,500 of ₦20,000 charged', str_contains($wvHtml, '₦12,500') && str_contains($wvHtml, 'Of ₦20,000 charged.'));
 ck('wallet view: the unconfirmed ₦3,000 is shown, and says it is not counted',
    str_contains($wvHtml, 'Waiting to be confirmed') && str_contains($wvHtml, '>₦3,000<') && str_contains($wvHtml, 'Not counted yet'));
 ck('wallet view: dues are shown as paid, not as a charge',
-   (bool) preg_match('~<b>Dues — 12 months</b>.*?<span class="avr-amt avr-amt--in av-num">Paid ₦10,000</span>~s', $wvHtml));
+   (bool) preg_match('~<b>Dues — 12 months</b>.*?<span class="avp-wallet-amt is-green av-num">Paid ₦10,000</span>~s', $wvHtml));
 ck('wallet view: the NGV charge and payment are each a line, with a direction a screen reader hears',
    str_contains($wvHtml, '+₦10,000<span class="avp-wallet-sr"> (charged)</span>') && str_contains($wvHtml, '−₦2,500<span class="avp-wallet-sr"> (paid)</span>'));
 ck('wallet view: newest first — the payment just reported leads', strpos($wvHtml, 'awaiting confirmation') < strpos($wvHtml, 'NGV membership fee'));

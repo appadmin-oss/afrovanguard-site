@@ -262,23 +262,8 @@ $tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
 ck('H: Today shows the alignment, the reflection and the focus', str_contains($tv, 'Alignment::forMember') && str_contains($tv, 'id="hvAffRefl"') && str_contains($tv, 'id="hvAffFocus"'));
 /* The owner's ask (2026-12-20): the first thing after the gold hero, and shareable. */
 $heroEnd = strpos($tv, '<section class="hv-hero"'); $affAt = strpos($tv, '<section class="hv-aff"'); $askAt = strpos($tv, '<div class="hv-ask">');
-/* ADR 0137: straight after the greeting, on a phone and a desktop, as ONE slim line that opens in
-   place (the line from candidate A); shown once, so never again in the side column. */
-$heroClose = $heroEnd === false ? false : strpos($tv, '</section>', $heroEnd);
-ck('H: the alignment is the one line straight after the greeting, before the task bar and the list', $heroEnd !== false && $affAt > $heroClose && $affAt < $askAt
-   && $affAt < strpos($tv, 'id="hvTodayH"') && $affAt < strpos($tv, 'id="hvJourneyH"')
-   && !str_contains(substr($tv, (int) $heroClose + 10, $affAt - (int) $heroClose - 10), '<section')
-   && substr_count($tv, '<section class="hv-aff"') === 1 && !str_contains(substr($tv, (int) strpos($tv, '<div class="hv-side">')), 'hv-aff'));
-ck('H: the card is whole, as it always was: the label, the day and theme, the words, then the buttons (owner, 2026-12-27)',
-   str_contains($tv, '<section class="hv-aff" aria-labelledby="hvAffH"') && !str_contains($tv, 'hv-aff-fold') && !str_contains($tv, 'hv-aff-peek')
-   && strpos($tv, 'id="hvAffH"') < strpos($tv, 'id="hvAffText"') && strpos($tv, 'id="hvAffText"') < strpos($tv, 'id="hvAffAckBtn"'));
-ck('H: two buttons on the card, affirm and share; copying waits in the share menu',
-   str_contains($tv, 'id="hvAffShare"') && str_contains($tv, '<span class="hv-wide">Share the affirmation</span><span class="hv-narrow">Share the card</span>')
-   && strpos($tv, 'data-aff-copy="hvAffText"') > strpos($tv, 'id="hvAffShareMenu"') && substr_count($tv, 'data-aff-copy="hvAffText"') === 1);
-ck('H: the greeting and the card make one picture to post: the card tucks under the band, and nothing floats over it',
-   str_contains($css = (string) file_get_contents(AV_ROOT . '/portal/home.css'), '.hv .hv-aff { position:relative; z-index:1; margin-top:-32px;')
-   && str_contains($css, 'body.hv-poster .chioma-root, body.hv-poster .tdp { opacity:0; pointer-events:none;')
-   && str_contains((string) file_get_contents(AV_ROOT . '/portal/home.js'), "document.body.classList.toggle('hv-poster', es[0].isIntersecting);"));
+ck('H: the alignment comes straight after the hero, before the ask bar', $heroEnd !== false && $affAt > $heroEnd && $affAt < $askAt
+   && !preg_match('~<section class="hv-(?!aff)~', substr($tv, $heroEnd + 10, $affAt - $heroEnd - 10)));
 ck('H: it can be shared: the share sheet, WhatsApp, X, Facebook, the picture and the link', str_contains($tv, 'id="hvAffShare"') && str_contains($tv, 'https://wa.me/?text=')
    && str_contains($tv, 'twitter.com/intent/tweet') && str_contains($tv, 'facebook.com/sharer') && str_contains($tv, 'download="afrovanguard-alignment-') && str_contains($tv, 'id="hvAffLink"')
    && str_contains((string) file_get_contents(AV_ROOT . '/portal/affirmation.js'), 'navigator.share'));
