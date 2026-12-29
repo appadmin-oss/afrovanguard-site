@@ -51,7 +51,7 @@ final class EngageBroadcasts
 
     private static function row(array $r): array
     {
-        $r['id'] = (int) $r['id']; $r['list_id'] = (int) $r['list_id']; $r['personalise'] = (int) $r['personalise']; $r['sent_count'] = (int) $r['sent_count'];
+        $r['id'] = (int) $r['id']; $r['list_id'] = (int) $r['list_id']; $r['campaign_id'] = (int) ($r['campaign_id'] ?? 0); $r['personalise'] = (int) $r['personalise']; $r['sent_count'] = (int) $r['sent_count'];
         $r['channels'] = array_values(array_intersect(self::CHANNELS, explode(',', (string) $r['channels'])));
         $r['body'] = (string) $r['body'];
         return $r;
@@ -94,7 +94,7 @@ final class EngageBroadcasts
         return ['err' => $err, 'v' => [
             'title' => $title, 'body' => $body, 'sms_body' => $sms, 'url' => $url, 'cta' => trim(mb_substr((string) ($in['cta'] ?? ''), 0, 60)),
             'list_id' => (int) ($in['list_id'] ?? 0), 'channels' => implode(',', $ch), 'send_on' => $on, 'send_at' => $at,
-            'zone' => ($in['zone'] ?? 'member') === 'lagos' ? 'lagos' : 'member', 'personalise' => !empty($in['personalise']) ? 1 : 0,
+            'zone' => in_array($in['zone'] ?? 'member', ['lagos', 'best'], true) ? (string) $in['zone'] : 'member', 'personalise' => !empty($in['personalise']) ? 1 : 0,
             'season' => preg_replace('/[^a-z_]/', '', (string) ($in['season'] ?? '')),
         ]];
     }
@@ -144,14 +144,14 @@ final class EngageBroadcasts
         return ['ok' => true, 'broadcast' => self::get($id)];
     }
 
-    /** Whether this broadcast is due for this member now. */
-    public static function dueFor(array $b, DateTimeImmutable $local, DateTimeImmutable $hq): bool
+    /** Whether this broadcast is due for this member now. $time: the member's own send time (EngageSmart::sendAt), else the broadcast's. */
+    public static function dueFor(array $b, DateTimeImmutable $local, DateTimeImmutable $hq, ?string $time = null): bool
     {
         if (!in_array($b['status'], ['approved', 'sending'], true) || $b['send_on'] === '') return false;
         $at = $b['zone'] === 'lagos' ? $hq : $local;
         $day = $at->format('Y-m-d');
         if ($day < $b['send_on']) return false;
-        if ($day === $b['send_on'] && $at->format('H:i') < $b['send_at']) return false;
+        if ($day === $b['send_on'] && $at->format('H:i') < ($time ?? $b['send_at'])) return false;
         /* Late by more than two days (a long outage): let it go rather than arrive out of place. */
         return $day <= (new DateTimeImmutable($b['send_on']))->modify('+2 days')->format('Y-m-d');
     }
@@ -169,6 +169,13 @@ final class EngageBroadcasts
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $b = self::row($r);
             $b['ids'] = array_flip(array_map(static fn($m) => (int) $m['id'], EngageLists::members($b['list_id'])));
+            /* A campaign's later messages skip members who already did what it asked (EngageSmart, ADR 0151). */
+            $b['exit_on'] = 'none'; $b['since'] = ''; $b['first'] = true;
+            if ($b['campaign_id'] > 0 && class_exists('EngageCampaigns') && ($c = EngageCampaigns::get($b['campaign_id']))) {
+                $b['exit_on'] = (string) ($c['exit_on'] ?? 'none'); $b['since'] = (string) $c['starts_on'];
+                $first = $c['messages'][0]['id'] ?? $b['id'];
+                $b['first'] = (int) $first === $b['id'];
+            }
             $out[] = $b;
         }
         return $out;
@@ -192,7 +199,9 @@ final class EngageBroadcasts
         return ['title' => $title, 'subject' => $title, 'text' => $text . ($line !== '' && $ai === '' ? "\n\n" . $line : ''), 'sms' => $sms,
             /* WhatsApp carries the member's tailored copy (or the written one with their line), not the short SMS text. */
             'wa' => $text . ($line !== '' && $ai === '' ? ' ' . $line : ''),
-            'paras' => $paras, 'url' => Engage::trackUrl($uid, 'bcast', (string) $b['id'], $url), 'cta' => $b['cta'] !== '' ? $b['cta'] : 'Open your portal',
+            'paras' => $paras, 'url' => Engage::trackUrl($uid, 'bcast', (string) $b['id'], $url),
+            /* Engage::deliver makes the link again for each channel, so a click says where it came from. */
+            'track' => ['bcast', (string) $b['id'], $url], 'cta' => $b['cta'] !== '' ? $b['cta'] : 'Open your portal',
             'unsub_url' => Engage::stopUrl($uid, 'email'), 'preheader' => mb_substr($text, 0, 110), 'portal' => true, 'season' => $b['season'],
             'channels_only' => $b['channels']];
     }

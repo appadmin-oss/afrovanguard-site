@@ -4546,6 +4546,7 @@
           if (r.centres) bits.push('centres: ' + r.centres.join(', '));
           if (r.engagement) bits.push(r.engagement.map(function (k) { return lb[k] || k; }).join(', '));
           if (r.who) bits.push({ vanguards: 'NextGen Vanguards', volunteers: 'active volunteers', gift_unclaimed: 'has not claimed the holiday gift' }[r.who] || r.who); if (r.joined_from || r.joined_to) bits.push('joined ' + (r.joined_from || '…') + ' to ' + (r.joined_to || '…'));
+          bits = bits.concat(engRuleWords(r));
           if ((l.include || []).length) bits.push('+' + l.include.length + ' added'); if ((l.exclude || []).length) bits.push(l.exclude.length + ' left out');
           return '<tr data-eng-list="' + l.id + '"><td>' + escapeHtml(l.name) + '</td><td class="num">' + (l.count | 0) + '</td><td>' + escapeHtml(bits.join(' · ') || (l.id ? 'no rules' : 'every member who can be messaged')) + '</td><td>'
             + (l.id ? '<button type="button" class="btn btn-outline btn-sm" data-eng-l="edit">Edit list</button><button type="button" class="btn btn-outline btn-sm" data-eng-l="delete">Remove list</button>' : '') + '</td></tr>';
@@ -4561,8 +4562,9 @@
         if (b.status === 'draft' || b.status === 'approved' || b.status === 'sending') acts += '<button type="button" class="btn btn-outline btn-sm" data-eng-b="cancel">Stop broadcast</button>';
         return '<div class="inbox-row" data-eng-bid="' + b.id + '"><p><strong>' + escapeHtml(b.title) + '</strong></p><p class="eng-text">' + escapeHtml(b.body.slice(0, 240)) + (b.body.length > 240 ? '…' : '') + '</p>'
           + '<div class="inbox-meta">' + escapeHtml({ draft: 'Draft', approved: 'Approved', sending: 'Sending', sent: 'Sent', cancelled: 'Stopped' }[b.status] || b.status) + ' · to ' + escapeHtml(list ? list.name : 'a removed list')
-          + ' · ' + (b.send_on ? engDay(b.send_on) + ' ' + escapeHtml(b.send_at) + (b.zone === 'lagos' ? ' Lagos' : ' member time') : 'no day yet') + ' · ' + escapeHtml(b.channels.join(', '))
+          + ' · ' + (b.send_on ? engDay(b.send_on) + ' ' + escapeHtml(b.send_at) + (b.zone === 'lagos' ? ' Lagos' : b.zone === 'best' ? ' or each member’s best time' : ' member time') : 'no day yet') + ' · ' + escapeHtml(b.channels.join(', '))
           + ' · written by ' + escapeHtml(b.created_by) + (b.approved_by ? ' · approved by ' + escapeHtml(b.approved_by) : '') + (b.sent_count ? ' · ' + b.sent_count + ' sends' : '') + '</div>'
+          + engResultsHtml((d.results || {})[b.id])
           + '<div class="eng-acts" style="margin-top:8px">' + acts + '</div></div>';
       }).join('') : emptyHtml('No broadcasts yet.', 'Write one above. It waits for a second person before it goes.');
       /* Seasons */
@@ -4610,11 +4612,33 @@
           return '<li>' + engDay(b.send_on) + ': ' + escapeHtml(b.title) + ' <span class="muted tiny">(' + escapeHtml({ draft: 'waiting for approval', approved: 'approved', sending: 'sending', sent: 'sent', cancelled: 'stopped' }[b.status] || b.status) + ')</span></li>';
         }).join('') + '</ol>'
         + '<div class="inbox-meta">' + escapeHtml(c.waiting && c.status === 'approved' ? 'Approved, ' + c.waiting + ' edited since' : (words[c.status] || c.status)) + ' · to ' + escapeHtml(list ? list.name : 'a removed list')
-        + ' · ' + escapeHtml(c.channels.join(', ')) + ' · drafted by ' + escapeHtml(c.created_by) + (c.approved_by ? ' · approved by ' + escapeHtml(c.approved_by) : '') + (c.sent ? ' · ' + c.sent + ' sends' : '') + '</div>'
+        + ' · ' + escapeHtml(c.channels.join(', ')) + ' · drafted by ' + escapeHtml(c.created_by) + (c.approved_by ? ' · approved by ' + escapeHtml(c.approved_by) : '') + (c.sent ? ' · ' + c.sent + ' sends' : '')
+        + ' · stops for a member once they have ' + escapeHtml(c.exit_on === 'none' ? 'nothing: everyone gets every message' : ((d.exits || {})[c.exit_on] || c.exit_on)) + '</div>'
+        + engResultsHtml(c.results, true)
         + '<p class="muted tiny">Read or change each message in Broadcasts below.</p>'
         + '<div class="eng-acts" style="margin-top:8px">' + acts + '</div></div>';
     }).join('') : emptyHtml('No campaigns yet.', 'Draft one above. A second person approves it before anything goes.');
   }
+  /* Results under a broadcast or a campaign (lib/EngageSmart.php, ADR 0151). */
+  function engResultsHtml(r, camp) {
+    if (!r || !(r.reached | 0) && !(r.stopped | 0)) return '';
+    var pc = function (n) { return r.reached ? ' (' + Math.round(100 * n / r.reached) + '%)' : ''; };
+    var ch = Object.keys(r.by_channel || {}).map(function (k) { return escapeHtml({ portal: 'portal', email: 'email', whatsapp: 'WhatsApp', sms: 'SMS', unknown: 'other' }[k] || k) + ' ' + r.by_channel[k]; });
+    return '<p class="muted tiny">Results: ' + (r.reached | 0) + ' reached · ' + (r.clicked | 0) + ' clicked' + pc(r.clicked | 0) + (ch.length ? ' (' + ch.join(', ') + ')' : '')
+      + ' · ' + (r.signed_in | 0) + ' signed in within a week' + pc(r.signed_in | 0) + ' · ' + (r.attended | 0) + ' checked in within two weeks' + pc(r.attended | 0)
+      + ((r.stopped | 0) ? ' · ' + r.stopped + (camp ? ' stopped getting it after they acted' : ' left out because they had already acted') : '') + '</p>';
+  }
+  function engRuleWords(r) {
+    var w = [];
+    if (r.attended_from || r.attended_to) w.push('checked in ' + (r.attended_from || '…') + ' to ' + (r.attended_to || '…'));
+    if (r.not_attended_since) w.push('no check-in since ' + r.not_attended_since);
+    if (r.active_since) w.push('active since ' + r.active_since);
+    if (r.quiet_since) w.push('quiet since ' + r.quiet_since);
+    if (r.has_phone) w.push(r.has_phone === 'yes' ? 'has a phone' : 'no phone');
+    if (r.levels) w.push('levels: ' + r.levels.join(', '));
+    return w;
+  }
+  var engAud = null;
   var engBcLastField = null;
   function engTpls() { try { return JSON.parse(($('#engBcTplData') || {}).textContent || '{}'); } catch (err) { return {}; } }
   /* The picker, grouped; rebuilt from the server's list after a save or a retire. Labels go in as text, never as HTML. */
@@ -4657,7 +4681,8 @@
     var csv = function (v) { return String(v || '').split(/[\s,;]+/).filter(Boolean); };
     return { id: +($('#engListForm').getAttribute('data-edit') || 0), name: engVal('engLName'),
       rules: { centres: csv(engVal('engLCentres').replace(/\s*,\s*/g, ',')).length ? engVal('engLCentres').split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [], who: engVal('engLWho'),
-        engagement: [].slice.call(document.querySelectorAll('input[name=engLEng]:checked')).map(function (c) { return c.value; }), joined_from: engVal('engLFrom'), joined_to: engVal('engLTo') },
+        engagement: [].slice.call(document.querySelectorAll('input[name=engLEng]:checked')).map(function (c) { return c.value; }), joined_from: engVal('engLFrom'), joined_to: engVal('engLTo'),
+        attended_from: engVal('engLAttFrom'), attended_to: engVal('engLAttTo'), not_attended_since: engVal('engLNoAtt'), active_since: engVal('engLActive'), quiet_since: engVal('engLQuiet'), has_phone: engVal('engLPhone') },
       include: csv(engVal('engLInc')), exclude: csv(engVal('engLExc')) };
   }
   document.addEventListener('click', function (e) {
@@ -4670,7 +4695,7 @@
         var r0 = l.rules || {};
         $('#engListForm').setAttribute('data-edit', String(lid)); $('#engLName').value = l.name; $('#engLCentres').value = (r0.centres || []).join(', '); $('#engLWho').value = r0.who || '';
         [].forEach.call(document.querySelectorAll('input[name=engLEng]'), function (c) { c.checked = (r0.engagement || []).indexOf(c.value) >= 0; });
-        $('#engLFrom').value = r0.joined_from || ''; $('#engLTo').value = r0.joined_to || ''; $('#engLInc').value = (l.include || []).join(', '); $('#engLExc').value = (l.exclude || []).join(', ');
+        $('#engLFrom').value = r0.joined_from || ''; $('#engLTo').value = r0.joined_to || ''; $('#engLAttFrom').value = r0.attended_from || ''; $('#engLAttTo').value = r0.attended_to || ''; $('#engLNoAtt').value = r0.not_attended_since || ''; $('#engLActive').value = r0.active_since || ''; $('#engLQuiet').value = r0.quiet_since || ''; $('#engLPhone').value = r0.has_phone || ''; $('#engLInc').value = (l.include || []).join(', '); $('#engLExc').value = (l.exclude || []).join(', ');
         $('#engLName').focus();
       }
       return;
@@ -4817,11 +4842,30 @@
       });
     } else if (f.id === 'engCpForm') {
       e.preventDefault();
-      post('engage_camp_draft', { goal: engVal('engCpGoal'), list_id: +engVal('engCpList'), messages: +engVal('engCpN'), every_days: +engVal('engCpEvery'), starts_on: engVal('engCpDay'), send_at: engVal('engCpAt') || '10:00',
+      post('engage_camp_draft', { goal: engVal('engCpGoal'), list_id: +engVal('engCpList'), messages: +engVal('engCpN'), every_days: +engVal('engCpEvery'), starts_on: engVal('engCpDay'), send_at: engVal('engCpAt') || '10:00', timing: engVal('engCpTiming'), exit_on: engVal('engCpExit'),
         channels: [].slice.call(document.querySelectorAll('input[name=engCpCh]:checked')).map(function (c) { return c.value; }) }).then(function (r) {
         if (!r.data.ok) { toast(r.data.error || 'Not drafted.', false); return; }
         toast('Drafted: “' + r.data.campaign.name + '”, ' + r.data.campaign.messages.length + ' messages. A second person approves it before anything goes.', true); loadEngMore();
       });
+    } else if (f.id === 'engAudForm') {
+      e.preventDefault();
+      var out = $('#engAudOut'), go = $('#engAudGo'); go.disabled = true; out.textContent = 'Working it out…';
+      post('engage_list_ai', { words: engVal('engAudWords') }).then(function (r) {
+        var d = r.data || {};
+        if (!d.ok) { engAud = null; out.innerHTML = '<p class="muted tiny">' + escapeHtml(d.error || 'No list came of it.') + (d.cannot ? ' ' + escapeHtml(d.cannot) : '') + '</p>'; return; }
+        engAud = d;
+        var words = [], rr = d.rules || {};
+        if (rr.centres) words.push('centres: ' + rr.centres.join(', ')); if (rr.engagement) words.push(rr.engagement.join(', ')); if (rr.who) words.push(rr.who);
+        if (rr.joined_from || rr.joined_to) words.push('joined ' + (rr.joined_from || '…') + ' to ' + (rr.joined_to || '…'));
+        words = words.concat(engRuleWords(rr));
+        out.innerHTML = '<div class="inbox-row"><p><strong>' + escapeHtml(d.name) + '</strong>: ' + (d.count | 0) + ' members now</p>'
+          + (d.explain ? '<p class="muted tiny">' + escapeHtml(d.explain) + '</p>' : '')
+          + '<p class="muted tiny">Rules: ' + escapeHtml(words.join(' · ')) + '</p>'
+          + ((d.sample || []).length ? '<p class="muted tiny">For example: ' + escapeHtml(d.sample.join(', ')) + (d.count > d.sample.length ? ', and others' : '') + '</p>' : '')
+          + (d.cannot ? '<p class="muted tiny"><b>Not covered:</b> ' + escapeHtml(d.cannot) + '</p>' : '')
+          + '<div class="eng-acts"><label class="fld"><span>List name</span><input id="engAudName" maxlength="80" value="' + escapeHtml(d.name) + '"></label>'
+          + '<button type="button" class="btn btn-primary btn-sm" id="engAudSave">Save this list</button></div></div>';
+      }).finally(function () { go.disabled = false; });
     } else if (f.id === 'engListForm') {
       e.preventDefault();
       post('engage_list_save', engListBody()).then(function (r) {
@@ -4831,6 +4875,14 @@
     }
   });
   document.addEventListener('reset', function (e) { if (e.target.id === 'engListForm' || e.target.id === 'engBcForm') e.target.removeAttribute('data-edit'); });
+  document.addEventListener('click', function (e) {
+    if (!e.target || e.target.id !== 'engAudSave' || !engAud) return;
+    var b = e.target; b.disabled = true;
+    post('engage_list_save', { id: 0, name: engVal('engAudName'), description: engAud.explain || '', rules: engAud.rules }).then(function (r) {
+      if (!r.data.ok) { toast(r.data.error || 'Not saved.', false); return; }
+      toast('List saved: ' + (r.data.count | 0) + ' members now.', true); engAud = null; $('#engAudOut').innerHTML = ''; $('#engAudForm').reset(); loadEngMore();
+    }).finally(function () { b.disabled = false; });
+  });
 
 
   /* ── Form protection (lib/FormGuard.php): block people, release or discard held submissions ── */

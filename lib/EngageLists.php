@@ -73,8 +73,32 @@ final class EngageLists
         if ($l = $list($in['levels'] ?? [])) $r['levels'] = array_map('strtoupper', $l);
         if ($e = array_values(array_intersect(EngageLevels::LEVELS, $list($in['engagement'] ?? [])))) $r['engagement'] = $e;
         if (in_array($in['who'] ?? '', ['vanguards', 'volunteers', 'gift_unclaimed'], true)) $r['who'] = $in['who'];
-        foreach (['joined_from', 'joined_to'] as $k) if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($in[$k] ?? ''))) $r[$k] = $in[$k];
+        foreach (self::DATE_RULES as $k) if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($in[$k] ?? '')) && checkdate((int) substr((string) $in[$k], 5, 2), (int) substr((string) $in[$k], 8, 2), (int) substr((string) $in[$k], 0, 4))) $r[$k] = $in[$k];
+        if (in_array($in['has_phone'] ?? '', ['yes', 'no'], true)) $r['has_phone'] = $in['has_phone'];
         return $r;
+    }
+
+    /**
+     * Rules that take a date (ADR 0151 adds the last five): joined; checked in at a centre between two days;
+     * no check-in since a day; active (a click, reply, read, sign-in, visit or check-in) since a day; quiet since a day.
+     */
+    public const DATE_RULES = ['joined_from', 'joined_to', 'attended_from', 'attended_to', 'not_attended_since', 'active_since', 'quiet_since'];
+
+    /** The rules a list can hold, for the AI that turns a description into rules (EngageAi::audience). */
+    public static function ruleKeys(): array
+    {
+        return ['centres' => 'list of centre names', 'levels' => 'list of membership levels', 'engagement' => 'list of: ' . implode(', ', EngageLevels::LEVELS),
+            'who' => 'one of: vanguards, volunteers, gift_unclaimed', 'joined_from' => 'date', 'joined_to' => 'date',
+            'attended_from' => 'date: checked in at a centre on or after', 'attended_to' => 'date: checked in at a centre on or before (with attended_from: between)',
+            'not_attended_since' => 'date: no check-in at a centre on or after', 'active_since' => 'date: did anything (click, reply, sign-in, visit, check-in) on or after',
+            'quiet_since' => 'date: did nothing on or after', 'has_phone' => 'yes or no'];
+    }
+
+    /** Ids from one query, as a set; empty when the table is not there yet. */
+    private static function idSet(string $sql, array $args): array
+    {
+        try { $st = Database::pdo()->prepare($sql); $st->execute($args); return array_flip(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN))); }
+        catch (Throwable $e) { return []; }
     }
 
     /** Add (id 0) or change a list. */
@@ -121,8 +145,26 @@ final class EngageLists
     {
         $l = self::get($id);
         if (!$l) return [];
+        if ($id === 0) return Engage::members();
+        return self::filter($l);
+    }
+
+    /**
+     * Who a set of rules would reach, before anything is saved (ADR 0151): the cleaned rules, the count,
+     * and up to eight names for staff to check. Staff screens only.
+     */
+    public static function preview(array $rules): array
+    {
+        $clean = self::cleanRules($rules);
+        if (!$clean) return ['ok' => false, 'error' => 'Those rules would match every member. Use “All members”, or describe the list more narrowly.', 'rules' => []];
+        $m = self::filter(['rules' => $clean, 'include' => [], 'exclude' => []]);
+        return ['ok' => true, 'rules' => $clean, 'count' => count($m), 'sample' => array_map(static fn($x) => (string) $x['name'], array_slice($m, 0, 8))];
+    }
+
+    /** The members a list's rules, additions and leavings-out give. */
+    private static function filter(array $l): array
+    {
         $all = Engage::members();
-        if ($id === 0) return $all;
         $r = $l['rules'];
         $vanguards = ($r['who'] ?? '') === 'vanguards' && class_exists('MemberRoster') ? MemberRoster::vanguardIds() : [];
         $volunteers = [];
@@ -137,6 +179,17 @@ final class EngageLists
                 foreach (Database::pdo()->query('SELECT u.id, u.level, p.centre FROM lms_users u LEFT JOIN member_profiles p ON p.user_id = u.id')->fetchAll(PDO::FETCH_ASSOC) as $x) $extra[(int) $x['id']] = $x;
             } catch (Throwable $e) {}
         }
+        /* Attendance, activity and phone rules (ADR 0151), each one query. */
+        $attended = null; $attendedSince = null; $lastActive = null; $phones = null;
+        if (!empty($r['attended_from']) || !empty($r['attended_to'])) {
+            $attended = self::idSet("SELECT DISTINCT member_id FROM gate_attendance WHERE status IN ('present','late') AND day >= ? AND day <= ?", [$r['attended_from'] ?? '0000-00-00', $r['attended_to'] ?? '9999-12-31']);
+        }
+        if (!empty($r['not_attended_since'])) $attendedSince = self::idSet("SELECT DISTINCT member_id FROM gate_attendance WHERE status IN ('present','late') AND day >= ?", [$r['not_attended_since']]);
+        if (!empty($r['active_since']) || !empty($r['quiet_since'])) {
+            $lastActive = [];
+            try { foreach (Database::pdo()->query('SELECT user_id, last_active FROM engage_levels')->fetchAll(PDO::FETCH_ASSOC) as $x) $lastActive[(int) $x['user_id']] = (string) $x['last_active']; } catch (Throwable $e) {}
+        }
+        if (!empty($r['has_phone'])) $phones = self::idSet("SELECT user_id FROM member_profiles WHERE phone <> ''", []);
         $inc = array_flip($l['include']); $exc = array_flip($l['exclude']);
         $hasRules = $r !== [];
         $out = [];
@@ -151,6 +204,11 @@ final class EngageLists
             if (($r['who'] ?? '') === 'vanguards' && !isset($vanguards[$uid])) continue;
             if (($r['who'] ?? '') === 'volunteers' && !isset($volunteers[$uid])) continue;
             if (($r['who'] ?? '') === 'gift_unclaimed' && isset($claimed[$uid])) continue;
+            if ($attended !== null && !isset($attended[$uid])) continue;
+            if ($attendedSince !== null && isset($attendedSince[$uid])) continue;
+            if (!empty($r['active_since']) && ($lastActive[$uid] ?? '') < $r['active_since']) continue;
+            if (!empty($r['quiet_since']) && ($lastActive[$uid] ?? '') >= $r['quiet_since']) continue;
+            if ($phones !== null && (($r['has_phone'] === 'yes') !== isset($phones[$uid]))) continue;
             $first = MemberRoster::joined($uid, $m)['date'];   /* the recorded date, else the year in their ID, else the account */
             if (!empty($r['joined_from']) && $first < $r['joined_from']) continue;
             if (!empty($r['joined_to']) && $first > $r['joined_to']) continue;

@@ -253,6 +253,8 @@ final class EngageAi
             . ($mix ? ': ' . implode(', ', $mix) : '') . ".\n"
             . 'They go on: ' . implode(', ', (array) ($brief['days'] ?? [])) . ".\n"
             . (($brief['ahead'] ?? []) ? 'Coming up that the messages may use (only these facts, never invent an event, a date or a number): ' . implode('; ', (array) $brief['ahead']) . ".\n" : 'Do not mention any event, date or number: none were given.' . "\n")
+            . ((($brief['exit_on'] ?? 'none') !== 'none' && isset(EngageSmart::EXITS[$brief['exit_on']])) ? 'Members who have ' . EngageSmart::EXITS[$brief['exit_on']] . " stop getting the campaign, so every message after the first goes only to people who have NOT responded yet: give each one a different reason and a different angle, never 'as we said before', and make the next step even easier.\n" : '')
+            . (($brief['lessons'] ?? []) ? "How earlier Afrovanguard messages did (learn from them: write more like the ones that did well; avoid what the weak ones did):\n- " . implode("\n- ", array_map(static fn($l) => mb_substr((string) $l, 0, 220), (array) $brief['lessons'])) . "\n" : '')
             . "How the campaign works: each message builds on the one before and can be read alone. The first welcomes them back warmly with no guilt about being away. "
             . "Each gives ONE easy thing to do in the member portal this week. The last one is a clear invitation to take a next step with Afrovanguard.\n"
             . "For each message write:\n"
@@ -287,5 +289,39 @@ final class EngageAi
             return ['ok' => true, 'name' => self::clean($name, 80) ? $name : 'Campaign', 'approach' => mb_substr(trim((string) ($d['approach'] ?? '')), 0, 300), 'messages' => $msgs];
         }
         return ['ok' => false, 'error' => 'The AI’s draft did not pass the checks twice (' . $last . ') Try again, or change the goal.'];
+    }
+
+    /**
+     * A list from a description in plain words (ADR 0151): the AI turns it into list rules, and only the rules
+     * EngageLists knows survive (cleanRules runs on save; here unknown keys are dropped and reported). Nothing is
+     * saved: the team sees the rules, the count and a few names first. Members' names never go to the AI.
+     */
+    public static function audience(string $words): array
+    {
+        $words = trim(mb_substr($words, 0, 400));
+        if (mb_strlen($words) < 4) return ['ok' => false, 'error' => 'Describe who the list is for, for example "members who came to a centre in November but not since".'];
+        if (!self::available()) return ['ok' => false, 'error' => 'AI for member messages is off. Turn it on in System → Member messages.'];
+        $centres = [];
+        try { $centres = array_values(array_filter(Database::pdo()->query("SELECT DISTINCT centre FROM member_profiles WHERE centre <> '' ORDER BY centre LIMIT 40")->fetchAll(PDO::FETCH_COLUMN))); } catch (Throwable $e) {}
+        $events = [];
+        try { foreach (array_slice(SiteEvents::all()['past'] ?? [], 0, 10) as $e) $events[] = substr((string) $e['starts_at'], 0, 10) . ' ' . $e['title']; } catch (Throwable $e) {}
+        $prompt = 'Turn this description of an audience for Afrovanguard member messages into list rules. Today is ' . Engage::hqToday() . ".\n"
+            . 'Description: ' . $words . "\n"
+            . 'Rules you may use (leave out any you do not need; every rule must hold for a member to be on the list): ' . json_encode(EngageLists::ruleKeys(), JSON_UNESCAPED_SLASHES) . "\n"
+            . ($centres ? 'Centre names: ' . implode(', ', $centres) . "\n" : '')
+            . ($events ? 'Recent events (attendance at an event counts as a check-in at a centre on its day): ' . implode('; ', $events) . "\n" : '')
+            . "Dates are YYYY-MM-DD. If part of the description cannot be expressed with these rules, say so in 'cannot' and do not guess.\n"
+            . 'Reply with JSON only: {"name": "a short list name", "rules": {}, "explain": "one sentence on who is in it", "cannot": ""}';
+        $r = self::ask($prompt, 500, 0.1, 'engage.audience');
+        if (empty($r['ok'])) return ['ok' => false, 'error' => (string) ($r['error'] ?? 'The AI did not answer.')];
+        $j = self::json((string) $r['text']);
+        if (!is_array($j) || !is_array($j['rules'] ?? null)) return ['ok' => false, 'error' => 'The AI did not give rules. Try saying it another way.'];
+        $known = EngageLists::ruleKeys();
+        $dropped = array_values(array_diff(array_keys($j['rules']), array_keys($known)));
+        $rules = array_intersect_key($j['rules'], $known);
+        $name = trim(mb_substr((string) ($j['name'] ?? ''), 0, 80));
+        return ['ok' => true, 'name' => self::clean($name, 80) ? $name : 'New list', 'rules' => $rules,
+            'explain' => mb_substr(trim((string) ($j['explain'] ?? '')), 0, 300),
+            'cannot' => trim(mb_substr((string) ($j['cannot'] ?? ''), 0, 300) . ($dropped ? ' Left out rules the site does not have: ' . implode(', ', $dropped) . '.' : ''))];
     }
 }

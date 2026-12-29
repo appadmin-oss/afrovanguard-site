@@ -50,6 +50,10 @@ final class EngageCampaigns
         try {
             if (!Database::columnExists('engage_broadcasts', 'campaign_id')) Database::execSchema($db, 'ALTER TABLE engage_broadcasts ADD COLUMN campaign_id INTEGER NOT NULL DEFAULT 0');
         } catch (Throwable $e) { /* added by migration 0065 on a database this user cannot alter */ }
+        /* What ends the campaign for a member (EngageSmart::EXITS, ADR 0151, migration 0080). */
+        try {
+            if (!Database::columnExists('engage_campaigns', 'exit_on')) Database::execSchema($db, "ALTER TABLE engage_campaigns ADD COLUMN exit_on VARCHAR(12) NOT NULL DEFAULT 'click'");
+        } catch (Throwable $e) {}
     }
 
     /** The send days: the first, then every $every days. */
@@ -61,7 +65,7 @@ final class EngageCampaigns
     }
 
     /** Facts the AI may use: the list as it is now, and what is coming up over the campaign's days. */
-    public static function brief(string $goal, int $listId, array $days): array
+    public static function brief(string $goal, int $listId, array $days, string $exitOn = 'none'): array
     {
         $list = EngageLists::get($listId) ?? ['name' => 'members', 'description' => ''];
         $levels = [];
@@ -80,7 +84,7 @@ final class EngageCampaigns
             }
         } catch (Throwable $e) {}
         try { if (class_exists('HolidayGift') && ($g = HolidayGift::fact($days[0], end($days)))) array_unshift($ahead, $g); } catch (Throwable $e) {}
-        return ['goal' => $goal, 'days' => $days, 'ahead' => array_slice($ahead, 0, 10),
+        return ['goal' => $goal, 'days' => $days, 'ahead' => array_slice($ahead, 0, 10), 'exit_on' => $exitOn, 'lessons' => EngageSmart::lessons(),
             'audience' => ['name' => (string) $list['name'], 'description' => (string) ($list['description'] ?? ''), 'count' => array_sum($levels), 'levels' => $levels]];
     }
 
@@ -101,21 +105,24 @@ final class EngageCampaigns
         if ($every < 1 || $every > 30) return ['ok' => false, 'error' => 'Space the messages 1 to 30 days apart.'];
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) || $start <= Engage::hqToday()) return ['ok' => false, 'error' => 'Pick a first day after today, so there is time to approve it.'];
         if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $at)) return ['ok' => false, 'error' => 'Pick a time like 10:00.'];
+        $exit = (string) ($in['exit_on'] ?? 'click');
+        if (!isset(EngageSmart::EXITS[$exit])) return ['ok' => false, 'error' => 'Choose when a member stops getting the campaign.'];
+        $zone = ($in['timing'] ?? 'best') === 'fixed' ? 'member' : 'best';
         if (!EngageAi::available()) return ['ok' => false, 'error' => 'AI for member messages is off. Turn it on in System → Member messages.'];
 
         $days = self::days($start, $n, $every);
-        $ai = EngageAi::campaign(self::brief($goal, $listId, $days), $n);
+        $ai = EngageAi::campaign(self::brief($goal, $listId, $days, $exit), $n);
         if (empty($ai['ok'])) return ['ok' => false, 'error' => (string) $ai['error']];
 
         $db = Database::pdo();
         $db->beginTransaction();
         try {
-            $db->prepare('INSERT INTO engage_campaigns (name, goal, approach, list_id, channels, starts_on, every_days, send_at, status, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-               ->execute([mb_substr($ai['name'], 0, 120), $goal, $ai['approach'], $listId, implode(',', $ch), $start, $every, $at, 'draft', mb_substr($by, 0, 160), Engage::stamp()]);
+            $db->prepare('INSERT INTO engage_campaigns (name, goal, approach, list_id, channels, starts_on, every_days, send_at, status, created_by, created_at, exit_on) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+               ->execute([mb_substr($ai['name'], 0, 120), $goal, $ai['approach'], $listId, implode(',', $ch), $start, $every, $at, 'draft', mb_substr($by, 0, 160), Engage::stamp(), $exit]);
             $id = (int) $db->lastInsertId();
             foreach ($ai['messages'] as $i => $m) {
                 $r = EngageBroadcasts::save(0, ['title' => $m['title'], 'body' => $m['body'], 'sms_body' => $m['sms'], 'cta' => $m['cta'], 'url' => '{portal}',
-                    'list_id' => $listId, 'channels' => $ch, 'send_on' => $days[$i], 'send_at' => $at, 'zone' => 'member', 'personalise' => 1], $by);
+                    'list_id' => $listId, 'channels' => $ch, 'send_on' => $days[$i], 'send_at' => $at, 'zone' => $zone, 'personalise' => 1], $by);
                 if (empty($r['ok'])) throw new RuntimeException('Message ' . ($i + 1) . ': ' . $r['error']);
                 $db->prepare('UPDATE engage_broadcasts SET campaign_id = ? WHERE id = ?')->execute([$id, (int) $r['broadcast']['id']]);
             }
@@ -138,6 +145,7 @@ final class EngageCampaigns
         $c['messages'] = array_values(array_filter(array_map(static fn($b) => EngageBroadcasts::get((int) $b), $st->fetchAll(PDO::FETCH_COLUMN))));
         $c['id'] = (int) $c['id']; $c['list_id'] = (int) $c['list_id']; $c['every_days'] = (int) $c['every_days'];
         $c['channels'] = explode(',', (string) $c['channels']);
+        $c['exit_on'] = isset(EngageSmart::EXITS[(string) ($c['exit_on'] ?? '')]) ? (string) $c['exit_on'] : 'none';
         $c['sent'] = array_sum(array_column($c['messages'], 'sent_count'));
         /* Live: a message edited after approval is a draft again; all sent or stopped is finished. */
         $states = array_column($c['messages'], 'status');

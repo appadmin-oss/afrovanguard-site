@@ -3917,3 +3917,32 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - A member who never chose their channels gets email and WhatsApp when a usable phone is on their record; a member's own choice, including none, stands.
 - Every WhatsApp carries the member's stop link (`what=whatsapp`), which needs no sign-in and keeps email and the portal.
 - Tests: engage 372 (default on, no phone means no WhatsApp, the stop link is in the sent message and works, a choice of nothing is not switched back on), each guard broken and caught. Birthday, gift, season, campaign, level and template tests pass. HawkScan not run (HAWK_API_KEY unset).
+
+## 2026-12-29: campaigns and broadcasts that respond to members (ADR 0151)
+
+- **What changed:**
+  - A campaign stops for a member once they click, sign in or check in (staff choose, or "Never"); the first message always goes to everyone.
+  - Broadcasts and campaigns can go at each member's best time (08:00–19:00 their time).
+  - Each tracked link records its channel.
+  - Results show under each broadcast and campaign, and the campaign AI is told how earlier broadcasts did.
+  - Lists gain attendance, activity and phone rules, and "Build list from description" turns plain words into rules with a preview.
+- **Staff actions:**
+  - `engage_list_ai` (POST, CSRF, editor and up with the other message actions, rate-limited with the other AI help). It saves nothing; saving uses `engage_list_save`, which is audited.
+  - The campaign's stopping rule is set when drafting, which is already audited and needs a second person to approve.
+- **Proof:** engagesmart has 51 checks. Each guard was broken in turn and the test failed every time:
+  - the skip once a member acts, and that the skip is logged;
+  - the first message going to everyone;
+  - "never" and unknown rules stopping nobody;
+  - sign-ins and check-ins counting only since the campaign began, and an absence not counting;
+  - the per-channel link;
+  - the best time: the 08:00–19:00 clamp, the member's own zone, the no-history fallback, and its use in the send loop;
+  - the zone and stopping-rule allow-lists;
+  - lessons: the "did poorly" lines and the minimum size;
+  - the AI's rules filtered to known ones;
+  - each new list rule;
+  - real dates only;
+  - refusing rules that match everyone.
+
+  The lessons check found a bug, which is now fixed: with two past broadcasts, both were labelled "did well". engage 423, engagecampaigns 33, engagelevels 89 and the other message tests pass.
+- **Schema:** migration 0080 (`engage_campaigns.exit_on`).
+- **HawkScan:** not run (HAWK_API_KEY unset).

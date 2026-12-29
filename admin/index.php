@@ -1896,7 +1896,9 @@
           <label class="fld"><span>Messages</span><select id="engCpN"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
           <label class="fld"><span>Days apart</span><select id="engCpEvery"><option value="3">3</option><option value="5">5</option><option value="7" selected>7</option><option value="14">14</option></select></label>
           <label class="fld"><span>First day</span><input type="date" id="engCpDay" required></label>
-          <label class="fld"><span>Time (each member’s own)</span><input type="time" id="engCpAt" value="10:00"></label>
+          <label class="fld"><span>When in the day</span><select id="engCpTiming"><option value="best" selected>Each member’s best time</option><option value="fixed">The same time for everyone</option></select></label>
+          <label class="fld"><span>Time (each member’s own; also for members with no history yet)</span><input type="time" id="engCpAt" value="10:00"></label>
+          <label class="fld"><span>Stop sending to a member once they have</span><select id="engCpExit"><option value="click" selected>Clicked a link in it</option><option value="login">Signed in to the portal</option><option value="attend">Checked in at a centre</option><option value="none">Never: everyone gets every message</option></select></label>
         </div>
         <fieldset class="eng-ticks"><legend>Channels (the portal always gets it)</legend>
           <label><input type="checkbox" name="engCpCh" value="email" checked> Email</label>
@@ -1939,7 +1941,7 @@
           <label class="fld"><span>To</span><select id="engBcList"></select></label>
           <label class="fld"><span>Day</span><input type="date" id="engBcDay"></label>
           <label class="fld"><span>Time</span><input type="time" id="engBcAt" value="09:00"></label>
-          <label class="fld"><span>Whose time</span><select id="engBcZone"><option value="member">Each member’s own</option><option value="lagos">Lagos, for everyone at once</option></select></label>
+          <label class="fld"><span>Whose time</span><select id="engBcZone"><option value="member">Each member’s own</option><option value="best">Each member’s best time (the time above for members with no history)</option><option value="lagos">Lagos, for everyone at once</option></select></label>
           <button type="button" class="btn btn-outline btn-sm" id="engBcWhen">Suggest a time</button>
         </div>
         <p class="muted tiny" id="engBcWhy" role="status" aria-live="polite"></p>
@@ -1958,6 +1960,11 @@
       <h2 id="engListsH">Lists</h2>
       <p class="muted tiny">Who a broadcast goes to. A list is rules (centre, level, engagement, Vanguards or volunteers, when they joined) plus people added or left out by member number. It is worked out again each time it is used.</p>
       <div id="engLists"></div>
+      <form id="engAudForm" class="eng-form" style="margin-top:16px">
+        <label class="fld"><span>Describe who the list is for</span><textarea id="engAudWords" rows="2" maxlength="400" placeholder="Members in Alimosho who checked in at a centre in November but not since, and have a phone"></textarea></label>
+        <div class="eng-acts"><button type="submit" class="btn btn-primary btn-sm" id="engAudGo">Build list from description</button></div>
+        <div id="engAudOut" aria-live="polite"></div>
+      </form>
       <form id="engListForm" class="eng-form" style="margin-top:16px">
         <div class="eng-row">
           <label class="fld"><span>Name</span><input id="engLName" maxlength="80" required></label>
@@ -1968,6 +1975,12 @@
         <div class="eng-row">
           <label class="fld"><span>Joined from</span><input type="date" id="engLFrom"></label>
           <label class="fld"><span>Joined to</span><input type="date" id="engLTo"></label>
+          <label class="fld"><span>Checked in at a centre from</span><input type="date" id="engLAttFrom"></label>
+          <label class="fld"><span>Checked in at a centre to</span><input type="date" id="engLAttTo"></label>
+          <label class="fld"><span>No check-in since</span><input type="date" id="engLNoAtt"></label>
+          <label class="fld"><span>Active since</span><input type="date" id="engLActive"></label>
+          <label class="fld"><span>Quiet since</span><input type="date" id="engLQuiet"></label>
+          <label class="fld"><span>Phone on record</span><select id="engLPhone"><option value="">Either</option><option value="yes">Has a phone</option><option value="no">No phone</option></select></label>
           <label class="fld"><span>Also include (member numbers)</span><input id="engLInc"></label>
           <label class="fld"><span>Leave out (member numbers)</span><input id="engLExc"></label>
         </div>

@@ -719,6 +719,7 @@ final class Engage
             if (!isset($msg['season'])) $msg['season'] = (string) (EngageLibrary::season(self::hqToday())['key'] ?? '');   // every email wears the season
             $payload = $msg + ['uid' => $uid, 'email' => (string) $member['email'], 'phone' => $prefs['phone'], 'kind' => $kind, 'dedupe' => $kind . ':' . $ref]
                      + ($ch === 'whatsapp' ? ['wa_stop' => self::stopUrl($uid, 'whatsapp')] : []);
+            if (isset($msg['track'])) $payload['url'] = self::trackUrl($uid, (string) $msg['track'][0], $msg['track'][1] . '@' . $ch, (string) $msg['track'][2]);
             /* The row first: a crash between the provider and the log must not send twice. */
             try {
                 if ($row) $db->prepare('UPDATE engage_sends SET attempts = attempts + 1, retry_at = ?, sent_at = ? WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?')->execute(['', self::stamp(), $kind, $ref, $uid, $ch]);
@@ -1241,8 +1242,14 @@ final class Engage
             /* Broadcasts the team approved for a list this member is on. */
             foreach ($broadcasts as $b) {
                 if ($budget['left'] <= 0) break;
-                if (!isset($b['ids'][$uid]) || !EngageBroadcasts::dueFor($b, $local, $hq)) continue;
-                if (!self::pending('bcast', (string) $b['id'], $uid, array_values(array_intersect(array_merge(['portal'], $p['channels']), $b['channels'])))) continue;
+                if (!isset($b['ids'][$uid]) || !EngageBroadcasts::dueFor($b, $local, $hq, EngageSmart::sendAt($b, $uid, $local->getTimezone()))) continue;
+                $bCh = array_values(array_intersect(array_merge(['portal'], $p['channels']), $b['channels']));
+                if (!self::pending('bcast', (string) $b['id'], $uid, $bCh)) continue;
+                /* After a campaign's first message: a member who already did what it asked gets no more of it. */
+                if (empty($b['first']) && EngageSmart::acted((int) $b['campaign_id'], $uid, (string) $b['exit_on'], (string) $b['since'])) {
+                    EngageSmart::skipActed((int) $b['id'], $uid, $bCh);
+                    continue;
+                }
                 $n = self::deliver('bcast', (string) $b['id'], $m, $p, EngageBroadcasts::message($b, $uid, $context(), $p), $budget, $level, $local, true);
                 $budget['left'] -= $n; $out['broadcast'] += $n; $bSent[$b['id']] = ($bSent[$b['id']] ?? 0) + $n;
             }
