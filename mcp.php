@@ -40,8 +40,17 @@ if (!$u) {
 }
 if (!av_rate_ok_for('mcp', (string) $u['id'], 240, 600)) json_out(McpServer::error(null, -32000, 'Too many requests. Wait a few minutes.'), 429);
 
-$body = json_decode((string) file_get_contents('php://input'), true);
+/* A size limit before anything is read, and a small batch (ADR 0149 amendment 2): this host runs without ModSecurity. */
+if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > McpOAuth::MAX_BODY) json_out(McpServer::error(null, -32600, 'The request is too large.'), 413);
+$raw = (string) file_get_contents('php://input', false, null, 0, McpOAuth::MAX_BODY + 1);
+if (strlen($raw) > McpOAuth::MAX_BODY) json_out(McpServer::error(null, -32600, 'The request is too large.'), 413);
+$body = json_decode($raw, true);
 if (!is_array($body)) json_out(McpServer::error(null, -32700, 'The body is not JSON.'), 400);
+if (array_is_list($body) && count($body) > McpOAuth::MAX_BATCH) json_out(McpServer::error(null, -32600, 'At most ' . McpOAuth::MAX_BATCH . ' messages in one request.'), 413);
+/* Every message counts toward the person's limit, not only the request. */
+for ($i = 1, $n = array_is_list($body) ? count($body) : 1; $i < $n; $i++) {
+    if (!av_rate_ok_for('mcp', (string) $u['id'], 240, 600)) json_out(McpServer::error(null, -32000, 'Too many requests. Wait a few minutes.'), 429);
+}
 
 if (array_is_list($body)) {
     $out = array_values(array_filter(array_map(static fn($m) => is_array($m) ? McpServer::handle($m, $u) : McpServer::error(null, -32600, 'Invalid request.'), $body)));

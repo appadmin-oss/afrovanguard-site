@@ -247,6 +247,7 @@ final class LmsAuth
         $db->prepare('UPDATE lms_users SET email_verified = 1, verify_hash = NULL, verify_expires = NULL, password_hash = ?, has_password = 0 WHERE id = ? AND email_verified = 0')
            ->execute([password_hash(bin2hex(random_bytes(18)), PASSWORD_BCRYPT), $id]);
         $db->prepare('DELETE FROM lms_sessions WHERE user_id = ?')->execute([$id]);
+        if (class_exists('McpOAuth')) { try { McpOAuth::revokeAllFor($id); } catch (Throwable $e) { error_log('[auth] claim: could not end app connections: ' . $e->getMessage()); } }
     }
 
     /** Set (or change) the signed-in member's password — the "add a password
@@ -262,6 +263,8 @@ final class LmsAuth
         $mine = (string) ($_COOKIE[self::COOKIE] ?? '');
         Database::pdo()->prepare('DELETE FROM lms_sessions WHERE user_id = ? AND token_hash <> ?')
             ->execute([$userId, preg_match('/^[a-f0-9]{40}$/', $mine) ? hash('sha256', $mine) : '']);
+        /* Apps connected through the old password end too (ADR 0149 amendment 2). */
+        if (class_exists('McpOAuth')) { try { McpOAuth::revokeAllFor($userId); } catch (Throwable $e) { error_log('[auth] password: could not end app connections: ' . $e->getMessage()); } }
         if (class_exists('Events')) { try { Events::emit('member.password.set', ['user_id' => $userId]); } catch (Throwable $e) {} }
         return ['ok' => true, 'message' => 'Password saved. You can now sign in with it.'];
     }
@@ -367,6 +370,7 @@ final class LmsAuth
         catch (Throwable $e) { error_log('[auth] reset: could not retire sign-in codes: ' . $e->getMessage()); }
         try { $db->prepare('DELETE FROM lms_sessions WHERE user_id = ?')->execute([(int) $row['user_id']]); }
         catch (Throwable $e) { error_log('[auth] reset: could not clear sessions: ' . $e->getMessage()); }
+        if (class_exists('McpOAuth')) { try { McpOAuth::revokeAllFor((int) $row['user_id']); } catch (Throwable $e) { error_log('[auth] reset: could not end app connections: ' . $e->getMessage()); } }
         if (class_exists('Events')) { try { Events::emit('member.password.reset', ['user_id' => (int) $row['user_id']]); } catch (Throwable $e) {} }
         /* The only mail this flow sent was the one ASKING, which an attacker in
            the inbox simply deletes. The notice after the fact is the one they

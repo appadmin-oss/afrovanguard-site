@@ -257,21 +257,29 @@ final class MeetingDiary
     }
 
     /**
-     * Email first; then an exact name, if exactly one active member has it.
-     * @return array{0:?array,1:string,2:string} member row, how, why not
+     * Email first; then an exact name, if exactly one member has it.
+     * Only accounts that can be trusted with a meeting are matched (ADR 0149 amendment 2):
+     * active, email verified, and a member of the organisation (LmsAuth::isOrgMember: staff
+     * verified them, or their role is member or above). Anyone can sign up as a learner with
+     * any name, or with an email that is not theirs; such an account is never matched, so it
+     * never gets a meeting's contents, attendance credit or a task, and never makes a real
+     * member's name look shared. @return array{0:?array,1:string,2:string} member row, how, why not
      */
     public static function match(string $email, string $name): array
     {
         $pdo = Database::pdo();
+        $trusted = static fn(array $r): bool => (int) ($r['email_verified'] ?? 0) === 1 && LmsAuth::isOrgMember($r);
         if ($email !== '') {
-            $st = $pdo->prepare("SELECT id, name, email FROM lms_users WHERE LOWER(email) = ? AND status = 'active'");
+            $st = $pdo->prepare("SELECT id, name, email, role, email_verified FROM lms_users WHERE LOWER(email) = ? AND status = 'active'");
             $st->execute([$email]);
-            if ($r = $st->fetch(PDO::FETCH_ASSOC)) return [$r, 'email', ''];
+            $r = $st->fetch(PDO::FETCH_ASSOC);
+            if ($r && $trusted($r)) return [$r, 'email', ''];
+            if ($r) return [null, '', 'That email belongs to an account that is not a verified member, so it is not matched.'];
         }
         if ($name !== '') {
-            $st = $pdo->prepare("SELECT id, name, email FROM lms_users WHERE LOWER(TRIM(name)) = ? AND status = 'active' LIMIT 3");
+            $st = $pdo->prepare("SELECT id, name, email, role, email_verified FROM lms_users WHERE LOWER(TRIM(name)) = ? AND status = 'active' LIMIT 50");
             $st->execute([mb_strtolower(trim(preg_replace('/\s+/u', ' ', $name)))]);
-            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+            $rows = array_values(array_filter($st->fetchAll(PDO::FETCH_ASSOC), $trusted));
             if (count($rows) === 1) return [$rows[0], 'name', ''];
             if (count($rows) > 1) return [null, '', 'More than one member is called "' . $name . '". Give their email.'];
         }

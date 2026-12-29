@@ -19,8 +19,8 @@ McpOAuth::ensure();
 MemberRoster::ensure();
 (new ReflectionMethod('Collab', 'ensureTasks'))->invoke(null);
 $sfx = bin2hex(random_bytes(4));
-$mk = static function (string $name, string $email, string $role = 'member') use ($pdo): array {
-    $pdo->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, created_at) VALUES (?,?,'',?,'active',?)")->execute([$name, $email, $role, gmdate('Y-m-d H:i:s')]);
+$mk = static function (string $name, string $email, string $role = 'member', int $verified = 1) use ($pdo): array {
+    $pdo->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, created_at, email_verified) VALUES (?,?,'',?,'active',?,?)")->execute([$name, $email, $role, gmdate('Y-m-d H:i:s'), $verified]);
     $id = (int) $pdo->lastInsertId();
     return $pdo->query("SELECT * FROM lms_users WHERE id = $id")->fetch(PDO::FETCH_ASSOC);
 };

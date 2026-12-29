@@ -97,6 +97,66 @@ $fresh = McpOAuth::register(['client_name' => 'fresh-' . $sfx, 'redirect_uris' =
 ck('unused registrations older than a day are cleared, used ones stay', McpOAuth::client($stale) === null && McpOAuth::client($kept) !== null && McpOAuth::client($fresh['client_id']) !== null);
 foreach ([$kept, $fresh['client_id']] as $c) { $pdo->prepare('DELETE FROM oauth_codes WHERE client_id = ?')->execute([$c]); $pdo->prepare('DELETE FROM oauth_clients WHERE client_id = ?')->execute([$c]); }
 $reg = (string) file_get_contents(AV_ROOT . '/oauth/register.php');
-ck('registration has a site-wide daily cap as well as a per-address one', str_contains($reg, "av_rate_ok_for('oauth_register_all', 'site', 300, 86400)") && str_contains($reg, "av_rate_ok('oauth_register', 20, 3600)"));
+ck('registration has a site-wide daily cap as well as a per-address one', str_contains($reg, "av_rate_ok_for('oauth_register_all', 'site', 300, 86400)") && str_contains($reg, 'av_rate_ok_for(\'oauth_register_ip\', McpOAuth::rateKey($ip), 20, 3600)'));
 $ht = (string) file_get_contents(AV_ROOT . '/connector-host/htaccess-for-this-folder.txt');
 ck('the connector host passes the sign-in key header to PHP', str_contains($ht, 'E=HTTP_AUTHORIZATION:%{HTTP:Authorization}'));
+
+/* Review fixes (ADR 0149 amendment 2). */
+$mkU = static function (string $name, string $email, string $role, int $verified) use ($pdo): array {
+    $pdo->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, created_at, email_verified) VALUES (?,?,'',?,'active',?,?)")->execute([$name, $email, $role, gmdate('Y-m-d H:i:s'), $verified]);
+    $id = (int) $pdo->lastInsertId();
+    return $pdo->query("SELECT * FROM lms_users WHERE id = $id")->fetch(PDO::FETCH_ASSOC);
+};
+$real = $mkU("Board Person $sfx", "board.$sfx@example.org", 'member', 1);
+$fake = $mkU("Board Person $sfx", "fake.$sfx@example.org", 'learner', 0);
+$fake2 = $mkU("Board Person $sfx", "fake2.$sfx@example.org", 'learner', 1);
+$noacct = $mkU("Nobody Yet $sfx", "victim.$sfx@example.org", 'learner', 0);
+$unver = $mkU("Unverified Member $sfx", "unver.$sfx@example.org", 'member', 0);
+[$m] = MeetingDiary::match('', "Board Person $sfx");
+ck('a sign-up using a member\'s name is never matched, and does not hide the real member', $m !== null && (int) $m['id'] === (int) $real['id']);
+[$m] = MeetingDiary::match('', "Nobody Yet $sfx");
+[$m2] = MeetingDiary::match("victim.$sfx@example.org", '');
+[$m3] = MeetingDiary::match("fake2.$sfx@example.org", '');
+[$m4] = MeetingDiary::match("unver.$sfx@example.org", "Unverified Member $sfx");
+ck('a learner or an unverified account is matched neither by name nor by email', $m === null && $m2 === null && $m3 === null && $m4 === null);
+
+ck('codes go only to Claude\'s exact callback addresses', McpOAuth::redirectOk('https://claude.ai/api/mcp/auth_callback') && !McpOAuth::redirectOk('https://claude.ai/some/other/page')
+    && !McpOAuth::redirectOk('https://claude.ai/api/mcp/auth_callback?x=1'));
+
+/* A password change ends every app connection. */
+$cl2 = McpOAuth::register(['client_name' => 'pw-' . $sfx, 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);
+$c = McpOAuth::issueCode((int) $real['id'], $cl2['client_id'], 'https://claude.ai/api/mcp/auth_callback', $chal);
+[, $tk] = McpOAuth::token(['grant_type' => 'authorization_code', 'client_id' => $cl2['client_id'], 'code' => $c, 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback', 'code_verifier' => $ver]);
+$before = McpOAuth::userFor((string) $tk['access_token']) !== null;
+LmsAuth::setPassword((int) $real['id'], 'A-long-Passw0rd!' . $sfx);
+ck('a password change ends every app connection', $before && McpOAuth::userFor((string) $tk['access_token']) === null);
+$src = (string) file_get_contents(AV_ROOT . '/lib/LmsAuth.php');
+ck('a reset and a claimed account end them too', substr_count($src, 'McpOAuth::revokeAllFor(') === 3);
+
+/* Refreshing cannot keep a connection alive past FAMILY_TTL. */
+$c = McpOAuth::issueCode((int) $real['id'], $cl2['client_id'], 'https://claude.ai/api/mcp/auth_callback', $chal);
+[, $tk] = McpOAuth::token(['grant_type' => 'authorization_code', 'client_id' => $cl2['client_id'], 'code' => $c, 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback', 'code_verifier' => $ver]);
+$pdo->prepare('UPDATE oauth_tokens SET family_at = ? WHERE refresh_hash = ?')->execute([gmdate('Y-m-d H:i:s', time() - McpOAuth::FAMILY_TTL - 60), hash('sha256', (string) $tk['refresh_token'])]);
+[$s, $tk2] = McpOAuth::token(['grant_type' => 'refresh_token', 'client_id' => $cl2['client_id'], 'refresh_token' => $tk['refresh_token']]);
+ck('a connection older than its lifetime cannot be refreshed into a working one', $s !== 200 || McpOAuth::userFor((string) $tk2['access_token']) === null);
+
+/* Someone who saw a used code, without the verifier, cannot end the real connection. */
+$c = McpOAuth::issueCode((int) $real['id'], $cl2['client_id'], 'https://claude.ai/api/mcp/auth_callback', $chal);
+$good = ['grant_type' => 'authorization_code', 'client_id' => $cl2['client_id'], 'code' => $c, 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback', 'code_verifier' => $ver];
+[, $tk] = McpOAuth::token($good);
+McpOAuth::token(['code_verifier' => str_repeat('w', 43)] + $good);
+ck('a replayed code without the verifier changes nothing', McpOAuth::userFor((string) $tk['access_token']) !== null);
+foreach (['oauth_codes', 'oauth_tokens', 'oauth_clients'] as $tb) $pdo->prepare("DELETE FROM $tb WHERE client_id = ?")->execute([$cl2['client_id']]);
+foreach ([$real, $fake, $fake2, $noacct, $unver] as $x) $pdo->prepare('DELETE FROM lms_users WHERE id = ?')->execute([(int) $x['id']]);
+
+ck('an IPv6 /64 counts as one address for registration', McpOAuth::rateKey('2001:db8:1:2:aaaa::1') === McpOAuth::rateKey('2001:db8:1:2:ffff::9')
+    && McpOAuth::rateKey('2001:db8:1:2::1') !== McpOAuth::rateKey('2001:db8:1:3::1') && McpOAuth::rateKey('1.2.3.4') === '1.2.3.4');
+$mcp = (string) file_get_contents(AV_ROOT . '/mcp.php'); $tok = (string) file_get_contents(AV_ROOT . '/oauth/token.php');
+ck('the connector caps the request size and the batch before reading the messages', str_contains($mcp, "(int) (\$_SERVER['CONTENT_LENGTH'] ?? 0) > McpOAuth::MAX_BODY")
+    && str_contains($mcp, 'McpOAuth::MAX_BODY + 1)') && str_contains($mcp, 'count($body) > McpOAuth::MAX_BATCH')
+    && strpos($mcp, 'MAX_BATCH)') < strpos($mcp, 'McpServer::handle('));
+ck('every message in a batch counts toward the person\'s limit', substr_count($mcp, "av_rate_ok_for('mcp', (string) \$u['id'], 240, 600)") === 2
+    && str_contains($mcp, '$i = 1, $n = array_is_list($body) ? count($body) : 1; $i < $n; $i++'));
+ck('registration and the token endpoint send no CORS headers and cap their size', !str_contains($reg . $tok, 'Access-Control-Allow-Origin') && str_contains($reg, '16384') && str_contains($tok, '16384'));
+$ht = (string) file_get_contents(AV_ROOT . '/connector-host/htaccess-for-this-folder.txt');
+ck('the connector host caps request bodies, hides the PHP version and lets certificate renewal through', str_contains($ht, 'LimitRequestBody 262144') && str_contains($ht, 'unset X-Powered-By') && str_contains($ht, '(acme-challenge|pki-validation|cpanel-dcv)'));

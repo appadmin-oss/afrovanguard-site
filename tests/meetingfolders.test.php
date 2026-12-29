@@ -12,7 +12,7 @@ MemberRoster::ensure();
 (new ReflectionMethod('Collab', 'ensureTasks'))->invoke(null);
 $sfx = bin2hex(random_bytes(4));
 $mk = static function (string $name, string $email) use ($pdo): array {
-    $pdo->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, created_at) VALUES (?,?,'','member','active',?)")->execute([$name, $email, gmdate('Y-m-d H:i:s')]);
+    $pdo->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, created_at, email_verified) VALUES (?,?,'','member','active',?,1)")->execute([$name, $email, gmdate('Y-m-d H:i:s')]);
     $id = (int) $pdo->lastInsertId();
     return $pdo->query("SELECT * FROM lms_users WHERE id = $id")->fetch(PDO::FETCH_ASSOC);
 };

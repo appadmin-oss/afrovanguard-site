@@ -36,11 +36,16 @@ final class McpOAuth
     /** How a client proves itself at the token endpoint (ADR 0138). PKCE is required whichever it uses. */
     public const AUTH_METHODS = ['none', 'client_secret_post', 'client_secret_basic'];
     /**
-     * Where a sign-in may send its code (ADR 0149 audit): Claude's own callback hosts, or this
+     * Where a sign-in may send its code (ADR 0149 audit): Claude's own callback addresses, exactly, or this
      * machine (Claude Code, Claude Desktop). An app registered with any other return address
      * could be named "Claude" and phish a member into handing its code to someone else.
      */
-    public const REDIRECT_HOSTS = ['claude.ai', 'claude.com'];
+    public const REDIRECT_URIS = ['https://claude.ai/api/mcp/auth_callback', 'https://claude.com/api/mcp/auth_callback'];
+    /** However long a connection is kept refreshed, it ends this long after the person allowed it, and they allow it again. */
+    public const FAMILY_TTL = 180 * 86400;
+    /** The largest request the connector reads, and the most messages in one batch. */
+    public const MAX_BODY = 262144;
+    public const MAX_BATCH = 10;
 
     public static function ensure(): void
     {
@@ -80,7 +85,8 @@ final class McpOAuth
             refresh_expires VARCHAR(32) NOT NULL DEFAULT '',
             revoked INTEGER NOT NULL DEFAULT 0,
             last_used VARCHAR(32) NOT NULL DEFAULT '',
-            created_at VARCHAR(32) NOT NULL DEFAULT ''
+            created_at VARCHAR(32) NOT NULL DEFAULT '',
+            family_at VARCHAR(32) NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_oauth_tokens_access ON oauth_tokens(access_hash);
         CREATE INDEX IF NOT EXISTS idx_oauth_tokens_refresh ON oauth_tokens(refresh_hash);
@@ -89,6 +95,8 @@ final class McpOAuth
         foreach (['auth_method' => "VARCHAR(24) NOT NULL DEFAULT 'none'", 'secret_hash' => "VARCHAR(64) NOT NULL DEFAULT ''"] as $c => $decl) {
             try { if (!Database::columnExists('oauth_clients', $c)) Database::execSchema(Database::pdo(), "ALTER TABLE oauth_clients ADD COLUMN $c $decl"); } catch (Throwable $e) {}
         }
+        /* When the person allowed the connection; refreshing never moves it (ADR 0149 amendment 2, migration 0079). */
+        try { if (!Database::columnExists('oauth_tokens', 'family_at')) Database::execSchema(Database::pdo(), "ALTER TABLE oauth_tokens ADD COLUMN family_at VARCHAR(32) NOT NULL DEFAULT ''"); } catch (Throwable $e) {}
     }
 
     public static function base(): string { return rtrim(defined('SITE_URL') ? SITE_URL : 'https://afrovanguard.org.ng', '/'); }
@@ -157,7 +165,7 @@ final class McpOAuth
         $scheme = strtolower((string) ($p['scheme'] ?? ''));
         $host = strtolower((string) ($p['host'] ?? ''));
         if (isset($p['user']) || isset($p['pass'])) return false;
-        if ($scheme === 'https') return in_array($host, self::REDIRECT_HOSTS, true);
+        if ($scheme === 'https') return in_array($uri, self::REDIRECT_URIS, true);
         return $scheme === 'http' && in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
     }
 
@@ -260,20 +268,21 @@ final class McpOAuth
             $st->execute([self::hash((string) ($in['code'] ?? ''))]);
             $c = $st->fetch(PDO::FETCH_ASSOC);
             if (!$c || $c['client_id'] !== $clientId || $c['expires_at'] < self::now()) return [400, ['error' => 'invalid_grant']];
+            /* The return address and the PKCE verifier first: only the app that asked for the code can do anything with it, a second use included. */
+            if ((string) ($in['redirect_uri'] ?? '') !== $c['redirect_uri']) return [400, ['error' => 'invalid_grant']];
+            $verifier = (string) ($in['code_verifier'] ?? '');
+            $want = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+            if (!preg_match('/^[A-Za-z0-9._~-]{43,128}$/', $verifier) || !hash_equals((string) $c['code_challenge'], $want)) return [400, ['error' => 'invalid_grant', 'error_description' => 'PKCE check failed.']];
             if ((int) $c['used'] === 1) {
                 /* A code used twice: someone has a copy. Revoke what the first use gave. */
                 $pdo->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE client_id = ? AND user_id = ? AND created_at >= ?')->execute([$clientId, (int) $c['user_id'], (string) $c['created_at']]);
                 return [400, ['error' => 'invalid_grant']];
             }
-            if ((string) ($in['redirect_uri'] ?? '') !== $c['redirect_uri']) return [400, ['error' => 'invalid_grant']];
-            $verifier = (string) ($in['code_verifier'] ?? '');
-            $want = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
-            if (!preg_match('/^[A-Za-z0-9._~-]{43,128}$/', $verifier) || !hash_equals((string) $c['code_challenge'], $want)) return [400, ['error' => 'invalid_grant', 'error_description' => 'PKCE check failed.']];
             /* Claimed with a compare-and-set: two requests racing with one code get one set of keys. */
             $claim = $pdo->prepare('UPDATE oauth_codes SET used = 1 WHERE id = ? AND used = 0');
             $claim->execute([(int) $c['id']]);
             if ($claim->rowCount() !== 1) return [400, ['error' => 'invalid_grant']];
-            return [200, self::mint($clientId, (int) $c['user_id'], (string) $c['scope'])];
+            return [200, self::mint($clientId, (int) $c['user_id'], (string) $c['scope'], self::now())];
         }
 
         if ($grant === 'refresh_token') {
@@ -281,6 +290,7 @@ final class McpOAuth
             $st->execute([self::hash((string) ($in['refresh_token'] ?? ''))]);
             $t = $st->fetch(PDO::FETCH_ASSOC);
             if (!$t || $t['client_id'] !== $clientId || $t['refresh_expires'] < self::now()) return [400, ['error' => 'invalid_grant']];
+            $family = (string) (($t['family_at'] ?? '') ?: $t['created_at']);
             if ((int) $t['revoked'] === 1) {
                 /* A rotated refresh token came back: revoke the person's tokens for this client. */
                 $pdo->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE client_id = ? AND user_id = ?')->execute([$clientId, (int) $t['user_id']]);
@@ -289,17 +299,18 @@ final class McpOAuth
             $claim = $pdo->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE id = ? AND revoked = 0');
             $claim->execute([(int) $t['id']]);
             if ($claim->rowCount() !== 1) return [400, ['error' => 'invalid_grant']];
-            return [200, self::mint($clientId, (int) $t['user_id'], (string) $t['scope'])];
+            return [200, self::mint($clientId, (int) $t['user_id'], (string) $t['scope'], $family)];
         }
         return [400, ['error' => 'unsupported_grant_type']];
     }
 
-    private static function mint(string $clientId, int $userId, string $scope): array
+    private static function mint(string $clientId, int $userId, string $scope, string $familyAt): array
     {
         $access = 'avat_' . bin2hex(random_bytes(24));
         $refresh = 'avrt_' . bin2hex(random_bytes(24));
-        Database::pdo()->prepare('INSERT INTO oauth_tokens (access_hash, refresh_hash, client_id, user_id, scope, access_expires, refresh_expires, revoked, created_at) VALUES (?,?,?,?,?,?,?,0,?)')
-            ->execute([self::hash($access), self::hash($refresh), $clientId, $userId, $scope, self::now(time() + self::ACCESS_TTL), self::now(time() + self::REFRESH_TTL), self::now()]);
+        $end = min(time() + self::REFRESH_TTL, (int) strtotime($familyAt . ' UTC') + self::FAMILY_TTL);
+        Database::pdo()->prepare('INSERT INTO oauth_tokens (access_hash, refresh_hash, client_id, user_id, scope, access_expires, refresh_expires, revoked, created_at, family_at) VALUES (?,?,?,?,?,?,?,0,?,?)')
+            ->execute([self::hash($access), self::hash($refresh), $clientId, $userId, $scope, self::now(min(time() + self::ACCESS_TTL, $end)), self::now($end), self::now(), $familyAt]);
         return ['access_token' => $access, 'token_type' => 'Bearer', 'expires_in' => self::ACCESS_TTL, 'refresh_token' => $refresh, 'scope' => $scope];
     }
 
@@ -347,6 +358,23 @@ final class McpOAuth
                                         WHERE t.user_id = ? AND t.revoked = 0 AND t.refresh_expires > ? GROUP BY t.client_id, c.client_name ORDER BY since DESC');
         $st->execute([$userId, self::now()]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Who a registration limit counts: the address, or an IPv6 address's /64, which one machine can rotate through freely. */
+    public static function rateKey(string $ip): string
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) return 'v6_' . bin2hex(substr((string) inet_pton($ip), 0, 8));
+        return $ip;
+    }
+
+    /** Every connection a person has, ended: their password changed or was reset (ADR 0149 amendment 2). */
+    public static function revokeAllFor(int $userId): int
+    {
+        if ($userId <= 0) return 0;
+        self::ensure();
+        $st = Database::pdo()->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE user_id = ? AND revoked = 0');
+        $st->execute([$userId]);
+        return $st->rowCount();
     }
 
     public static function disconnect(int $userId, string $clientId): int

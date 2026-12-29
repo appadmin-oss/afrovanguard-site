@@ -32,3 +32,19 @@ Everything the connector host can reach was read again: the four connector files
 
 Checked and left as they were: every tool checks the member's permission (`canPost` to write, `canRead`/`visibleWhere` to read); consent is CSRF-checked, same-origin, rate-limited and cannot be framed; addresses come from `CF-Connecting-IP` only when the request came from Cloudflare; codes last five minutes and are stored hashed, as are tokens.
 
+
+## Amendment 2: the independent review (2026-12-29)
+
+A second reviewer, briefed on the files but not on our conclusions, tested the connector on a local copy. Fixed:
+
+- **Attendance matches only verified members.** `MeetingDiary::match` used to accept any active account, including a public sign-up that had chosen a board member's name or an account whose email was never confirmed. That account then read the meeting, got attendance credit and was given tasks. Now a match must be email-verified and `LmsAuth::isOrgMember` (staff verified them, or their role is member or above). Other accounts are skipped, so an impostor cannot make a real member's name look shared either.
+- **Size and batch limits.** This host runs without ModSecurity, so nothing capped the body. `/mcp` now refuses bodies over 256 KB (413) before reading, refuses batches of more than 10 messages, and counts every message in a batch toward the person's limit. Registration and the token endpoint read at most 16 KB. The folder's `.htaccess` adds `LimitRequestBody 262144`.
+- **Exact return addresses.** Codes go only to `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`, not any path on those hosts. Loopback stays for Claude Code and Claude Desktop.
+- **Connections end.** A password change, a password reset and the claim of an unverified account revoke every app connection (`McpOAuth::revokeAllFor`). A connection lasts at most 180 days from when the person allowed it, however often it is refreshed (`oauth_tokens.family_at`, migration 0079).
+- **A replayed code needs the verifier.** The return address and PKCE are checked before a reused code revokes anything, so someone who only saw a code cannot disconnect the member.
+- **Registration limits.** IPv6 addresses count by their /64. Registration and the token endpoint send no CORS headers, so web pages cannot register apps from their visitors' browsers. The log records the visitor's address, not Cloudflare's.
+- **Deployment.** The folder's `.htaccess` lets `/.well-known/acme-challenge/`, `pki-validation/` and `cpanel-dcv/` through so AutoSSL can renew, and unsets `X-Powered-By`. The `mcp` DNS record must be proxied (orange cloud), or the server's address is published.
+
+Left as it is, on purpose: a secretariat poster can still edit another poster's diary and record attendance for past meetings. That is how the secretariat works today; narrowing it is a separate decision.
+
+The compare-and-set claims are checked by reading the code: a sequential test cannot make two requests race. HawkScan was not run (HAWK_API_KEY unset).

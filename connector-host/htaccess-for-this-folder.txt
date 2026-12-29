@@ -2,6 +2,11 @@
 # mcp.afrovanguard.org.ng serves only these: /mcp, the two sign-in discovery addresses, and oauth/token|register|metadata.
 Options -Indexes
 DirectoryIndex disabled
+# Nothing the connector takes is larger than 256 KB; this host has no ModSecurity to cap it.
+LimitRequestBody 262144
+<IfModule mod_headers.c>
+Header always unset X-Powered-By
+</IfModule>
 RewriteEngine On
 # Hand the Authorization header to PHP, as the main site does.
 RewriteCond %{HTTP:Authorization} .
@@ -9,5 +14,7 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteRule ^mcp/?$ mcp.php [L,QSA]
 RewriteRule ^\.well-known/oauth-authorization-server(/mcp)?$ oauth/metadata.php?kind=as [L,QSA]
 RewriteRule ^\.well-known/oauth-protected-resource(/mcp)?$ oauth/metadata.php?kind=resource [L,QSA]
+# cPanel AutoSSL and domain checks write plain files here to renew the certificate.
+RewriteRule ^\.well-known/(acme-challenge|pki-validation|cpanel-dcv)/[A-Za-z0-9._-]+$ - [L]
 RewriteCond %{REQUEST_URI} !^/(mcp/?|mcp\.php|oauth/(token|register|metadata)\.php|\.well-known/oauth-(authorization-server|protected-resource)(/mcp)?)$
 RewriteRule ^ - [R=404,L]
