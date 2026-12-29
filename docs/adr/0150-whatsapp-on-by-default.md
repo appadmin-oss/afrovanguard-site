@@ -1,6 +1,6 @@
-# 0150: WhatsApp on by default for members with a phone
+# ADR 0150: WhatsApp on by default for members with a phone
 
-Status: Accepted (2026-12-29). Changes ADR 0009, which sent SMS and WhatsApp only to members who chose them.
+- **Status:** accepted, 2026-12-29. Changes ADR 0009, which sent SMS and WhatsApp only to members who chose them.
 
 ## Context
 
