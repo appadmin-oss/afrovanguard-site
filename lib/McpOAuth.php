@@ -86,15 +86,41 @@ final class McpOAuth
     }
 
     public static function base(): string { return rtrim(defined('SITE_URL') ? SITE_URL : 'https://afrovanguard.org.ng', '/'); }
-    public static function resource(): string { return self::base() . '/mcp'; }
+
+    /**
+     * The connector's own host, mcp.<site> (ADR 0149). The shared host's ModSecurity drops
+     * every request from Claude's servers (user agent python-httpx), so it is switched off
+     * for this subdomain only. Claude's servers call it (discovery, registration, tokens,
+     * /mcp); a person's browser still signs in on the main site, where their session is.
+     * Nothing else of the site answers on it (apiPathOk, lib/bootstrap.php, .htaccess).
+     */
+    public static function apiHost(): string { return 'mcp.' . strtolower((string) parse_url(self::base(), PHP_URL_HOST)); }
+    public static function onApiHost(?array $srv = null): bool
+    {
+        $host = strtolower((string) preg_replace('/:\d+$/', '', (string) (($srv ?? $_SERVER)['HTTP_HOST'] ?? '')));
+        return $host !== '' && $host === self::apiHost();
+    }
+    /** Where Claude's servers reach us: the connector host when this request came to it, else the main site. */
+    public static function apiBase(?array $srv = null): string { return self::onApiHost($srv) ? 'https://' . self::apiHost() : self::base(); }
+    /** The only paths the connector host serves. */
+    public static function apiPathOk(string $path): bool
+    {
+        return (bool) preg_match('~^/(mcp/?|mcp\.php|oauth/(token|register|metadata)\.php|\.well-known/oauth-(authorization-server|protected-resource)(/mcp)?)$~', $path);
+    }
+    /** Whether to refuse this request: it came to the connector host for anything but the connector. */
+    public static function refused(array $srv): bool
+    {
+        return self::onApiHost($srv) && !self::apiPathOk((string) parse_url((string) ($srv['REQUEST_URI'] ?? '/'), PHP_URL_PATH));
+    }
+    public static function resource(): string { return self::apiBase() . '/mcp'; }
 
     /** RFC 8414. */
     public static function serverMetadata(): array
     {
-        $b = self::base();
+        $b = self::apiBase();
         return [
             'issuer' => $b,
-            'authorization_endpoint' => $b . '/oauth/authorize.php',
+            'authorization_endpoint' => self::base() . '/oauth/authorize.php', // the person signs in on the main site
             'token_endpoint' => $b . '/oauth/token.php',
             'registration_endpoint' => $b . '/oauth/register.php',
             'scopes_supported' => [self::SCOPE],
@@ -108,7 +134,7 @@ final class McpOAuth
     /** RFC 9728. */
     public static function resourceMetadata(): array
     {
-        return ['resource' => self::resource(), 'authorization_servers' => [self::base()],
+        return ['resource' => self::resource(), 'authorization_servers' => [self::apiBase()],
                 'scopes_supported' => [self::SCOPE], 'bearer_methods_supported' => ['header'],
                 'resource_name' => 'Afrovanguard meeting diaries'];
     }
@@ -176,7 +202,8 @@ final class McpOAuth
         $challenge = (string) ($q['code_challenge'] ?? '');
         if ((string) ($q['code_challenge_method'] ?? '') !== 'S256' || !preg_match('/^[A-Za-z0-9_-]{43,128}$/', $challenge)) return ['ok' => false, 'error' => 'invalid_request', 'redirect' => true] + $base;
         $res = (string) ($q['resource'] ?? '');
-        if ($res !== '' && rtrim($res, '/') !== self::resource() && rtrim($res, '/') !== self::base()) return ['ok' => false, 'error' => 'invalid_target', 'redirect' => true] + $base;
+        $api = 'https://' . self::apiHost();
+        if ($res !== '' && !in_array(rtrim($res, '/'), [self::base() . '/mcp', self::base(), $api . '/mcp', $api], true)) return ['ok' => false, 'error' => 'invalid_target', 'redirect' => true] + $base;
         return ['ok' => true, 'challenge' => $challenge] + $base;
     }
 
@@ -293,7 +320,7 @@ final class McpOAuth
     /** What a 401 says, so a client can find the sign-in (RFC 9728 §5.1). */
     public static function challenge(string $error = ''): string
     {
-        return 'Bearer resource_metadata="' . self::base() . '/.well-known/oauth-protected-resource"' . ($error !== '' ? ', error="' . $error . '"' : '');
+        return 'Bearer resource_metadata="' . self::apiBase() . '/.well-known/oauth-protected-resource"' . ($error !== '' ? ', error="' . $error . '"' : '');
     }
 
     /** A person's connected apps, and taking one away. */

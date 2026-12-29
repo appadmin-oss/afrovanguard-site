@@ -711,6 +711,16 @@ if (class_exists('Events') && class_exists('DiaryFollows')) {
     });
 }
 
+/* The connector host, mcp.<site> (ADR 0149), runs without ModSecurity, so it serves the
+   connector and nothing else: every other path there is a 404. */
+if (PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg' && class_exists('McpOAuth') && McpOAuth::refused($_SERVER)) {
+    http_response_code(404);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo '{"error":"not_found"}';
+    exit;
+}
+
 /* Automated scripts off the whole site (lib/BotShield.php, ADR 0041). Last, so the block
    list and the rate limiter are loaded; web requests only, never the CLI or the tests. */
 BotShield::guard();

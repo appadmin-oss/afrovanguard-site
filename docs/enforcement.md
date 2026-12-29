@@ -3901,3 +3901,10 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - anthem 62 checks pass; removing `Anthem::video()`'s missing-file check fails 2.
   - Measured in the MP4: brightness 25–116 of 255; at most 1.8 between frames (no flashes); at most 45 within any second, from photo cross-fades of 1.4 s or more.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-29: the Claude connector on its own host (ADR 0149)
+
+- **What changed:** `mcp.afrovanguard.org.ng` serves the connector only (discovery, registration, tokens, `/mcp`), so ModSecurity can stay on for the main site while Claude's servers, which ModSecurity drops, can still reach the connector. People still sign in on the main site.
+- **Staff actions:** none.
+- **Proof:** mcphost 11 checks, meetingdiary 109. Each guard was broken in turn and the test failed every time: the host check (a look-alike host), the path allow-list, `refused()`, its call in bootstrap, sign-in staying on the main site, the resource check and the resource metadata. On a dev server, the connector host answered 404 for `/`, `/portal/`, `/oauth/authorize.php` and a stylesheet, and gave the right 401 on `/mcp`.
+- **HawkScan:** not run (HAWK_API_KEY unset).

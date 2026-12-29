@@ -34,6 +34,11 @@ if (preg_match('~^verify\.~i', (string) ($_SERVER['HTTP_HOST'] ?? '')) && !preg_
     require __DIR__ . '/verify/index.php'; return true;
 }
 
+// mcp.afrovanguard.org.ng (mirrors .htaccess, ADR 0149): the connector and nothing else.
+if (preg_match('~^mcp\.~i', (string) ($_SERVER['HTTP_HOST'] ?? '')) && !preg_match('~^/(mcp/?|mcp\.php|oauth/(token|register|metadata)\.php|\.well-known/oauth-(authorization-server|protected-resource)(/mcp)?)$~', $uri)) {
+    http_response_code(404); header('Content-Type: application/json; charset=utf-8'); echo '{"error":"not_found"}'; return true;
+}
+
 // Published PDFs. `php -S` answers every request with the whole file — no
 // Range, no ETag, no caching — so a viewer's byte-range fetch of page 1 would
 // download everything. In production Apache serves these static files itself
