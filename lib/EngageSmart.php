@@ -52,9 +52,15 @@ final class EngageSmart
                 return (bool) $st->fetchColumn();
             }
             if ($exitOn === 'login') {
-                $st = $db->prepare('SELECT 1 FROM lms_sessions WHERE user_id = ? AND created_at >= ? LIMIT 1');
-                $st->execute([$uid, $since . ' 00:00:00']);
-                return (bool) $st->fetchColumn();
+                /* A sign-in or a portal visit since the campaign began. Sessions alone miss members who signed out
+                   (the row is deleted) or who were still signed in from before, so the visit log and last sign-in count too. */
+                $t = $since . ' 00:00:00';
+                foreach (["SELECT 1 FROM engage_signals WHERE user_id = ? AND kind IN ('visit','login') AND at >= ? LIMIT 1",
+                          'SELECT 1 FROM lms_users WHERE id = ? AND last_login >= ? LIMIT 1',
+                          'SELECT 1 FROM lms_sessions WHERE user_id = ? AND created_at >= ? LIMIT 1'] as $sql) {
+                    try { $st = $db->prepare($sql); $st->execute([$uid, $t]); if ($st->fetchColumn()) return true; } catch (Throwable $e) {}
+                }
+                return false;
             }
             $st = $db->prepare("SELECT 1 FROM gate_attendance WHERE member_id = ? AND day >= ? AND status IN ('present','late') LIMIT 1");
             $st->execute([$uid, $since]);
@@ -92,7 +98,12 @@ final class EngageSmart
         if ($h < 0 || $h > 23) return (string) $b['send_at'];
         $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($b['send_on'] ?? '')) ? $b['send_on'] : gmdate('Y-m-d');
         $local = (int) (new DateTimeImmutable($day . sprintf(' %02d:00:00', $h), new DateTimeZone('UTC')))->setTimezone($tz)->format('G');
-        return sprintf('%02d:00', max(self::EARLIEST, min(self::LATEST, $local)));
+        /* Outside 08:00–19:00, the nearer end: a night owl active at 01:00 gets it at 19:00, not 08:00. */
+        if ($local < self::EARLIEST || $local > self::LATEST) {
+            $toLate = ($local - self::LATEST + 24) % 24; $toEarly = (self::EARLIEST - $local + 24) % 24;
+            $local = $toLate <= $toEarly ? self::LATEST : self::EARLIEST;
+        }
+        return sprintf('%02d:00', $local);
     }
 
     /* ── Results ─────────────────────────────────────────────────────── */
@@ -101,38 +112,65 @@ final class EngageSmart
     public static function results(array $ids): array
     {
         $out = [];
+        foreach (self::resultSets($ids) as $id => $r) {
+            foreach (['reached', 'outside', 'clicked', 'signed_in', 'attended', 'stopped'] as $k) $r[$k] = count($r[$k]);
+            $out[$id] = $r;
+        }
+        return $out;
+    }
+
+    /**
+     * Who each broadcast reached, and who acted, as sets of member ids: a handful of grouped queries per
+     * broadcast (never one per member), so the screen and the cron stay fast with thousands of members.
+     * "Signed in" is a sign-in or a portal visit within 7 days of their copy; "checked in" a centre check-in within 14.
+     */
+    private static function resultSets(array $ids): array
+    {
+        $out = [];
         $db = Database::pdo();
         foreach (array_unique(array_map('intval', $ids)) as $id) {
             if ($id <= 0) continue;
-            $r = ['reached' => 0, 'clicked' => 0, 'by_channel' => [], 'signed_in' => 0, 'attended' => 0, 'stopped' => 0];
+            $r = ['reached' => [], 'outside' => [], 'clicked' => [], 'by_channel' => [], 'signed_in' => [], 'attended' => [], 'stopped' => []];
             try {
-                $st = $db->prepare("SELECT user_id, MIN(sent_at) AS at FROM engage_sends WHERE kind = 'bcast' AND ref = ? AND ok = 1 GROUP BY user_id");
+                $at = [];
+                $st = $db->prepare("SELECT user_id, channel, ok, code, sent_at FROM engage_sends WHERE kind = 'bcast' AND ref = ?");
                 $st->execute([(string) $id]);
-                $reached = [];
-                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $x) $reached[(int) $x['user_id']] = (string) $x['at'];
-                $r['reached'] = count($reached);
-                $st = $db->prepare("SELECT COUNT(DISTINCT user_id) FROM engage_sends WHERE kind = 'bcast' AND ref = ? AND code = 'acted'");
-                $st->execute([(string) $id]);
-                $r['stopped'] = (int) $st->fetchColumn();
-                $st = $db->prepare("SELECT user_id, ref FROM engage_signals WHERE kind = 'click' AND (ref = ? OR ref LIKE ?)");
-                $st->execute(['bcast:' . $id, 'bcast:' . $id . '@%']);
-                $who = []; $ch = [];
                 foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $x) {
                     $u = (int) $x['user_id'];
-                    if (isset($who[$u])) continue;
-                    $who[$u] = true;
-                    $c = str_contains((string) $x['ref'], '@') ? substr((string) $x['ref'], strpos((string) $x['ref'], '@') + 1) : 'unknown';
-                    $ch[$c] = ($ch[$c] ?? 0) + 1;
+                    if ((string) $x['code'] === 'acted') { $r['stopped'][$u] = true; continue; }
+                    if ((int) $x['ok'] !== 1) continue;
+                    $r['reached'][$u] = true;
+                    if ((string) $x['channel'] !== 'portal') $r['outside'][$u] = true;
+                    $t = (string) $x['sent_at'];
+                    if (!isset($at[$u]) || $t < $at[$u]) $at[$u] = $t;
                 }
-                $r['clicked'] = count($who); $r['by_channel'] = $ch;
-                if ($reached) {
-                    $login = $db->prepare('SELECT 1 FROM lms_sessions WHERE user_id = ? AND created_at >= ? AND created_at <= ? LIMIT 1');
-                    $att = $db->prepare("SELECT 1 FROM gate_attendance WHERE member_id = ? AND day >= ? AND day <= ? AND status IN ('present','late') LIMIT 1");
-                    foreach ($reached as $u => $at) {
-                        $t = strtotime($at . ' UTC') ?: time();
-                        try { $login->execute([$u, $at, gmdate('Y-m-d H:i:s', $t + 7 * 86400)]); if ($login->fetchColumn()) $r['signed_in']++; } catch (Throwable $e) {}
-                        try { $att->execute([$u, gmdate('Y-m-d', $t), gmdate('Y-m-d', $t + 14 * 86400)]); if ($att->fetchColumn()) $r['attended']++; } catch (Throwable $e) {}
-                    }
+                $st = $db->prepare("SELECT user_id, ref FROM engage_signals WHERE kind = 'click' AND (ref = ? OR ref LIKE ?) ORDER BY at");
+                $st->execute(['bcast:' . $id, 'bcast:' . $id . '@%']);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $x) {
+                    $u = (int) $x['user_id'];
+                    if (isset($r['clicked'][$u])) continue;
+                    $r['clicked'][$u] = true;
+                    $ref = (string) $x['ref'];
+                    $c = str_contains($ref, '@') ? substr($ref, strpos($ref, '@') + 1) : 'unknown';
+                    $r['by_channel'][$c] = ($r['by_channel'][$c] ?? 0) + 1;
+                }
+                if ($at) {
+                    $from = min($at); $to = gmdate('Y-m-d H:i:s', (strtotime(max($at) . ' UTC') ?: time()) + 14 * 86400);
+                    $win = static function (int $u, string $when, int $days) use ($at): bool {
+                        if (!isset($at[$u])) return false;
+                        $t = strtotime($at[$u] . ' UTC') ?: 0;
+                        $w = strtotime((strlen($when) === 10 ? $when . ' 12:00:00' : $when) . ' UTC') ?: 0;
+                        return $w >= $t - (strlen($when) === 10 ? 43200 : 0) && $w <= $t + $days * 86400;
+                    };
+                    $rows = [];
+                    try { $q = $db->prepare("SELECT user_id, at FROM engage_signals WHERE kind IN ('visit','login') AND at >= ? AND at <= ?"); $q->execute([$from, $to]); $rows = $q->fetchAll(PDO::FETCH_NUM); } catch (Throwable $e) {}
+                    try { $q = $db->prepare('SELECT user_id, created_at FROM lms_sessions WHERE created_at >= ? AND created_at <= ?'); $q->execute([$from, $to]); $rows = array_merge($rows, $q->fetchAll(PDO::FETCH_NUM)); } catch (Throwable $e) {}
+                    foreach ($rows as [$u, $w]) if ($win((int) $u, (string) $w, 7)) $r['signed_in'][(int) $u] = true;
+                    try {
+                        $q = $db->prepare("SELECT member_id, day FROM gate_attendance WHERE status IN ('present','late') AND day >= ? AND day <= ?");
+                        $q->execute([substr($from, 0, 10), substr($to, 0, 10)]);
+                        foreach ($q->fetchAll(PDO::FETCH_NUM) as [$u, $d]) if ($win((int) $u, (string) $d, 14)) $r['attended'][(int) $u] = true;
+                    } catch (Throwable $e) {}
                 }
             } catch (Throwable $e) { /* a table not there yet: zeros */ }
             $out[$id] = $r;
@@ -140,23 +178,21 @@ final class EngageSmart
         return $out;
     }
 
-    /** A campaign's results: its members reached, and how many acted on any message, or stopped early. */
+    /** A campaign's results: each member counted once across all its messages. */
     public static function campaignResults(int $campaignId): array
     {
         $ids = self::campaignBroadcasts($campaignId);
-        $each = self::results($ids);
-        $sum = ['reached' => 0, 'clicked' => 0, 'signed_in' => 0, 'attended' => 0, 'stopped' => 0, 'messages' => $each];
-        if (!$ids) return $sum;
-        $db = Database::pdo();
-        $in = implode(',', array_map(static fn($i) => "'" . (int) $i . "'", $ids));
-        try {
-            $sum['reached'] = (int) $db->query("SELECT COUNT(DISTINCT user_id) FROM engage_sends WHERE kind = 'bcast' AND ref IN ($in) AND ok = 1")->fetchColumn();
-            $sum['stopped'] = (int) $db->query("SELECT COUNT(DISTINCT user_id) FROM engage_sends WHERE kind = 'bcast' AND ref IN ($in) AND code = 'acted'")->fetchColumn();
-            $or = implode(' OR ', array_map(static fn($i) => "ref = 'bcast:" . (int) $i . "' OR ref LIKE 'bcast:" . (int) $i . "@%'", $ids));
-            $sum['clicked'] = (int) $db->query("SELECT COUNT(DISTINCT user_id) FROM engage_signals WHERE kind = 'click' AND ($or)")->fetchColumn();
-        } catch (Throwable $e) {}
-        foreach ($each as $r) { $sum['signed_in'] = max($sum['signed_in'], $r['signed_in']); $sum['attended'] = max($sum['attended'], $r['attended']); }
-        return $sum;
+        $sets = self::resultSets($ids);
+        $sum = ['reached' => [], 'outside' => [], 'clicked' => [], 'signed_in' => [], 'attended' => [], 'stopped' => []];
+        $by = [];
+        foreach ($sets as $r) {
+            foreach ($sum as $k => $_) $sum[$k] += $r[$k];
+            foreach ($r['by_channel'] as $c => $n) $by[$c] = ($by[$c] ?? 0) + $n;
+        }
+        $out = array_map('count', $sum);
+        $out['by_channel'] = $by;
+        $out['messages'] = self::results($ids);
+        return $out;
     }
 
     /* ── Lessons for the AI ──────────────────────────────────────────── */

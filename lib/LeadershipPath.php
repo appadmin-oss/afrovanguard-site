@@ -415,7 +415,7 @@ final class LeadershipPath
         if (!Conduct::canDecide($by)) return ['ok' => false, 'error' => 'Only the compliance committee or a superadmin names a reviewer.'];
         $n = self::get($id);
         if (!$n || $n['status'] !== 'open') return ['ok' => false, 'error' => 'That nomination is not waiting for a reviewer.'];
-        if ((int) $by['id'] === (int) $n['member_id']) return ['ok' => false, 'error' => 'This is about you, so somebody else must act on it.'];
+        if ((int) $by['id'] === (int) $n['member_id'] && !AdminRoles::alone((int) $by['id'], 'quest', 'Named the reviewer of their own nomination', 'nomination:' . $id)) return ['ok' => false, 'error' => 'This is about you, so somebody else must act on it.'];
         if ($why = self::whyNotReviewer($n, $reviewerId)) return ['ok' => false, 'error' => $why];
         Database::pdo()->prepare('UPDATE circle_nominations SET reviewer_id = ?, assigned_by = ?, updated_at = ? WHERE id = ?')
             ->execute([$reviewerId, (string) ($by['email'] ?? ('user#' . (int) $by['id'])), self::now(), $id]);

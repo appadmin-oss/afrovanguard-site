@@ -110,7 +110,7 @@ final class Approvals
                 $mid = (int) ($args['member_id'] ?? 0);
                 if (!NgvMember::participant($mid)) return ['ok' => false, 'error' => 'No longer an NGV participant.'];
                 /* Nobody approves a change to their own enrolment. */
-                if (preg_match('/\(approved by ([^)]+)\)$/', $actor, $am) && ($uid = self::userIdOf(trim($am[1]))) === $mid) return ['ok' => false, 'code' => 'own_account', 'error' => 'Somebody else approves a change to your own enrolment.'];
+                if (preg_match('/\(approved by ([^)]+)\)$/', $actor, $am) && ($uid = self::userIdOf(trim($am[1]))) === $mid && !AdminRoles::alone(trim($am[1]), 'ngv', 'Approved a change to their own enrolment', 'ngv:member:' . $mid)) return ['ok' => false, 'code' => 'own_account', 'error' => 'Somebody else approves a change to your own enrolment.'];
                 $desc = NgvMember::describeMoneyPatch($mid, (array) ($args['patch'] ?? []));
                 NgvMember::setAdmin($mid, (array) ($args['patch'] ?? []));
                 if (class_exists('AdminAudit')) AdminAudit::log('ngv', 'ngv_enrolment', 'ngv:member:' . $mid, 'Enrolment money change applied: ' . $desc . ' — ' . $actor);
@@ -131,7 +131,7 @@ final class Approvals
             case 'appointment_create':
                 /* A lead or coordinator appointment, run once a second admin agrees. The approver may not be the one appointed. */
                 if (!class_exists('Appointments')) return ['ok' => false, 'error' => 'Not available.'];
-                if (preg_match('/\(approved by ([^)]+)\)$/', $actor, $am) && self::userIdOf(trim($am[1])) === (int) ($args['user_id'] ?? 0)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else approves your own appointment.'];
+                if (preg_match('/\(approved by ([^)]+)\)$/', $actor, $am) && self::userIdOf(trim($am[1])) === (int) ($args['user_id'] ?? 0) && !AdminRoles::alone(trim($am[1]), 'members', 'Approved their own appointment', 'user:' . (int) ($args['user_id'] ?? 0))) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else approves your own appointment.'];
                 return Appointments::appoint($args, $actor, (int) ($ctx['self_id'] ?? 0));
             case 'dues_grant':   return class_exists('Membership') ? Membership::runHeldGrant($args, $actor) : ['ok' => false, 'error' => 'Unknown action.'];
         }
@@ -397,7 +397,8 @@ final class Approvals
         $r = self::row($id);
         if (!$r) return ['ok' => false, 'error' => 'No such request.'];
         if ($r['status'] !== 'pending') return ['ok' => false, 'code' => 'already_decided', 'error' => 'This request is already ' . $r['status'] . '.'];
-        if (strcasecmp((string) $r['requester'], $me) === 0) return ['ok' => false, 'code' => 'own_request', 'error' => 'Somebody else decides your own request. That is the point of asking.'];
+        /* The only Super Admin has nobody to ask, so their own request is theirs to decide, recorded as alone (ADR 0153). */
+        if (strcasecmp((string) $r['requester'], $me) === 0 && !(class_exists('AdminRoles') && AdminRoles::alone($me, 'members', 'Decided their own request: ' . $r['summary'], 'approval#' . $id))) return ['ok' => false, 'code' => 'own_request', 'error' => 'Somebody else decides your own request. That is the point of asking.'];
         if (str_ends_with($me, '(token)')) return ['ok' => false, 'code' => 'named_person', 'error' => 'A decision needs a named person. Sign in with your own account.'];
         if (in_array(self::roleOf($me), ['auditor', 'editor'], true)) return ['ok' => false, 'code' => 'not_approver', 'error' => 'Only an admin or a Super Admin decides a request.'];
         if ((string) ($r['needs_role'] ?? '') === 'superadmin' && self::roleOf($me) !== 'superadmin') return ['ok' => false, 'code' => 'superadmin_only', 'error' => 'Only another Super Admin can approve this.'];

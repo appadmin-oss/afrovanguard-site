@@ -305,8 +305,17 @@ final class Sanctions
 
     public static function canDecide(?array $by): bool { return class_exists('Conduct') && Conduct::canDecide($by); }
 
-    /** Why this person may not decide or hear this case, or '' when they may. */
+    /**
+     * Why this person may not decide or hear this case, or '' when they may. The only Super
+     * Admin has nobody else to hand it to, so nothing bars them (ADR 0153); deciding records
+     * that they did it alone (see decide() and hear()).
+     */
     public static function conflict(array $c, int $uid, bool $hearing = false): string
+    {
+        return AdminRoles::solo($uid) ? '' : self::conflictOf($c, $uid, $hearing);
+    }
+
+    private static function conflictOf(array $c, int $uid, bool $hearing): string
     {
         if ($uid === (int) $c['subject_id']) return 'This is about you, so somebody else must decide it.';
         if ($uid === (int) $c['proposed_by']) return 'You proposed this, so somebody else must decide it.';
@@ -333,7 +342,7 @@ final class Sanctions
         self::ensure();
         if (!isset(self::KINDS[$kind]) || $kind === 'fine_review') return ['ok' => false, 'error' => 'Unknown kind of sanction.'];
         if ($subjectId <= 0) return ['ok' => false, 'error' => 'No such member.'];
-        if ($by > 0 && $by === $subjectId) return ['ok' => false, 'code' => 'own_record', 'error' => 'This is about you, so somebody else must raise it.'];
+        if ($by > 0 && $by === $subjectId && !AdminRoles::alone($by, 'quest', 'Raised a ' . $kind . ' case about themselves', 'member#' . $subjectId)) return ['ok' => false, 'code' => 'own_record', 'error' => 'This is about you, so somebody else must raise it.'];
         $evidence = trim($evidence);
         if (mb_strlen($evidence) < self::EVIDENCE_MIN) return ['ok' => false, 'error' => 'Write what was seen — what, when, and how it is known (at least ' . self::EVIDENCE_MIN . ' characters).'];
         $source = (string) ($opt['source'] ?? '');
@@ -425,7 +434,7 @@ final class Sanctions
         if (!$c) return ['ok' => false, 'error' => 'No such case.'];
         if (!self::canDecide($by)) return ['ok' => false, 'error' => 'Only the compliance committee or a superadmin decides these.'];
         $uid = (int) $by['id'];
-        if ($no = self::conflict($c, $uid)) return ['ok' => false, 'code' => 'conflict', 'error' => $no];
+        if (($no = self::conflictOf($c, $uid, false)) && !AdminRoles::alone($uid, 'quest', 'Decided a sanction case despite: ' . $no, 'case#' . $id)) return ['ok' => false, 'code' => 'conflict', 'error' => $no];
         if ($c['status'] !== 'proposed') return ['ok' => false, 'error' => 'This has already been decided.'];
         $note = trim($note);
         if ($how === 'reject') {
@@ -563,7 +572,7 @@ final class Sanctions
         if (!$c) return ['ok' => false, 'error' => 'No such case.'];
         if (!self::canDecide($by)) return ['ok' => false, 'error' => 'Only the compliance committee or a superadmin hears appeals.'];
         $uid = (int) $by['id'];
-        if ($no = self::conflict($c, $uid, true)) return ['ok' => false, 'code' => 'conflict', 'error' => $no];
+        if (($no = self::conflictOf($c, $uid, true)) && !AdminRoles::alone($uid, 'quest', 'Heard a sanction appeal despite: ' . $no, 'case#' . $id)) return ['ok' => false, 'code' => 'conflict', 'error' => $no];
         if ((string) $c['appeal_status'] !== 'open') return ['ok' => false, 'error' => 'There is no open appeal on this.'];
         if (!isset(self::APPEAL_OUTCOMES[$outcome])) return ['ok' => false, 'error' => 'Uphold, overturn or reduce.'];
         $note = trim($note);

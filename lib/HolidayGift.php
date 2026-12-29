@@ -222,7 +222,7 @@ final class HolidayGift
         $c = $st->fetch(PDO::FETCH_ASSOC);
         if (!$c) return ['ok' => false, 'code' => 'not_found', 'error' => 'No such claim.'];
         $actor = strtolower(trim($actor));
-        if ($actor !== '' && $actor === self::emailOf((int) $c['user_id'])) return ['ok' => false, 'code' => 'own', 'error' => 'Somebody else handles your own gift.'];
+        if ($actor !== '' && $actor === self::emailOf((int) $c['user_id']) && !AdminRoles::alone($actor, 'gifts', 'Moved their own holiday gift to ' . $to, 'holiday_gift:' . $id)) return ['ok' => false, 'code' => 'own', 'error' => 'Somebody else handles your own gift.'];
         $note = mb_substr(trim($note), 0, self::NOTE_MAX);
         $from = (string) $c['status'];
         $allowed = ['ready' => ['claimed'], 'handed' => ['claimed', 'ready'], 'cancelled' => ['claimed', 'ready']];

@@ -300,8 +300,8 @@ final class WorkProjects
         self::ensure();
         ProjectActivity::ensure();
         /* $staffUid 0 is the Studio's admin-token sign-in: allowed, and the audit trail names it (self::$actor). */
-        $alone = AdminRoles::soleSuperadminId($staffUid); // the only Super Admin adds their own work from the Studio too (ADR 0068)
-        if ($leadUid === $staffUid && !$alone) return self::no('own_record', 'You would lead this one, so start it from your own portal (Work, then Projects).');
+        $alone = AdminRoles::solo($staffUid); // the only Super Admin adds their own work from the Studio too (ADR 0068, 0153)
+        if ($leadUid === $staffUid && !AdminRoles::alone($staffUid, 'projects', 'Added a project they lead', 'user:' . $staffUid)) return self::no('own_record', 'You would lead this one, so start it from your own portal (Work, then Projects).');
         $st = $pdo->prepare("SELECT * FROM lms_users WHERE id = ? AND status = 'active'");
         $st->execute([$leadUid]);
         $lead = $st->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -320,7 +320,7 @@ final class WorkProjects
         $team = [];
         foreach (array_slice(array_values(array_unique(array_map('intval', is_array($in['team'] ?? null) ? $in['team'] : []))), 0, self::TEAM_MAX + 1) as $tid) {
             if ($tid === $leadUid || $tid <= 0) continue;
-            if ($tid === $staffUid && !$alone) return self::no('own_record', 'You cannot put yourself on a project you add. Ask the lead to tag you.');
+            if ($tid === $staffUid && !($alone && AdminRoles::alone($staffUid, 'projects', 'Put themselves on a project they added', 'user:' . $staffUid))) return self::no('own_record', 'You cannot put yourself on a project you add. Ask the lead to tag you.');
             $st->execute([$tid]);
             $u = $st->fetch(PDO::FETCH_ASSOC) ?: null;
             if (!$u || !self::allowed($u)) return self::no('invalid', 'Everyone on the team must be an active member or volunteer.');

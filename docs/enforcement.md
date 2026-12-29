@@ -3946,3 +3946,29 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   The lessons check found a bug, which is now fixed: with two past broadcasts, both were labelled "did well". engage 423, engagecampaigns 33, engagelevels 89 and the other message tests pass.
 - **Schema:** migration 0080 (`engage_campaigns.exit_on`).
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Broadcast preview and member-messages audit fixes (ADR 0152)
+
+- **What changed:**
+  - The template picked for a broadcast shows in full. "Preview the message" shows the email, WhatsApp (in its template), SMS and portal copies, built by the real sending code for the list's first member.
+  - Audit fixes: a member's AI copy is written once and kept; members with nothing that could go this run are skipped before any copy is built; the link goes once, tracked, in SMS and WhatsApp; a long WhatsApp is trimmed to fit 1,024 characters without losing its links; whoever last changed a broadcast cannot approve it, and a campaign is checked whole first; a changed list sends approved messages back for approval and cannot change while one is going out; "signed in" counts visits and the last sign-in; queued Worker sends count toward caps; a broadcast copy held by a cap retries after 12 hours; results show reach outside the portal and campaigns count each member once; best time clamps a night owl to 19:00; `//host` links are refused; "has a phone" means a usable number.
+- **Staff actions:** `engage_bc_preview` (POST, CSRF, the broadcast writers' capability; reads only, saves nothing, so no audit row). Broadcast and list saves were already audited; the list audit now says how many messages went back for approval.
+- **Proof:**
+  - engagepreview has 18 checks and engageaudit 25. Each fix was broken in turn and 2–4 checks failed each time.
+  - One break was not caught: skipping a member whose email cannot go this run. With the AI copy kept, the skip only saves building a message, which no test can see.
+  - engage 466 (9 files), engagecampaigns 33, engagelevels 89 and migrate 37 pass.
+  - One engagelevels worker test changed: the member is marked active, so no win-back SMS takes their week's SMS first, now that queued sends count toward the cap.
+- **Schema:** migration 0081 (`engage_broadcasts.edited_by`).
+- **Follow-ups:** list building costs a look-up per member; level recompute and the member loop read every member each run; SMS has no stop wording.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+
+## The only Super Admin acts alone everywhere (ADR 0153)
+
+- **What changed:** `AdminRoles::solo()` and `alone()` now apply to about 100 second-person and own-record refusals: 46 `lib/` files, one NGV page and nine copies in `admin/api.php`. What the only Super Admin does alone is written to the audit trail as `alone`, saying what and on what.
+- **Still refused:** with a second Super Admin, or for an ordinary admin, every refusal holds. The only Super Admin is still refused:
+  - their own admin role, account role, status and email (a slip would lock out the only person who can restore them);
+  - resetting their own second factor;
+  - their own record inside a bulk action;
+  - member-side rules (their own referee, a testimony about themselves).
+- **Proof:** `tests/solesuperadmin.test.php` has 41 checks. Forcing `solo()` to always false fails 12; always true fails 21; removing the kept member-desk guard fails 2. Related suites match HEAD; their earlier failures are unchanged.
+- **HawkScan:** not run (HAWK_API_KEY unset).

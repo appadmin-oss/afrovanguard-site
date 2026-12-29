@@ -97,9 +97,9 @@ final class PartnerLogos
         $projects = [];
         foreach ($listed->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) if (self::key((string) $r['name']) === $k) $projects[] = (int) $r['project_id'];
         if (!$projects) return self::no('not_found', 'No project lists ' . $name . ' as a partner.');
-        if ($staffUid > 0 && !AdminRoles::soleSuperadminId($staffUid)) {
+        if ($staffUid > 0) {
             foreach ($projects as $pid) {
-                if (WorkProjects::role($pdo, $pid, $staffUid) !== '') return self::no('own_record', 'You are on a project with ' . $name . ', so someone else sets its logo.');
+                if (WorkProjects::role($pdo, $pid, $staffUid) !== '' && !AdminRoles::alone($staffUid, 'projects', 'Set the logo of a partner on a project they are on: ' . $name, 'project:' . $pid)) return self::no('own_record', 'You are on a project with ' . $name . ', so someone else sets its logo.');
             }
         }
         $was = self::all()[$k] ?? '';

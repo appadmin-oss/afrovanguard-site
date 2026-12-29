@@ -118,6 +118,13 @@ final class EngageLists
         if ($id > 0) {
             $old = self::get($id);
             if (!$old) return ['ok' => false, 'error' => 'No such list.'];
+            /* Who a message reaches was part of what was approved (ADR 0152): a list going out now cannot change,
+               and an approved message on a changed list goes back for approval. */
+            $changed = $old['rules'] != $rules || implode(',', $old['include']) !== $inc || implode(',', $old['exclude']) !== $exc;
+            if ($changed) {
+                $st = $db->prepare("SELECT COUNT(*) FROM engage_broadcasts WHERE list_id = ? AND status = 'sending'");
+                try { $st->execute([$id]); if ((int) $st->fetchColumn() > 0) return ['ok' => false, 'error' => 'A broadcast is going out to this list now. Change the list once it has finished, or make a new list.']; } catch (Throwable $e) {}
+            }
             $db->prepare('UPDATE engage_lists SET name = ?, description = ?, rules = ?, include_ids = ?, exclude_ids = ?, updated_at = ? WHERE id = ?')
                ->execute([$name, $desc, json_encode($rules), $inc, $exc, Engage::stamp(), $id]);
         } else {
@@ -125,15 +132,21 @@ final class EngageLists
                ->execute([$name, $desc, json_encode($rules), $inc, $exc, mb_substr($by, 0, 160), Engage::stamp()]);
             $id = (int) $db->lastInsertId();
         }
-        if (class_exists('AdminAudit')) AdminAudit::log('engage', 'list.save', '#' . $id, $name . ' ' . json_encode($rules), null, $by);
-        return ['ok' => true, 'list' => self::get($id), 'count' => count(self::members($id))];
+        $back = 0;
+        if (!empty($changed)) {
+            $up = $db->prepare("UPDATE engage_broadcasts SET status = 'draft', approved_by = '', approved_at = '' WHERE list_id = ? AND status = 'approved'");
+            try { $up->execute([$id]); $back = $up->rowCount(); } catch (Throwable $e) {}
+
+        }
+        if (class_exists('AdminAudit')) AdminAudit::log('engage', 'list.save', '#' . $id, $name . ' ' . json_encode($rules) . ($back ? ' · ' . $back . ' approved message(s) back to draft' : ''), null, $by);
+        return ['ok' => true, 'list' => self::get($id), 'count' => count(self::members($id)), 'unapproved' => $back];
     }
 
     public static function delete(int $id, string $by): array
     {
         self::ensure();
         if ($id <= 0) return ['ok' => false, 'error' => '“All members” cannot be removed.'];
-        $st = Database::pdo()->prepare("SELECT COUNT(*) FROM engage_broadcasts WHERE list_id = ? AND status IN ('draft','approved')");
+        $st = Database::pdo()->prepare("SELECT COUNT(*) FROM engage_broadcasts WHERE list_id = ? AND status IN ('draft','approved','sending')");
         try { $st->execute([$id]); if ((int) $st->fetchColumn() > 0) return ['ok' => false, 'error' => 'A broadcast waiting to go out uses this list. Change or remove the broadcast first.']; } catch (Throwable $e) {}
         Database::pdo()->prepare('DELETE FROM engage_lists WHERE id = ?')->execute([$id]);
         if (class_exists('AdminAudit')) AdminAudit::log('engage', 'list.delete', '#' . $id, '', null, $by);
@@ -189,7 +202,11 @@ final class EngageLists
             $lastActive = [];
             try { foreach (Database::pdo()->query('SELECT user_id, last_active FROM engage_levels')->fetchAll(PDO::FETCH_ASSOC) as $x) $lastActive[(int) $x['user_id']] = (string) $x['last_active']; } catch (Throwable $e) {}
         }
-        if (!empty($r['has_phone'])) $phones = self::idSet("SELECT user_id FROM member_profiles WHERE phone <> ''", []);
+        /* A phone that would actually send (EngageChannels::e164), not any text in the box. */
+        if (!empty($r['has_phone'])) {
+            $phones = [];
+            try { foreach (Database::pdo()->query("SELECT user_id, phone FROM member_profiles WHERE phone <> ''")->fetchAll(PDO::FETCH_NUM) as [$pu, $ph]) if (EngageChannels::e164((string) $ph) !== null) $phones[(int) $pu] = true; } catch (Throwable $e) {}
+        }
         $inc = array_flip($l['include']); $exc = array_flip($l['exclude']);
         $hasRules = $r !== [];
         $out = [];

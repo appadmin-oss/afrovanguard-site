@@ -140,7 +140,7 @@ final class CacOnsite
         self::ensure();
         if (!isset(self::MODES[$mode])) return ['ok' => false, 'code' => 'invalid', 'error' => 'Choose on site, not on site, or let the gate decide.'];
         if ($uid <= 0) return ['ok' => false, 'code' => 'invalid', 'error' => 'Choose a member.'];
-        if ($actorUid > 0 && $actorUid === $uid) return ['ok' => false, 'code' => 'own_record', 'error' => 'This is your own record. Another member of staff sets it.'];
+        if ($actorUid > 0 && $actorUid === $uid && !AdminRoles::alone($actorUid, 'cac', 'Set their own on-site mode: ' . $mode, 'user:' . $uid)) return ['ok' => false, 'code' => 'own_record', 'error' => 'This is your own record. Another member of staff sets it.'];
         $u = Database::pdo()->prepare('SELECT name FROM lms_users WHERE id = ?');
         $u->execute([$uid]);
         $name = $u->fetchColumn();

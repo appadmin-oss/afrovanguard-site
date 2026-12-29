@@ -258,7 +258,7 @@ final class MemberPicks
         $open = $kind === 'idea' ? 'new' : 'pending';
         if (!$r) return self::no('not_found', 'That request is no longer there.');
         if ((string) $r['status'] !== $open) return self::no('decided', 'Someone has already decided this.');
-        if ($actorUid > 0 && (int) $r['user_id'] === $actorUid) return self::no('own_record', 'This is your own request. Another member of staff decides it.');
+        if ($actorUid > 0 && (int) $r['user_id'] === $actorUid && !AdminRoles::alone($actorUid, 'members', 'Decided their own ' . $kind . ' request', $kind . ':' . $id)) return self::no('own_record', 'This is your own request. Another member of staff decides it.');
         $reason = self::flat($reason, self::REASON_MAX);
         if (!$yes && mb_strlen($reason) < 5) return self::no('invalid', 'Say why, so the member knows what to do next.');
         $status = $yes ? ($kind === 'idea' ? 'taken' : 'confirmed') : 'declined';

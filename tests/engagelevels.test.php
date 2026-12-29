@@ -232,6 +232,8 @@ $lid = (int) EngageLists::save(0, ['name' => 'Worker list', 'include' => [$ada]]
 $wb = EngageBroadcasts::save(0, ['title' => 'Worker test', 'body' => 'A message the Worker carries to the phone.', 'list_id' => $lid, 'channels' => ['sms'], 'send_on' => '2026-12-18', 'send_at' => '09:00', 'zone' => 'lagos'], $w)['broadcast'];
 EngageBroadcasts::approve((int) $wb['id'], $ap);
 $sent = 0; EngageChannels::$transport = static function () use (&$sent) { $sent++; return ['status' => 500, 'body' => '', 'error' => 'must not be called']; };
+/* Ada is active, so no win-back SMS takes her week's SMS before the broadcast (queued sends count toward the cap). */
+EngageLevels::record($ada, 'declare', 'test');
 Engage::cronTick();
 $q = $db->query("SELECT * FROM engage_sends WHERE kind = 'bcast' AND ref = '" . $wb['id'] . "' AND channel = 'sms'")->fetch(PDO::FETCH_ASSOC);
 ck('wrk: in worker mode the site queues SMS instead of sending', $q && $q['code'] === 'queued' && $sent === 0 && str_contains((string) $q['payload'], '+2348031112222'));

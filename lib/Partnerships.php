@@ -173,7 +173,8 @@ final class Partnerships
         $e = self::find($id);
         if (!$e) return self::no('not_found', 'No such enquiry.');
         $assignee = trim($assignee) !== '' ? trim($assignee) : $actor;
-        if (self::own($e, $actor) || self::own($e, $assignee)) return self::no('own_record', 'This enquiry came from that person’s own address, so somebody else takes it.');
+        $mine = static fn(string $who): bool => self::own($e, $who) && !AdminRoles::alone($who, 'partnerships', 'Took an enquiry from their own address', $e['ref']);
+        if ($mine($actor) || $mine($assignee)) return self::no('own_record', 'This enquiry came from that person’s own address, so somebody else takes it.');
         $r = QueueOwners::assign('partners', $id, $assignee, $dueBy, $actor);
         return $r['ok'] ? $r + ['enquiry' => self::find($id)] : self::no('invalid', (string) $r['error']);
     }
@@ -183,7 +184,7 @@ final class Partnerships
     {
         $e = self::find($id);
         if (!$e) return self::no('not_found', 'No such enquiry.');
-        if (self::own($e, $actor)) return self::no('own_record', 'You sent this enquiry, so somebody else handles it.');
+        if (self::own($e, $actor) && !AdminRoles::alone($actor, 'partnerships', 'Moved on an enquiry they sent', $e['ref'])) return self::no('own_record', 'You sent this enquiry, so somebody else handles it.');
         if (!isset(self::STATUSES[$status])) return self::no('invalid', 'Choose a status from the list.');
         if ($status === $e['status']) return ['ok' => true, 'unchanged' => true, 'enquiry' => $e];
         $note = self::text($note);
@@ -200,7 +201,7 @@ final class Partnerships
     {
         $e = self::find($id);
         if (!$e) return self::no('not_found', 'No such enquiry.');
-        if (self::own($e, $actor)) return self::no('own_record', 'You sent this enquiry, so somebody else handles it.');
+        if (self::own($e, $actor) && !AdminRoles::alone($actor, 'partnerships', 'Noted on an enquiry they sent', $e['ref'])) return self::no('own_record', 'You sent this enquiry, so somebody else handles it.');
         $text = self::text($text);
         if (mb_strlen($text) < 2) return self::no('invalid', 'Write the note first.');
         if (mb_strlen($text) > self::NOTE_MAX) return self::no('invalid', 'Keep the note under ' . number_format(self::NOTE_MAX) . ' characters.');
@@ -217,7 +218,7 @@ final class Partnerships
     {
         $e = self::find($id);
         if (!$e) return self::no('not_found', 'No such enquiry.');
-        if (self::own($e, $actor)) return self::no('own_record', 'You sent this enquiry, so somebody else answers it.');
+        if (self::own($e, $actor) && !AdminRoles::alone($actor, 'partnerships', 'Answered an enquiry they sent', $e['ref'])) return self::no('own_record', 'You sent this enquiry, so somebody else answers it.');
         $text = self::text($text);
         if (mb_strlen($text) < 10) return self::no('invalid', 'Write the reply first (a sentence or two at least).');
         if (mb_strlen($text) > self::REPLY_MAX) return self::no('invalid', 'Keep the reply under ' . number_format(self::REPLY_MAX) . ' characters.');

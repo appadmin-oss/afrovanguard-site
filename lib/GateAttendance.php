@@ -852,7 +852,7 @@ final class GateAttendance
         if ($by <= 0) return ['ok' => false, 'error' => 'Sign in to decide.'];
         /* Somebody on the register that day decides their own attendance (and
            whether they are fined for it) by counting or closing it. Somebody else does. */
-        if (self::expected($by)) return ['ok' => false, 'code' => 'own_account', 'error' => 'You are on the register for that day, so somebody else decides it.'];
+        if (self::expected($by) && !AdminRoles::alone($by, 'gate', 'Decided a held day they are on the register for: ' . $d . ' (' . $how . ')', 'day:' . $d)) return ['ok' => false, 'code' => 'own_account', 'error' => 'You are on the register for that day, so somebody else decides it.'];
         $st = Database::pdo()->prepare("UPDATE gate_held_days SET status = ?, decided_by = ?, decided_at = ?, note = ? WHERE day = ? AND status = 'held'");
         $st->execute([$how === 'count' ? 'counted' : 'closed', $by, self::now(), mb_substr($note, 0, 300), $d]);
         if ($st->rowCount() !== 1) return ['ok' => false, 'error' => 'That day is not held.'];
@@ -997,7 +997,7 @@ final class GateAttendance
         $ex = $st->fetch();
         if (!$ex) return ['ok' => false, 'error' => 'No such request.'];
         if ((string) $ex['status'] !== 'pending') return ['ok' => false, 'error' => 'That request has already been decided.'];
-        if ($by > 0 && $by === (int) $ex['member_id']) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
+        if ($by > 0 && $by === (int) $ex['member_id'] && !AdminRoles::alone($by, 'gate', 'Decided their own excuse request', 'user:' . (int) $ex['member_id'])) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
         /* The terms the leave is approved on decide how much of it counts as
            time on the programme (NgvClock). 'allowance' is the default; counting
            all of it, beyond the allowance, is an agreed exception and needs its
@@ -1093,7 +1093,7 @@ final class GateAttendance
     public static function correctDay(int $memberId, string $day, string $to, string $why, int $by): array
     {
         self::ensure();
-        if ($by > 0 && $by === $memberId) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
+        if ($by > 0 && $by === $memberId && !AdminRoles::alone($by, 'gate', 'Corrected their own attendance mark', 'user:' . $memberId)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
         if (!in_array($to, ['present', 'excused'], true)) return ['ok' => false, 'error' => 'Correct it to present or excused.'];
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) return ['ok' => false, 'error' => 'Give the day as YYYY-MM-DD.'];
         $why = trim($why);
@@ -1112,7 +1112,7 @@ final class GateAttendance
     public static function excuseDay(int $memberId, string $day, string $why, int $by): array
     {
         self::ensure();
-        if ($by > 0 && $by === $memberId) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
+        if ($by > 0 && $by === $memberId && !AdminRoles::alone($by, 'gate', 'Excused their own day', 'user:' . $memberId)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
         if (!self::excuse($memberId, $day)) {
             Database::pdo()->prepare('INSERT INTO gate_excuses (member_id, day, reason, status, created_at) VALUES (?, ?, ?, ?, ?)')
                 ->execute([$memberId, $day, mb_substr(trim($why) ?: 'Excused by staff', 0, 300), 'pending', self::now()]);
@@ -1183,7 +1183,7 @@ final class GateAttendance
     /** Put a member on probation by name, from today, until a day or until lifted. */
     public static function setProbation(int $memberId, string $until, string $reason, int $by): array
     {
-        if ($by > 0 && $by === $memberId) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
+        if ($by > 0 && $by === $memberId && !AdminRoles::alone($by, 'gate', 'Put themselves on probation', 'user:' . $memberId)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
         self::ensure();
         if (!self::user($memberId)) return ['ok' => false, 'error' => 'No such member.'];
         $until = trim($until);
@@ -1199,7 +1199,7 @@ final class GateAttendance
 
     public static function liftProbation(int $memberId, int $by): array
     {
-        if ($by > 0 && $by === $memberId) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
+        if ($by > 0 && $by === $memberId && !AdminRoles::alone($by, 'gate', 'Lifted their own probation', 'user:' . $memberId)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
         self::ensure();
         $st = Database::pdo()->prepare("UPDATE gate_probation SET status = 'lifted', lifted_by = ? WHERE member_id = ? AND status = 'active'");
         $st->execute([$by, $memberId]);

@@ -194,7 +194,7 @@ final class MemberExchange
         $p = self::row($id);
         if (!$p) return self::no('That post is no longer there.', 'not_found');
         if ($p['status'] !== 'pending') return self::no('Someone has already decided this.', 'decided');
-        if ($actorUid > 0 && (int) $p['user_id'] === $actorUid) return self::no('This is your own post. Another member of staff decides it.', 'own_record');
+        if ($actorUid > 0 && (int) $p['user_id'] === $actorUid && !AdminRoles::alone($actorUid, 'members', ($show ? 'Showed' : 'Declined') . ' their own exchange post', 'exchange:' . $id)) return self::no('This is your own post. Another member of staff decides it.', 'own_record');
         $reason = self::flat($reason, self::REASON_MAX);
         if (!$show && mb_strlen($reason) < 5) return self::no('Say why, so the member knows what to change.');
         $status = $show ? 'open' : 'declined';

@@ -134,7 +134,7 @@ final class ProjectReview
         WorkProjects::ensure(); ProjectActivity::ensure();
         /* $staffUid 0 is the admin-token sign-in: it may change any project, and the audit trail names it. */
         if (!WorkProjects::get($pdo, $pid)) return self::no('not_found', 'That project no longer exists.');
-        if ($staffUid > 0 && WorkProjects::role($pdo, $pid, $staffUid) !== '' && !AdminRoles::soleSuperadminId($staffUid)) return self::no('own_record', 'You are on this project, so change it as one of its team from your portal (Work, then Projects).');
+        if ($staffUid > 0 && WorkProjects::role($pdo, $pid, $staffUid) !== '' && !AdminRoles::alone($staffUid, 'projects', 'Changed a project they are on', 'project:' . $pid)) return self::no('own_record', 'You are on this project, so change it as one of its team from your portal (Work, then Projects).');
         return null;
     }
 

@@ -335,7 +335,7 @@ final class VerifyHub
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) return ['ok' => false, 'code' => 'invalid', 'error' => 'That email address is not valid.'];
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $issued) || strtotime($issued) === false || $issued > gmdate('Y-m-d', time() + 86400))
             return ['ok' => false, 'code' => 'invalid', 'error' => 'Give the date it was issued (not in the future).'];
-        if (self::own($email, $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else registers a document issued to you.'];
+        if (self::own($email, $actor) && !AdminRoles::alone($actor, 'documents', 'Registered a document issued to them: ' . $title, 'doc:new')) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else registers a document issued to you.'];
         $pdo = Database::pdo();
         for ($i = 0; $i < 5; $i++) {
             $serial = 'AVD-' . strtoupper(bin2hex(random_bytes(6)));
@@ -358,7 +358,7 @@ final class VerifyHub
         self::ensure();
         $d = self::registered($serial);
         if (!$d) return ['ok' => false, 'code' => 'not_found', 'error' => 'No such document.'];
-        if (self::own((string) $d['holder_email'], $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else withdraws a document issued to you.'];
+        if (self::own((string) $d['holder_email'], $actor) && !AdminRoles::alone($actor, 'documents', 'Withdrew a document issued to them', 'doc:' . $serial)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else withdraws a document issued to you.'];
         if ($d['status'] !== 'valid') return ['ok' => false, 'code' => 'revoked', 'error' => 'That document is already withdrawn.'];
         $reason = self::clean($reason, 300);
         if (mb_strlen($reason) < 5) return ['ok' => false, 'code' => 'invalid', 'error' => 'Say why it is withdrawn.'];

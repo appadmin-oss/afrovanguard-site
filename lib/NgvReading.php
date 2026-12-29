@@ -1456,6 +1456,7 @@ SQL;
     public static function selfDealing(int $memberId, int $byUid, string $what): string
     {
         if ($byUid <= 0 || $byUid !== $memberId) return '';
+        if (AdminRoles::alone($byUid, 'ngv', 'On their own reading: ' . $what, 'ngv:member:' . $memberId)) return '';   // ADR 0153
         return 'This is your own reading. Another member of staff ' . $what . '.';
     }
 

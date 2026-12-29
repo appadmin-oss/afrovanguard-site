@@ -59,7 +59,7 @@ final class LearnerActions
     {
         $cert = CertRegister::get($certId);
         if (!$cert) return ['ok' => false, 'code' => 'missing', 'error' => 'No such certificate.'];
-        if ($by > 0 && $by === (int) $cert['user_id']) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another member of staff does this.'];
+        if ($by > 0 && $by === (int) $cert['user_id'] && !AdminRoles::alone($by, 'academy', 'Reinstated their own certificate', 'cert:' . $certId)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another member of staff does this.'];
         $r = CertRegister::reinstate($certId, $reason, self::actor($by));
         if (!empty($r['ok'])) {
             $course = self::course((int) $cert['course_id']);
@@ -117,7 +117,7 @@ final class LearnerActions
     public static function issueCertificate(LmsRepository $lms, int $userId, array $course, int $by, string $reason = '', bool $override = false, string $overrideReason = ''): array
     {
         if ($userId <= 0) return ['ok' => false, 'error' => 'No such learner.'];
-        if ($by > 0 && $by === $userId) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another member of staff issues it.'];
+        if ($by > 0 && $by === $userId && !AdminRoles::alone($by, 'academy', 'Issued themselves a certificate for course ' . (int) ($course['id'] ?? 0), 'user:' . $userId)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another member of staff issues it.'];
         $r = CertRegister::issue($userId, (int) $course['id'], $reason, $override, $overrideReason, self::actor($by));
         if (empty($r['ok'])) return $r;
         if (trim((string) ($course['title'] ?? '')) === '') $course = self::course((int) $course['id']);
@@ -129,7 +129,7 @@ final class LearnerActions
     private static function refuse(int $userId, int $by, string $reason): ?array
     {
         if ($userId <= 0) return ['ok' => false, 'error' => 'No such learner.'];
-        if ($by > 0 && $by === $userId) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another member of staff does this.'];
+        if ($by > 0 && $by === $userId && !AdminRoles::alone($by, 'academy', 'Acted on their own learner record', 'user:' . $userId)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another member of staff does this.'];
         if (mb_strlen(trim($reason)) < self::REASON_MIN) return ['ok' => false, 'code' => 'reason', 'error' => 'Say why — the learner reads it (at least ' . self::REASON_MIN . ' characters).'];
         return null;
     }

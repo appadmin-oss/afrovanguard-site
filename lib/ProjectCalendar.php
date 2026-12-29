@@ -52,7 +52,7 @@ final class ProjectCalendar
         self::ensure();
         $p = WorkProjects::get($pdo, $pid);
         if (!$p) return self::no('not_found', 'That project no longer exists.');
-        if (PublicProjects::ownBlocks($pdo, $pid, $actor)) return self::no('own_record', 'You are part of this project, so another member of staff must decide it.');
+        if (PublicProjects::ownRefuses($pdo, $pid, $actor, 'Set the cover')) return self::no('own_record', 'You are part of this project, so another member of staff must decide it.');
         $url = trim($url);
         if ($url !== '' && (!preg_match('~^(https://[^\s"<>]{3,490}|/(?!/)[^\s"<>]{1,490})$~i', $url) || av_safe_asset_url($url) === '')) {
             return self::no('invalid', 'The cover is a photo uploaded here, or a link starting https://.');
@@ -107,7 +107,7 @@ final class ProjectCalendar
         self::ensure();
         $p = WorkProjects::get($pdo, $pid);
         if (!$p) return self::no('not_found', 'That project no longer exists.');
-        if (PublicProjects::ownBlocks($pdo, $pid, $actor)) return self::no('own_record', 'You are part of this project, so another member of staff must decide it.');
+        if (PublicProjects::ownRefuses($pdo, $pid, $actor, $on ? 'Showed it on the calendar' : 'Took it off the calendar')) return self::no('own_record', 'You are part of this project, so another member of staff must decide it.');
         $was = self::isShown($pdo, $pid);
         if ($on === $was) return ['ok' => true, 'shown' => $on, 'unchanged' => true];
         if ($on) {

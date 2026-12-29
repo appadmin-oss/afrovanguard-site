@@ -1185,7 +1185,9 @@ final class NgvLedger
     public static function selfDealing(int $memberId, int $byUid, string $what): string
     {
         if ($byUid <= 0) return '';
-        if ($byUid === $memberId) return 'This is your own account. Another member of staff ' . $what . '.';
+        /* The only Super Admin has no other member of staff to ask: they act on their own account, recorded as
+           alone (ADR 0153). The centre scope below still applies to everyone else. */
+        if ($byUid === $memberId && !AdminRoles::alone($byUid, 'ngv', 'On their own NGV account: ' . $what, 'ngv:member:' . $memberId)) return 'This is your own account. Another member of staff ' . $what . '.';
         /* An admin confined to some centres (admin_users.centres) acts on
            participants there only: the same one sentence every money act asks. */
         if (class_exists('NgvAccess') && ($why = NgvAccess::outOfScope($memberId, $byUid)) !== '') return $why;
@@ -1322,7 +1324,7 @@ final class NgvLedger
         $h = $st->fetch(PDO::FETCH_ASSOC);
         if (!$h || $h['status'] !== 'pending') return ['ok' => false, 'error' => 'Nothing is waiting by that number.'];
         if ($byUid <= 0) return ['ok' => false, 'code' => 'signed_in', 'error' => 'Sign in as yourself to approve money: the second approver has to be a named person.'];
-        if ($byUid === (int) $h['requested_by'] && !AdminRoles::aloneId($byUid)) return ['ok' => false, 'code' => 'same_person', 'error' => 'You asked for this. Another admin approves it.'];
+        if ($byUid === (int) $h['requested_by'] && !AdminRoles::alone($byUid, 'ngv', 'Decided a money hold they asked for, #' . $holdId, 'ngv:member:' . (int) $h['member_id']) && !AdminRoles::aloneId($byUid)) return ['ok' => false, 'code' => 'same_person', 'error' => 'You asked for this. Another admin approves it.'];
         if ($no = self::selfDealing((int) $h['member_id'], $byUid, 'approves it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
         $note = mb_substr(trim($note), 0, 200);
         if (!$approve && mb_strlen($note) < 3) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say why it is declined — whoever asked reads it.'];

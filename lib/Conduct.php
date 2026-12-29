@@ -496,9 +496,9 @@ final class Conduct
         $c = self::find((int) $a['case_id']);
         if (!$c) return ['ok' => false, 'error' => 'The case is gone.'];
         $bid = (int) $by['id'];
-        if ($bid === (int) $c['mentee_id']) return ['ok' => false, 'error' => 'This is your own appeal, so somebody else must hear it.'];
-        if ($bid === (int) $c['mentor_id']) return ['ok' => false, 'error' => 'You proposed this, so somebody else must hear the appeal.'];
-        if ($bid === (int) $c['decided_by']) return ['ok' => false, 'error' => 'You approved this, so somebody else must hear the appeal.'];
+        if ($bid === (int) $c['mentee_id'] && !AdminRoles::alone($bid, 'quest', 'Heard their own appeal, #' . $appealId, 'case#' . (int) $c['id'])) return ['ok' => false, 'error' => 'This is your own appeal, so somebody else must hear it.'];
+        if ($bid === (int) $c['mentor_id'] && !AdminRoles::alone($bid, 'quest', 'Heard an appeal on a case they proposed, #' . $appealId, 'case#' . (int) $c['id'])) return ['ok' => false, 'error' => 'You proposed this, so somebody else must hear the appeal.'];
+        if ($bid === (int) $c['decided_by'] && !AdminRoles::alone($bid, 'quest', 'Heard an appeal on a case they approved, #' . $appealId, 'case#' . (int) $c['id'])) return ['ok' => false, 'error' => 'You approved this, so somebody else must hear the appeal.'];
         if (!isset(self::APPEAL_OUTCOMES[$outcome])) return ['ok' => false, 'error' => 'Uphold it, overturn it, or reduce it.'];
         $note = mb_substr(trim($note), 0, 2000);
         if ($note === '') return ['ok' => false, 'error' => 'Give the reason for the decision — the member reads it.'];
@@ -642,8 +642,8 @@ final class Conduct
         if ($c['kind'] === 'challenge' && !self::isCommittee($aid)) {
             return ['ok' => false, 'error' => 'Only a member of the compliance committee signs off a challenge.'];
         }
-        if ($aid === (int) $c['mentor_id']) return ['ok' => false, 'error' => 'You proposed this, so somebody else must decide it.'];
-        if ($aid === (int) $c['mentee_id']) return ['ok' => false, 'error' => 'This is about you, so somebody else must decide it.'];
+        if ($aid === (int) $c['mentor_id'] && !AdminRoles::alone($aid, 'quest', 'Decided a case they proposed', 'case#' . (int) $c['id'])) return ['ok' => false, 'error' => 'You proposed this, so somebody else must decide it.'];
+        if ($aid === (int) $c['mentee_id'] && !AdminRoles::alone($aid, 'quest', 'Decided a case about themselves', 'case#' . (int) $c['id'])) return ['ok' => false, 'error' => 'This is about you, so somebody else must decide it.'];
         $note = mb_substr(trim($note), 0, 1000);
         if (!$approve && $note === '') return ['ok' => false, 'error' => 'Say why it is rejected — the mentor is told.'];
         if ($approve && ($wait = self::noticeLeft($c)) !== '') {

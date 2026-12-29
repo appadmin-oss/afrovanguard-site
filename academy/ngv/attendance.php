@@ -53,7 +53,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         /* Probation is proposed here and decided by the compliance committee
            after the member has had notice (docs/enforcement.md, phase 2). */
         if ($act === 'probation') {
-            if ($mid === $by) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'This is about you, so somebody else must raise it.'], 403);
+            if ($mid === $by && !AdminRoles::solo($by)) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'This is about you, so somebody else must raise it.'], 403);
             $until = (string) ($in['until'] ?? '');
             if ($until !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $until)) json_out(['ok' => false, 'error' => 'Give the end date as YYYY-MM-DD.'], 422);
             $r = Sanctions::propose('probation', $mid, (string) ($in['reason'] ?? ''), $by, ['payload' => ['until' => $until], 'source' => 'probation:' . $mid]);

@@ -197,7 +197,7 @@ final class LearnerFeedback
         if (!$row || self::blank(self::answers($row))) return ['ok' => false, 'error' => 'Nothing to moderate.'];
         $courseId = (int) $row['course_id'];
         if (!CourseTeam::can($courseId, $by, 'moderate_feedback')) return ['ok' => false, 'error' => 'Only Academy staff moderate feedback.'];
-        if (CourseTeam::roleOf($courseId, $by) !== null) return ['ok' => false, 'error' => 'Feedback on a course you teach is moderated by someone else.'];
+        if (CourseTeam::roleOf($courseId, $by) !== null && !AdminRoles::alone($by, 'academy', 'Moderated feedback on a course they teach (' . $decision . ')', 'course:' . $courseId)) return ['ok' => false, 'error' => 'Feedback on a course you teach is moderated by someone else.'];
         if ($decision === 'approve') { $state = 'approved'; $reason = ''; }
         elseif ($decision === 'hide') {
             if (!isset(self::HIDE_REASONS[$reason])) return ['ok' => false, 'error' => 'Say why it is hidden: abusive, identifying or off-topic.'];

@@ -84,7 +84,7 @@ final class ProfileGallery
         $t = $pdo->prepare('SELECT id, name, email FROM team WHERE id = ?');
         $t->execute([(int) $pic['team_id']]);
         $team = $t->fetch(PDO::FETCH_ASSOC) ?: ['id' => 0, 'name' => '', 'email' => ''];
-        if ($actor !== '' && strtolower(trim((string) $team['email'])) === strtolower(trim($actor))) return self::no('own_record', 'Remove pictures from your own profile in your portal.');
+        if ($actor !== '' && strtolower(trim((string) $team['email'])) === strtolower(trim($actor)) && !AdminRoles::alone($actor, 'people', 'Removed a picture from their own profile as staff', 'team_picture:' . $id)) return self::no('own_record', 'Remove pictures from your own profile in your portal.');
         $reason = trim($reason);
         if (mb_strlen($reason) < 5 || mb_strlen($reason) > 300) return self::no('invalid', 'Say why it is coming down (5 to 300 characters). The member is told.');
         $pdo->prepare('DELETE FROM team_pictures WHERE id = ?')->execute([$id]);

@@ -669,7 +669,8 @@ final class Membership
     public static function runHeldGrant(array $args, string $actor): array
     {
         $uid = (int) ($args['user_id'] ?? 0);
-        if (preg_match('/\(approved by ([^)]+)\)$/', $actor, $m) && strcasecmp(trim($m[1]), self::email($uid)) === 0) {
+        if (preg_match('/\(approved by ([^)]+)\)$/', $actor, $m) && strcasecmp(trim($m[1]), self::email($uid)) === 0
+            && !(class_exists('AdminRoles') && AdminRoles::alone(trim($m[1]), 'members', 'Approved a gift of dues to themselves', 'user:' . $uid))) {
             return ['ok' => false, 'code' => 'own_account', 'error' => 'Somebody else approves a gift of dues to you.'];
         }
         if (($args['do'] ?? '') === 'lifetime') return self::lifetime($uid, (string) ($args['note'] ?? ''), $actor);

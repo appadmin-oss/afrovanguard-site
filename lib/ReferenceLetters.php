@@ -104,7 +104,7 @@ final class ReferenceLetters
         self::ensure();
         $rec = self::record($uid, $today);
         if (!$rec) return ['ok' => false, 'code' => 'not_found', 'error' => 'No such member.'];
-        if (self::own($rec['email'], $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else writes your own reference.'];
+        if (self::own($rec['email'], $actor) && !AdminRoles::alone($actor, 'members', 'Issued their own reference letter', 'user:' . $uid)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else writes your own reference.'];
         if (!$approved && !hash_equals($rec['check'], (string) ($in['check'] ?? ''))) {
             return ['ok' => false, 'code' => 'record_not_checked', 'error' => 'Open the member\'s record first. It may have changed since you looked.'];
         }
@@ -147,7 +147,7 @@ final class ReferenceLetters
         self::ensure();
         $row = self::get($id);
         if (!$row) return ['ok' => false, 'code' => 'not_found', 'error' => 'No such letter.'];
-        if (self::own((string) $row['email'], $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else revokes your own reference.'];
+        if (self::own((string) $row['email'], $actor) && !AdminRoles::alone($actor, 'members', 'Revoked their own reference letter', 'reference:' . $id)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else revokes your own reference.'];
         if ($row['status'] !== 'valid') return ['ok' => false, 'code' => 'revoked', 'error' => 'That letter is already revoked.'];
         $reason = self::clean($reason, 300);
         if (mb_strlen($reason) < 5) return ['ok' => false, 'code' => 'invalid', 'error' => 'Say why the letter is revoked.'];

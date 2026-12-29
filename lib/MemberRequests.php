@@ -189,7 +189,7 @@ final class MemberRequests
         $r = $st->fetch(PDO::FETCH_ASSOC);
         if (!$r) return ['ok' => false, 'error' => 'No such request.'];
         if ($r['status'] !== 'pending') return ['ok' => false, 'code' => 'already_decided', 'error' => 'This request is already ' . $r['status'] . '.'];
-        if ((int) $r['user_id'] === (int) ($ctx['self_id'] ?? 0)) return ['ok' => false, 'code' => 'own_request', 'error' => 'Another admin decides your own request.'];
+        if ((int) $r['user_id'] === (int) ($ctx['self_id'] ?? 0) && !AdminRoles::alone((int) ($ctx['self_id'] ?? 0), 'members', ucfirst($decision) . ' their own member request', 'member_request:' . $id)) return ['ok' => false, 'code' => 'own_request', 'error' => 'Another admin decides your own request.'];
         $reason = mb_substr(trim($reason), 0, 480);
         if (!in_array($decision, ['approve', 'reject'], true)) return ['ok' => false, 'error' => 'Approve or reject.'];
         if ($decision === 'reject' && $reason === '') return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say why — the member sees it.'];

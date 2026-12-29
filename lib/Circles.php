@@ -597,7 +597,7 @@ final class Circles
     public static function staffPlace(int $uid, int $circleId, string $by, int $actorUid = 0): array
     {
         self::ensure();
-        if ($actorUid > 0 && $actorUid === $uid) return ['ok' => false, 'error' => 'This is about you, so somebody else must place you.'];
+        if ($actorUid > 0 && $actorUid === $uid && !AdminRoles::alone($actorUid, 'circles', 'Placed themselves in a circle', 'circle:' . $circleId)) return ['ok' => false, 'error' => 'This is about you, so somebody else must place you.'];
         $c = self::get($circleId);
         if ($why = self::whyCannotPlace($uid, $c)) return ['ok' => false, 'error' => $why];
         $mine = self::placeOf($uid);
@@ -622,7 +622,7 @@ final class Circles
     public static function staffMove(int $uid, int $toCircleId, string $reason, string $by, int $actorUid = 0): array
     {
         self::ensure();
-        if ($actorUid > 0 && $actorUid === $uid) return ['ok' => false, 'error' => 'This is about you, so somebody else must move you.'];
+        if ($actorUid > 0 && $actorUid === $uid && !AdminRoles::alone($actorUid, 'circles', 'Moved themselves to another circle', 'circle:' . $toCircleId)) return ['ok' => false, 'error' => 'This is about you, so somebody else must move you.'];
         $reason = trim($reason);
         if (mb_strlen($reason) < 5) return ['ok' => false, 'error' => 'Say why the member is moving. It is kept for the record.'];
         $mine = self::placeOf($uid);
@@ -654,7 +654,7 @@ final class Circles
         $st = $db->prepare("SELECT * FROM circle_move_requests WHERE id = ? AND status = 'open'"); $st->execute([$id]);
         $rq = $st->fetch(PDO::FETCH_ASSOC);
         if (!$rq) return ['ok' => false, 'error' => 'That request is not open.'];
-        if ($actorUid > 0 && $actorUid === (int) $rq['user_id']) return ['ok' => false, 'error' => 'This is your own request, so somebody else must answer it.'];
+        if ($actorUid > 0 && $actorUid === (int) $rq['user_id'] && !AdminRoles::alone($actorUid, 'circles', 'Answered their own move request', 'circle_move:' . $id)) return ['ok' => false, 'error' => 'This is your own request, so somebody else must answer it.'];
         $db->prepare("UPDATE circle_move_requests SET status = 'closed', note = ?, closed_by = ?, closed_at = ? WHERE id = ?")
             ->execute([mb_substr($note, 0, 400), mb_substr($by, 0, 191), self::now(), $id]);
         self::notify((int) $rq['user_id'], 'Your request to move circle', 'Staff have looked at your request to move to another circle. Their note: ' . $note);
@@ -822,7 +822,7 @@ final class Circles
         foreach ($pdo->query("SELECT m.user_id, m.circle_id FROM circle_members m JOIN circles c ON c.id = m.circle_id WHERE m.status = 'active' AND c.status = 'open'")->fetchAll(PDO::FETCH_NUM) ?: [] as [$u, $c]) $memberOf[(int) $u] = 'c' . (int) $c;
 
         $waiting = [];
-        if ($actorUid > 0 && isset($pool[$actorUid])) {
+        if ($actorUid > 0 && isset($pool[$actorUid]) && !AdminRoles::solo($actorUid)) {
             $waiting[] = ['id' => $actorUid, 'name' => $pool[$actorUid]['name'], 'level_label' => $pool[$actorUid]['level_label'], 'why' => 'This is you, so somebody else must place you.'];
             unset($pool[$actorUid]);
         }
@@ -1230,7 +1230,7 @@ final class Circles
         $c = self::get($circleId);
         if (!$c || $c['status'] !== 'open') return ['ok' => false, 'error' => 'That circle is not open.'];
         $old = (int) $c['lead_id'];
-        if ($actorUid > 0 && ($actorUid === $newLeadId || $actorUid === $old)) return ['ok' => false, 'error' => 'This is about you, so somebody else must decide it.'];
+        if ($actorUid > 0 && ($actorUid === $newLeadId || $actorUid === $old) && !AdminRoles::alone($actorUid, 'circles', 'Handed over a circle to or from themselves', 'circle:' . $circleId)) return ['ok' => false, 'error' => 'This is about you, so somebody else must decide it.'];
         $reason = trim($reason);
         if (mb_strlen($reason) < 5) return ['ok' => false, 'error' => 'Say why the circle is passing to a new Lead. The circle will see it.'];
         $st = Database::pdo()->prepare("SELECT 1 FROM circle_members WHERE circle_id = ? AND user_id = ? AND status = 'active'"); $st->execute([$circleId, $newLeadId]);

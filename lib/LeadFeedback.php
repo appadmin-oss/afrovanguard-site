@@ -217,7 +217,7 @@ final class LeadFeedback
         $st = Database::pdo()->prepare('SELECT * FROM lead_feedback WHERE id = ?'); $st->execute([$id]);
         $r = $st->fetch(PDO::FETCH_ASSOC);
         if (!$r || $r['comment_status'] !== 'pending') return ['ok' => false, 'error' => 'That comment is not waiting for a decision.'];
-        if ($actorUid > 0 && (int) $r['lead_id'] === $actorUid) return ['ok' => false, 'error' => 'Feedback about you is decided by someone else.'];
+        if ($actorUid > 0 && (int) $r['lead_id'] === $actorUid && !AdminRoles::alone($actorUid, 'people', 'Moderated feedback about themselves (' . $decision . ')', 'lead_feedback:' . $id)) return ['ok' => false, 'error' => 'Feedback about you is decided by someone else.'];
         if ($decision === 'approve') {
             Database::pdo()->prepare("UPDATE lead_feedback SET comment_status = 'approved', hide_reason = '', moderated_by = ? WHERE id = ?")->execute([mb_substr($actor, 0, 191), $id]);
         } elseif ($decision === 'hide') {

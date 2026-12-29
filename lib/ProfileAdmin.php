@@ -227,7 +227,7 @@ final class ProfileAdmin
     {
         $row = self::row($pdo, $id);
         if (!$row) return ['ok' => false, 'code' => 'not_found', 'error' => 'That profile no longer exists.'];
-        if (self::own($row, [], $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else removes your own profile.'];
+        if (self::own($row, [], $actor) && !AdminRoles::alone($actor, 'people', 'Removed their own People profile', 'team:' . $id)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else removes your own profile.'];
         $name = (string) $row['name'];
         if (!$approved && class_exists('Approvals') && ($needs = Approvals::needsFor($role, $actor)) !== null) {
             return Approvals::hold('team_delete', ['id' => $id], 'Remove the People profile of ' . $name . ' for good', $actor, $role, $selfId, $needs);

@@ -360,7 +360,7 @@ final class Testimonials
         $t = self::find($id);
         if (!$t) return self::no('not_found', 'No such testimony.');
         if (!in_array($action, self::DECISIONS, true)) return self::no('invalid', 'Choose publish, reject, hide, feature or unfeature.');
-        if (self::own($t, $actor)) return self::no('own_record', 'Somebody else decides a testimony you wrote or one about you.');
+        if (self::own($t, $actor) && !AdminRoles::alone($actor, 'testimonials', ucfirst($action) . ' a testimony they wrote or one about them', 'T' . $id)) return self::no('own_record', 'Somebody else decides a testimony you wrote or one about you.');
         $note = self::flat($note, 400);
         if (mb_strlen($note) > self::NOTE_MAX) return self::no('invalid', 'Keep the note under ' . self::NOTE_MAX . ' characters.');
         if (in_array($action, ['reject', 'hide'], true) && $t['status'] === 'published' && mb_strlen($note) < 5) return self::no('invalid', 'Say why it comes down (a few words), for the record.');
@@ -388,7 +388,7 @@ final class Testimonials
     {
         $t = self::find($id);
         if (!$t) return self::no('not_found', 'No such testimony.');
-        if (self::own($t, $actor)) return self::no('own_record', 'Somebody else erases a testimony you wrote or one about you.');
+        if (self::own($t, $actor) && !AdminRoles::alone($actor, 'testimonials', 'Erased a testimony they wrote or one about them', 'T' . $id)) return self::no('own_record', 'Somebody else erases a testimony you wrote or one about you.');
         $reason = self::flat($reason, 400);
         if (mb_strlen($reason) < 5) return self::no('invalid', 'Say why it is erased (a few words), for the record.');
         Database::pdo()->prepare('DELETE FROM testimonials WHERE id = ?')->execute([$id]);

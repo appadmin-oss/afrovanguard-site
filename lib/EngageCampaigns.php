@@ -170,6 +170,8 @@ final class EngageCampaigns
         if ($mine && !(class_exists('AdminRoles') && AdminRoles::soleSuperadmin($by))) return ['ok' => false, 'error' => 'Someone other than the person who drafted it must approve it.'];
         $wait = array_values(array_filter($c['messages'], static fn($b) => $b['status'] === 'draft'));
         if (!$wait) return ['ok' => false, 'error' => 'Nothing in it is waiting for approval.'];
+        /* Checked for every message before any is approved, so a refusal never leaves the campaign half approved. */
+        if (!(class_exists('AdminRoles') && AdminRoles::soleSuperadmin($by))) foreach ($wait as $b) if (EngageBroadcasts::touchedBy($b, $by)) return ['ok' => false, 'error' => '“' . $b['title'] . '” was last changed by you, so someone else must approve it.'];
         foreach ($wait as $b) if ($b['send_on'] < Engage::hqToday()) return ['ok' => false, 'error' => '“' . $b['title'] . '” was due on ' . $b['send_on'] . ', which has passed. Change its day in Broadcasts first.'];
         $done = 0;
         foreach ($wait as $b) {

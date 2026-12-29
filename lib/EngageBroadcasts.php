@@ -47,6 +47,15 @@ final class EngageBroadcasts
             finished_at VARCHAR(32) NOT NULL DEFAULT ''
         )");
         try { Database::execSchema(Database::pdo(), 'CREATE INDEX IF NOT EXISTS ix_engage_bcast_status ON engage_broadcasts(status, send_on)'); } catch (Throwable $e) {}
+        /* Who last changed it (ADR 0152): they may not approve it either, so editing someone's draft is no way round the second person. */
+        if (!Database::columnExists('engage_broadcasts', 'edited_by')) Database::execSchema(Database::pdo(), "ALTER TABLE engage_broadcasts ADD COLUMN edited_by VARCHAR(160) NOT NULL DEFAULT ''");
+    }
+
+    /** Whether this person wrote or last changed the broadcast, so may not approve it. */
+    public static function touchedBy(array $b, string $by): bool
+    {
+        foreach ([(string) ($b['created_by'] ?? ''), (string) ($b['edited_by'] ?? '')] as $w) if ($w !== '' && strcasecmp(trim($w), trim($by)) === 0) return true;
+        return false;
     }
 
     private static function row(array $r): array
@@ -85,7 +94,7 @@ final class EngageBroadcasts
         $err = '';
         if ($title === '') $err = 'Give the broadcast a heading.';
         elseif (mb_strlen($body) < 20) $err = 'Write the message (at least a sentence).';
-        elseif ($url !== '' && $url !== '{portal}' && !preg_match('~^(/|https://)~', $url)) $err = 'The link must be {portal}, or start with / or https://.';
+        elseif ($url !== '' && $url !== '{portal}' && !preg_match('~^(/(?![/\\\\])|https://)~', $url)) $err = 'The link must be {portal}, or start with / or https://.';
         elseif ($on !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $on)) $err = 'Pick the day it goes.';
         elseif (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $at)) $err = 'Pick a time like 09:00.';
         elseif (preg_match('/\{(?!(?:' . implode('|', self::PLACEHOLDERS) . ')\})[a-z_]+\}/', $title . $body . $sms, $m)) $err = 'Unknown placeholder ' . $m[0] . '. Use {' . implode('}, {', self::PLACEHOLDERS) . '}.';
@@ -111,11 +120,11 @@ final class EngageBroadcasts
             $b = self::get($id);
             if (!$b) return ['ok' => false, 'error' => 'That broadcast is gone.'];
             if (!in_array($b['status'], ['draft', 'approved'], true)) return ['ok' => false, 'error' => 'It has started sending, so it can no longer be edited.'];
-            $db->prepare("UPDATE engage_broadcasts SET title=?, body=?, sms_body=?, url=?, cta=?, list_id=?, channels=?, send_on=?, send_at=?, zone=?, personalise=?, season=?, status='draft', approved_by='', approved_at='' WHERE id=?")
-               ->execute([$v['title'], $v['body'], $v['sms_body'], $v['url'], $v['cta'], $v['list_id'], $v['channels'], $v['send_on'], $v['send_at'], $v['zone'], $v['personalise'], $v['season'], $id]);
+            $db->prepare("UPDATE engage_broadcasts SET title=?, body=?, sms_body=?, url=?, cta=?, list_id=?, channels=?, send_on=?, send_at=?, zone=?, personalise=?, season=?, status='draft', approved_by='', approved_at='', edited_by=? WHERE id=?")
+               ->execute([$v['title'], $v['body'], $v['sms_body'], $v['url'], $v['cta'], $v['list_id'], $v['channels'], $v['send_on'], $v['send_at'], $v['zone'], $v['personalise'], $v['season'], mb_substr($by, 0, 160), $id]);
         } else {
-            $db->prepare('INSERT INTO engage_broadcasts (title, body, sms_body, url, cta, list_id, channels, send_on, send_at, zone, personalise, season, status, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-               ->execute([$v['title'], $v['body'], $v['sms_body'], $v['url'], $v['cta'], $v['list_id'], $v['channels'], $v['send_on'], $v['send_at'], $v['zone'], $v['personalise'], $v['season'], 'draft', mb_substr($by, 0, 160), Engage::stamp()]);
+            $db->prepare('INSERT INTO engage_broadcasts (title, body, sms_body, url, cta, list_id, channels, send_on, send_at, zone, personalise, season, status, created_by, created_at, edited_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+               ->execute([$v['title'], $v['body'], $v['sms_body'], $v['url'], $v['cta'], $v['list_id'], $v['channels'], $v['send_on'], $v['send_at'], $v['zone'], $v['personalise'], $v['season'], 'draft', mb_substr($by, 0, 160), Engage::stamp(), mb_substr($by, 0, 160)]);
             $id = (int) $db->lastInsertId();
         }
         if (class_exists('AdminAudit')) AdminAudit::log('engage', 'broadcast.save', (string) $id, $v['title'], null, $by);
@@ -127,7 +136,7 @@ final class EngageBroadcasts
     {
         $b = self::get($id);
         if (!$b || $b['status'] !== 'draft') return ['ok' => false, 'error' => 'Only a draft can be approved.'];
-        if (strcasecmp(trim($b['created_by']), trim($by)) === 0 && $b['created_by'] !== '' && !(class_exists('AdminRoles') && AdminRoles::soleSuperadmin($by))) return ['ok' => false, 'error' => 'Someone other than the writer must approve it.'];
+        if (self::touchedBy($b, $by) && !(class_exists('AdminRoles') && AdminRoles::soleSuperadmin($by))) return ['ok' => false, 'error' => 'Someone other than the person who wrote or last changed it must approve it.'];
         if ($b['send_on'] === '') return ['ok' => false, 'error' => 'Pick the day it goes before approving.'];
         if ($b['send_on'] < Engage::hqToday()) return ['ok' => false, 'error' => 'That day has passed. Pick a new day.'];
         Database::pdo()->prepare("UPDATE engage_broadcasts SET status='approved', approved_by=?, approved_at=? WHERE id=?")->execute([mb_substr($by, 0, 160), Engage::stamp(), $id]);
@@ -188,7 +197,8 @@ final class EngageBroadcasts
         $body = EngagePersonal::render($b['body'], $ctx);
         $line = EngagePersonal::line($ctx, 'broadcast');
         $ai = '';
-        if ($b['personalise'] && EngageAi::mode() === 'personalise') $ai = EngageAi::personalise($body, $ctx, 'email');
+        if (($b['ai_cache'] ?? '') !== '') $ai = (string) $b['ai_cache'];
+        elseif ($b['personalise'] && EngageAi::mode() === 'personalise') $ai = EngageAi::personalise($body, $ctx, 'email');
         $text = $ai !== '' ? $ai : $body;
         $title = EngagePersonal::render($b['title'], $ctx);
         $sms = EngagePersonal::render($b['sms_body'] !== '' ? $b['sms_body'] : $text, $ctx);
@@ -196,14 +206,48 @@ final class EngageBroadcasts
         $paras = array_map($esc, array_values(array_filter(array_map('trim', explode("\n\n", $text)))));
         if ($line !== '' && $ai === '') $paras[] = '<em>' . $esc($line) . '</em>';
         $url = $b['url'] === '' || $b['url'] === '{portal}' ? EngagePersonal::portalUrl() : (str_starts_with($b['url'], '/') ? $site . $b['url'] : $b['url']);
+        /* The same link typed into the short text ({portal}) would go out twice, once untracked: it becomes the one tracked link. */
+        $one = static fn(string $s): string => $url === '' ? $s : str_replace($url, EngageChannels::LINK, $s);
+        $sms = $one($sms);
+
         return ['title' => $title, 'subject' => $title, 'text' => $text . ($line !== '' && $ai === '' ? "\n\n" . $line : ''), 'sms' => $sms,
             /* WhatsApp carries the member's tailored copy (or the written one with their line), not the short SMS text. */
-            'wa' => $text . ($line !== '' && $ai === '' ? ' ' . $line : ''),
+            'wa' => $one($text . ($line !== '' && $ai === '' ? ' ' . $line : '')),
             'paras' => $paras, 'url' => Engage::trackUrl($uid, 'bcast', (string) $b['id'], $url),
             /* Engage::deliver makes the link again for each channel, so a click says where it came from. */
             'track' => ['bcast', (string) $b['id'], $url], 'cta' => $b['cta'] !== '' ? $b['cta'] : 'Open your portal',
             'unsub_url' => Engage::stopUrl($uid, 'email'), 'preheader' => mb_substr($text, 0, 110), 'portal' => true, 'season' => $b['season'],
-            'channels_only' => $b['channels']];
+            'channels_only' => $b['channels'], 'ai' => $ai];
+    }
+
+    /**
+     * How a broadcast will look on each channel, before it is saved (ADR 0152): the email, the WhatsApp inside its
+     * approved template, the SMS and the portal note, built by the same code that sends them, for one member on
+     * the chosen list (or a sample member). Links are shown plain and stop links as placeholders, so a click in the
+     * preview is never counted as that member's. AI rewording is not run here; the preview says when it would be.
+     */
+    public static function preview(array $in): array
+    {
+        $c = self::clean($in + ['list_id' => 0]);
+        if (in_array($c['err'], ['Give the broadcast a heading.', 'Write the message (at least a sentence).'], true) || str_starts_with($c['err'], 'The link') || str_starts_with($c['err'], 'Unknown placeholder')) return ['ok' => false, 'error' => $c['err']];
+        $v = $c['v'];
+        $uid = 0; $who = 'a sample member';
+        if ($v['list_id'] >= 0 && EngageLists::get($v['list_id']) !== null) {
+            $m = EngageLists::members($v['list_id']);
+            if ($m) { $uid = (int) $m[0]['id']; $who = (string) $m[0]['name'] . ' (the first on the list, ' . count($m) . ' in all)'; }
+        }
+        $ctx = EngagePersonal::context($uid);
+        if ($uid === 0) $ctx = ['first' => 'Ada', 'centre' => 'Alimosho', 'project' => '', 'months' => 6, 'track' => ''] + $ctx;
+        $b = ['id' => 0, 'personalise' => 0, 'channels' => explode(',', $v['channels'])] + $v;
+        $msg = self::message($b, $uid, $ctx, []);
+        $dest = (string) $msg['track'][2];
+        $msg['url'] = $dest; $msg['unsub_url'] = '#stop-link'; unset($msg['track']);   // the real email always has its stop link; here it goes nowhere
+        $wa = EngageChannels::waPreview($msg + ['wa_stop' => '(the member’s own stop link)']);
+        $brackets = (bool) preg_match('/\[[^\]\n]{2,80}\]/u', $v['title'] . "\n" . $v['body'] . "\n" . $v['sms_body']);
+        return ['ok' => true, 'who' => $who, 'channels' => $b['channels'], 'ai' => !empty($in['personalise']) && EngageAi::mode() === 'personalise',
+            'brackets' => $brackets, 'email' => ['subject' => (string) $msg['subject'], 'html' => EngageChannels::emailHtml($msg)],
+            'whatsapp' => $wa, 'sms' => EngageChannels::smsText($msg), 'sms_max' => EngageChannels::SMS_MAX,
+            'portal' => ['title' => (string) $msg['title'], 'text' => (string) $msg['text'], 'url' => $dest]];
     }
 
     /** After a tick: mark progress, and finish broadcasts whose window has closed everywhere. */

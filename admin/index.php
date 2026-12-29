@@ -1923,6 +1923,7 @@
           <button type="button" class="btn btn-outline btn-sm" id="engBcRetireTpl">Retire this template</button>
           <span class="muted tiny">Words in [square brackets] are for you to fill in; a broadcast cannot be saved until they are.</span>
         </div>
+        <div id="engBcTplShow" class="eng-tpl-show" aria-live="polite" hidden></div>
         <script type="application/json" id="engBcTplData">{}</script><?php /* filled after sign-in (engage_tpl_list): this page is served before anyone signs in */ ?>
         <label class="fld"><span>Heading</span><input id="engBcTitle" maxlength="140" required placeholder="Summit seats are open, {first}"></label>
         <label class="fld"><span>Message</span><textarea id="engBcBody" rows="5" maxlength="4000" required></textarea></label>
@@ -1951,7 +1952,8 @@
           <label><input type="checkbox" name="engBcCh" value="whatsapp"> WhatsApp</label>
         </fieldset>
         <label class="eng-tick"><input type="checkbox" id="engBcPers" checked> Write each copy for its reader (AI, when switched on in System)</label>
-        <div class="eng-acts"><button type="submit" class="btn btn-primary btn-sm">Save broadcast for approval</button></div>
+        <div class="eng-acts"><button type="button" class="btn btn-outline btn-sm" id="engBcPreview">Preview the message</button><button type="submit" class="btn btn-primary btn-sm">Save broadcast for approval</button></div>
+        <div id="engBcPrev" class="eng-prev" aria-live="polite" hidden></div>
       </form>
       <div id="engBcList2" style="margin-top:16px"></div>
     </section>

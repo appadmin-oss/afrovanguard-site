@@ -402,7 +402,12 @@ final class MemberRoster
                 if (trim((string) $to) !== trim((string) $now)) $touch[] = $label;
             }
         }
-        if ($u && $touch && (int) ($ctx['self_id'] ?? 0) === (int) $u['id']) {
+        /* The only Super Admin has nobody else to ask about their level, notes, join date or work roles, so
+           those go ahead, recorded as alone (ADR 0153). Their own role, status and email never do here: a
+           slip in any of them signs the only Super Admin out of the Studio, with nobody left to let them back in. */
+        if ($u && $touch && (int) ($ctx['self_id'] ?? 0) === (int) $u['id']
+            && (array_intersect($touch, ['role', 'status', 'email'])
+                || !AdminRoles::alone((int) $u['id'], 'members', 'Changed their own ' . implode(', ', $touch), 'user:' . (int) $u['id']))) {
             return $no('own_account', 'You cannot change your own ' . implode(' or ', $touch) . ' here. Another admin can.');
         }
         if ($u && $touch && !$super && self::isStaff($u)) {
@@ -1001,7 +1006,7 @@ final class MemberRoster
             if (!$u) { $results[] = ['id' => $id, 'outcome' => 'refused', 'code' => 'not_found', 'error' => 'No such member.']; $refused++; continue; }
             /* Your own record is never in a crowd: whatever the action, it is
                another admin's, one record at a time. */
-            if ($ctx && $self === $id) { $results[] = ['id' => $id, 'name' => $u['name'], 'outcome' => 'refused', 'code' => 'own_account', 'error' => 'Your own record is changed by another admin.']; $refused++; continue; }
+            if ($ctx && $self === $id) { $results[] = ['id' => $id, 'name' => $u['name'], 'outcome' => 'refused', 'code' => 'own_account', 'error' => AdminRoles::solo($self) ? 'Change your own record on its own, in its drawer, not in a crowd.' : 'Your own record is changed by another admin.']; $refused++; continue; }
             /* A staff account's status is never changed in a crowd, Super Admin
                or not: suspending the coordinator because they were on the page
                you selected is not a decision anybody made. One at a time, in

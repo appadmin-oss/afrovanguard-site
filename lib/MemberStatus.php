@@ -100,7 +100,7 @@ final class MemberStatus
     public static function setAlumni(int $uid, bool $on, string $note, string $actor, int $actorUid = 0): array
     {
         self::ensure();
-        if ($actorUid > 0 && $uid === $actorUid) return self::no('own_record', 'Somebody else changes your own membership status.');
+        if ($actorUid > 0 && $uid === $actorUid && !AdminRoles::alone($actorUid, 'members', ($on ? 'Marked themselves alumni' : 'Took alumni off their own record'), 'user:' . $uid)) return self::no('own_record', 'Somebody else changes your own membership status.');
         $st = Database::pdo()->prepare('SELECT id, name FROM lms_users WHERE id = ?');
         $st->execute([$uid]);
         $u = $st->fetch(PDO::FETCH_ASSOC);

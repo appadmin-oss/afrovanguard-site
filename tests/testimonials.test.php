@@ -139,7 +139,7 @@ $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 $cut = substr($api, (int) strpos($api, "case 'review_erase':"), 1400);
 ck('wiring: review actions are management-only', (bool) preg_match("/managementOnly[\\s\\S]*'reviews_list', 'review_decide', 'review_erase'/", $api));
 ck('wiring: erase refuses one\'s own before the hold, and holds for a second admin',
-   ($o = strpos($cut, 'if (Testimonials::own($rvT, av_admin_actor())) json_out(')) !== false && ($h = strpos($cut, "Approvals::hold('testimony_erase'")) !== false && $o < $h);
+   ($o = strpos($cut, 'if (Testimonials::own($rvT, av_admin_actor()) && !AdminRoles::solo(av_admin_actor())) json_out(')) !== false && ($h = strpos($cut, "Approvals::hold('testimony_erase'")) !== false && $o < $h);
 $sub = (string) file_get_contents(AV_ROOT . '/testimonials/submit.php');
 ck('wiring: the public door is same-origin, POST only and rate-limited per visitor and per profile',
    str_contains($sub, 'require_same_origin()') && str_contains($sub, "av_rate_ok('testimony'") && str_contains($sub, "av_rate_ok_for('testimony_t'"));

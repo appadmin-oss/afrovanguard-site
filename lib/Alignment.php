@@ -362,7 +362,7 @@ final class Alignment
     {
         $v = self::variant($id);
         if (!$v || $v['status'] !== 'draft') return self::no('invalid', 'Only a draft can be approved.');
-        if (mb_strtolower(trim($v['created_by'])) === mb_strtolower(trim($by))) return self::no('own', 'Somebody else approves a version you wrote or asked the AI for.');
+        if (mb_strtolower(trim($v['created_by'])) === mb_strtolower(trim($by)) && !AdminRoles::alone($by, 'engage', 'Approved an alignment version they wrote', 'variant:' . $id)) return self::no('own', 'Somebody else approves a version you wrote or asked the AI for.');
         $db = Database::pdo();
         $db->prepare("UPDATE alignment_variants SET status = 'retired' WHERE affirmation_id = ? AND focus = ? AND status = 'approved'")->execute([$v['affirmation_id'], $v['focus']]);
         $db->prepare("UPDATE alignment_variants SET status = 'approved', approved_by = ?, approved_at = ? WHERE id = ?")->execute([mb_substr($by, 0, 160), self::now(), $id]);

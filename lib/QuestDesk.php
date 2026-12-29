@@ -202,7 +202,7 @@ final class QuestDesk
     {
         if (!Conduct::canDecide($by)) return 'Only the compliance committee or a superadmin acts on a promotion.';
         if ($memberId <= 0) return 'No such member.';
-        if ((int) $by['id'] === $memberId) return 'This is about you, so somebody else must decide it.';
+        if ((int) $by['id'] === $memberId && !AdminRoles::alone($memberId, 'quest', 'Acted on their own promotion to ' . $to, 'member#' . $memberId)) return 'This is about you, so somebody else must decide it.';
         $next = Levels::nextOf(Levels::of($memberId));
         if ($next === null || $to !== $next) return 'A promotion is one level at a time, to the next one.';
         if (class_exists('QuestRecord') && !QuestRecord::holdsIntegrity($memberId)) return 'An integrity finding is open. It must be settled before any promotion.';
@@ -235,7 +235,7 @@ final class QuestDesk
         if ($no = self::promotionGate($memberId, $to, $by)) return ['ok' => false, 'error' => $no];
         $rec = self::pendingPromotion($memberId);
         if (!$rec || (string) $rec['to_level'] !== $to) return ['ok' => false, 'code' => 'no_recommendation', 'error' => 'A promotion needs a recommendation with its evidence first.'];
-        if ((int) $rec['recommended_by'] === (int) $by['id']) return ['ok' => false, 'code' => 'same_person', 'error' => 'You recommended this, so somebody else must assess it.'];
+        if ((int) $rec['recommended_by'] === (int) $by['id'] && !AdminRoles::alone((int) $by['id'], 'quest', 'Assessed a promotion they recommended, to ' . $to, 'member#' . $memberId)) return ['ok' => false, 'code' => 'same_person', 'error' => 'You recommended this, so somebody else must assess it.'];
         $assessment = trim($assessment);
         if (mb_strlen($assessment) < self::ASSESSMENT_MIN) return ['ok' => false, 'error' => 'Write your assessment: what you checked, and what you found.'];
         /* COI Phase 7 (ADR 0019): the Academy courses named for the level are finished first. */
@@ -266,8 +266,8 @@ final class QuestDesk
         if (!Conduct::canDecide($by)) return ['ok' => false, 'error' => 'Only the compliance committee or a superadmin acts on a promotion.'];
         $rec = self::pendingPromotion($memberId);
         if (!$rec) return ['ok' => false, 'error' => 'There is no recommendation waiting.'];
-        if ((int) $by['id'] === $memberId) return ['ok' => false, 'error' => 'This is about you, so somebody else must decide it.'];
-        if ((int) $rec['recommended_by'] === (int) $by['id']) return ['ok' => false, 'error' => 'You recommended this, so somebody else must assess it.'];
+        if ((int) $by['id'] === $memberId && !AdminRoles::alone($memberId, 'quest', 'Declined their own promotion', 'member#' . $memberId)) return ['ok' => false, 'error' => 'This is about you, so somebody else must decide it.'];
+        if ((int) $rec['recommended_by'] === (int) $by['id'] && !AdminRoles::alone((int) $by['id'], 'quest', 'Declined a promotion they recommended', 'member#' . $memberId)) return ['ok' => false, 'error' => 'You recommended this, so somebody else must assess it.'];
         if (mb_strlen(trim($note)) < 5) return ['ok' => false, 'error' => 'Say why it is declined.'];
         $st = Database::pdo()->prepare("UPDATE quest_promotion_recs SET status = 'declined', assessed_by = ?, assessment = ?, decided_at = ? WHERE id = ? AND status = 'pending'");
         $st->execute([(int) $by['id'], mb_substr(trim($note), 0, 4000), gmdate('Y-m-d H:i:s'), (int) $rec['id']]);
@@ -355,8 +355,8 @@ final class QuestDesk
         $rec = self::promotionRec($recId);
         if (!$rec || (string) ($rec['review_status'] ?? '') !== 'open') return ['ok' => false, 'error' => 'There is no review waiting.'];
         $uid = (int) $by['id']; $m = (int) $rec['member_id'];
-        if ($uid === $m) return ['ok' => false, 'error' => 'This is about you, so somebody else must hear it.'];
-        if ($uid === (int) $rec['recommended_by'] || $uid === (int) $rec['assessed_by']) return ['ok' => false, 'error' => 'You had a part in this decision, so somebody else must hear the review.'];
+        if ($uid === $m && !AdminRoles::alone($uid, 'quest', 'Heard the review of their own promotion', 'member#' . $m)) return ['ok' => false, 'error' => 'This is about you, so somebody else must hear it.'];
+        if (($uid === (int) $rec['recommended_by'] || $uid === (int) $rec['assessed_by']) && !AdminRoles::alone($uid, 'quest', 'Heard the review of a promotion they had a part in', 'member#' . $m)) return ['ok' => false, 'error' => 'You had a part in this decision, so somebody else must hear the review.'];
         if (!in_array($outcome, ['upheld', 'promoted'], true)) return ['ok' => false, 'error' => 'Uphold the decision, or promote.'];
         $note = trim($note);
         if (mb_strlen($note) < self::ASSESSMENT_MIN) return ['ok' => false, 'error' => 'Write what you checked and what you found.'];

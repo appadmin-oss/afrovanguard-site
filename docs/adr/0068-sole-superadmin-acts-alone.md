@@ -1,6 +1,6 @@
 # ADR 0068: The only Super Admin acts alone
 
-- **Status:** Accepted
+- **Status:** Accepted; widened by [ADR 0153](0153-sole-superadmin-everywhere.md), which also lets the only Super Admin act on their own account ("Unchanged" below no longer holds for them)
 - **Date:** 2026-12
 
 ## Context

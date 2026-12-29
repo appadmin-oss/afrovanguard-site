@@ -1376,3 +1376,14 @@ button.pd-kpi:hover, button.pd-kpi:focus-visible { border-color:var(--afg-accent
 .eb-dots { display: inline-flex; gap: 2px; vertical-align: middle; }
 .eb-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--divider); }
 .eb-dot.is-done { background: #2f7a4b; }
+
+/* Broadcast preview and the picked template (ADR 0152) */
+.eng-tpl-show,.eng-prev{border:1px solid var(--line,#e4e2dc);border-radius:10px;padding:12px 14px;background:var(--paper,#fbfaf7)}
+.eng-tpl-show p,.eng-prev p{margin:0 0 8px}
+.eng-prev-k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#6b6f7a);margin:0 0 6px}
+.eng-prev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.eng-prev-pane{border:1px solid var(--line,#e4e2dc);border-radius:8px;padding:10px;background:#fff;min-width:0}
+.eng-prev-pane.is-off{opacity:.55}
+.eng-prev-mail{width:100%;height:420px;border:0;border-radius:6px;background:#f4f3ef}
+.eng-prev-wa{background:#dcf8c6;color:#111;border-radius:8px 8px 8px 2px;padding:8px 10px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.eng-prev-sms{background:#e9e9eb;color:#111;border-radius:14px;padding:8px 12px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}

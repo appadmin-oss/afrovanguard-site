@@ -193,7 +193,7 @@ final class AccessReview
         if (AdminRoles::roleForEmail($by) !== 'superadmin') return ['ok' => false, 'code' => 'superadmin', 'error' => 'A Super Admin confirms access.'];
         $role = AdminRoles::roleForEmail($email);
         if ($role === '') return ['ok' => false, 'error' => 'That person is not on the team.'];
-        if ($email === $by && count(AdminRoles::superadmins()) > 1) return ['ok' => false, 'code' => 'own_account', 'error' => 'Another Super Admin confirms your own access.'];
+        if ($email === $by && !AdminRoles::alone($by, 'access', 'Confirmed their own access (' . $decision . ')', $email) && count(AdminRoles::superadmins()) > 1) return ['ok' => false, 'code' => 'own_account', 'error' => 'Another Super Admin confirms your own access.'];
         $note = trim($note);
         if ($decision === 'remove' && mb_strlen($note) < 5) return ['ok' => false, 'error' => 'Say why they are being removed.'];
         $q = self::quarter();

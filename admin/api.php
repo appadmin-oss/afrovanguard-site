@@ -321,6 +321,8 @@ try {
         'engage_camp_draft', 'engage_camp_approve', 'engage_camp_cancel',
         // …a list from a description in plain words: the AI proposes rules, nothing is saved (ADR 0151).
         'engage_list_ai',
+        // …how a broadcast will look on each channel, before saving: reads only (ADR 0152).
+        'engage_bc_preview',
         // Daily Alignment (lib/Alignment.php): the calendar, and versions of a day's affirmation for each focus (two-person).
         'engage_align', 'engage_align_add', 'engage_align_edit', 'engage_align_approve', 'engage_align_retire', 'engage_align_draft', 'engage_align_schedule',
     ];
@@ -1625,6 +1627,11 @@ try {
             $r = EngageCampaigns::draft($body, av_admin_actor());
             json_out($r, $r['ok'] ? 200 : 422);
         }
+        case 'engage_bc_preview': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $p = EngageBroadcasts::preview(is_array($body) ? $body : []);
+            json_out($p, empty($p['ok']) ? 422 : 200);
+        }
         case 'engage_list_ai': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             if (!av_rate_ok('engage_ai_' . av_admin_actor(), 20, 3600)) json_out(['ok' => false, 'error' => 'That is a lot of AI requests: try again in a while.'], 429);
@@ -2453,7 +2460,7 @@ try {
             $vdReason = (string) ($body['reason'] ?? '');
             $vd = VerifyHub::registered($vdSerial);
             if (!$vd) json_out(['ok' => false, 'error' => 'No such document.'], 404);
-            if (VerifyHub::own((string) $vd['holder_email'], av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else withdraws a document issued to you.'], 403);
+            if (VerifyHub::own((string) $vd['holder_email'], av_admin_actor()) && !AdminRoles::solo(av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else withdraws a document issued to you.'], 403);
             /* Withdrawing cannot be undone and a holder may already have shown it to an employer: a second person agrees. */
             if (mb_strlen(trim($vdReason)) >= 5 && $vd['status'] === 'valid') {
                 $needs = Approvals::needsFor($role, av_admin_actor());
@@ -2513,7 +2520,7 @@ try {
             if ($action === 'appt_create' && Appointments::carriesAuthority(Appointments::kindOf($body))) {
                 $needs = Approvals::needsFor($role, $apActor);
                 if ($needs !== null) {
-                    if ((int) ($body['user_id'] ?? 0) === $apSelf) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else appoints you.'], 403);
+                    if ((int) ($body['user_id'] ?? 0) === $apSelf && !AdminRoles::solo(av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else appoints you.'], 403);
                     $apArgs = array_intersect_key($body, array_flip(['user_id', 'department', 'project_id', 'title', 'kind', 'reports_to', 'duties', 'starts_on', 'ends_on']));
                     json_out(Approvals::hold('appointment_create', $apArgs, 'Appoint member #' . (int) ($body['user_id'] ?? 0) . ' as ' . mb_substr((string) ($body['title'] ?? ''), 0, 120) . ' (' . (string) ($body['kind'] ?? '') . ')',
                         $apActor, $role, $apSelf, $needs), 202);
@@ -2570,14 +2577,14 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $rvT = Testimonials::find((int) ($body['id'] ?? 0));
             if (!$rvT) json_out(['ok' => false, 'error' => 'No such testimony.'], 404);
-            if (Testimonials::own($rvT, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else decides a testimony you wrote or one about you.'], 403);
+            if (Testimonials::own($rvT, av_admin_actor()) && !AdminRoles::solo(av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else decides a testimony you wrote or one about you.'], 403);
             $r = Testimonials::decide((int) $rvT['id'], (string) ($body['action'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
         case 'review_erase':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $rvT = Testimonials::find((int) ($body['id'] ?? 0));
             if (!$rvT) json_out(['ok' => false, 'error' => 'No such testimony.'], 404);
-            if (Testimonials::own($rvT, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else erases a testimony you wrote or one about you.'], 403);
+            if (Testimonials::own($rvT, av_admin_actor()) && !AdminRoles::solo(av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else erases a testimony you wrote or one about you.'], 403);
             $rvWhy = (string) ($body['reason'] ?? '');
             /* Erasing cannot be undone: a second person agrees. */
             if (mb_strlen(trim($rvWhy)) >= 5) {
@@ -2890,7 +2897,7 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $mid = (int) ($body['id'] ?? 0);
             if (!$lms->memberById($mid)) json_out(['ok' => false, 'error' => 'No such member.'], 404);
-            if ($mid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Your own membership is changed by another admin.'], 403);
+            if ($mid === $memberCtx()['self_id'] && !AdminRoles::solo(av_admin_actor())) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Your own membership is changed by another admin.'], 403);
             $do = (string) ($body['do'] ?? '');
             $note = (string) ($body['note'] ?? '');
             /* Months with no money and a membership that never expires are a
@@ -2991,7 +2998,7 @@ try {
             /* The office records a payment for somebody — with the receipt, checked like a member's own. */
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $mid = (int) ($body['id'] ?? 0);
-            if ($mid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Your own payment is recorded by another admin, or by you from the portal.'], 403);
+            if ($mid === $memberCtx()['self_id'] && !AdminRoles::solo(av_admin_actor())) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Your own payment is recorded by another admin, or by you from the portal.'], 403);
             $f = $_FILES['evidence'] ?? null;
             $okf = $f && (int) ($f['error'] ?? 1) === UPLOAD_ERR_OK && is_uploaded_file((string) $f['tmp_name']);
             $r = OfflinePayments::submit($mid, ['purpose' => (string) ($body['purpose'] ?? 'dues'), 'months' => (int) ($body['months'] ?? 12),
@@ -3007,7 +3014,7 @@ try {
             if ($uid <= 0 && ($em = mb_strtolower(trim((string) ($body['email'] ?? '')))) !== '') {
                 $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE LOWER(email) = ?'); $st->execute([$em]); $uid = (int) $st->fetchColumn();
             }
-            if ($uid > 0 && $uid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another Super Admin opens it.'], 403);
+            if ($uid > 0 && $uid === $memberCtx()['self_id'] && !AdminRoles::solo(av_admin_actor())) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another Super Admin opens it.'], 403);
             $r = OfflinePayments::grantException($uid, (string) ($body['purpose'] ?? ''), (string) ($body['reason'] ?? ''), av_admin_actor(), $role);
             json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'superadmin_only' ? 403 : 422));
         }
@@ -3233,7 +3240,7 @@ try {
             $m = MemberRoster::get($mid);
             if (!$m) json_out(['ok' => false, 'error' => 'No such member.'], 404);
             /* Your own card, like your own record, is another admin's to change (audit, 2026-12-23). */
-            if ($mid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Another admin reissues your own card.'], 403);
+            if ($mid === $memberCtx()['self_id'] && !AdminRoles::alone(av_admin_actor(), 'ngv', 'Reissued their own card', $mid)) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Another admin reissues your own card.'], 403);
             $code = MemberCards::issue($mid, av_admin_actor(), 'reissue');
             if (!empty($body['void_printed'])) MemberCards::voidPrinted($mid);
             $lms->audit('card.reissue', (string) $m['email'], !empty($body['void_printed']) ? 'old printed cards retired' : '', av_admin_actor());
@@ -3263,7 +3270,7 @@ try {
             catch (Throwable $e) { error_log('[card-photo] ' . $e); json_out(['ok' => false, 'error' => 'Not removed: ' . $e->getMessage()], 500); }
         case 'card_role_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            if ((int) ($body['id'] ?? 0) === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Another admin sets the title on your own card.'], 403);
+            if ((int) ($body['id'] ?? 0) === $memberCtx()['self_id'] && !AdminRoles::alone(av_admin_actor(), 'ngv', 'Set the title on their own card', (int) ($body['id'] ?? 0))) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Another admin sets the title on your own card.'], 403);
             try { json_out(CardPhoto::setRole((int) ($body['id'] ?? 0), (string) ($body['role'] ?? ''), av_admin_actor())); }
             catch (Throwable $e) { error_log('[card-photo] ' . $e); json_out(['ok' => false, 'error' => 'The title was not saved: ' . $e->getMessage()], 500); }
         case 'member_seed':

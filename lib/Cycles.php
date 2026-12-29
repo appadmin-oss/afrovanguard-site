@@ -322,7 +322,7 @@ final class Cycles
         if ($cy['status'] === 'closed') return self::no('closed', 'This cycle has closed.');
         $ci = Circles::get($circleId);
         if (!$ci || (string) $ci['status'] !== 'open') return self::no('not_found', 'Choose an open COI circle.');
-        if ((int) $ci['lead_id'] === $actorUid && $actorUid > 0) return self::no('own_record', 'You lead this circle: somebody else places it in a cycle.');
+        if ((int) $ci['lead_id'] === $actorUid && $actorUid > 0 && !AdminRoles::alone($actorUid, 'people', 'Put a circle they lead in a cycle', 'cycle:' . $id)) return self::no('own_record', 'You lead this circle: somebody else places it in a cycle.');
         $cur = (int) ($ci['cycle_id'] ?? 0);
         if ($cur === $id) return ['ok' => true, 'unchanged' => true, 'cycle' => self::find($id, true)];
         if ($cur > 0) { $other = self::find($cur); if ($other && $other['status'] !== 'closed') return self::no('taken', 'That circle is in "' . $other['name'] . '". Take it out of that cycle first.'); }
@@ -341,7 +341,7 @@ final class Cycles
         if (!$cy) return self::no('not_found', 'No such cycle.');
         $ci = Circles::get($circleId);
         if (!$ci || (int) ($ci['cycle_id'] ?? 0) !== $id) return self::no('not_found', 'That circle is not in this cycle.');
-        if ((int) $ci['lead_id'] === $actorUid && $actorUid > 0) return self::no('own_record', 'You lead this circle: somebody else takes it out of a cycle.');
+        if ((int) $ci['lead_id'] === $actorUid && $actorUid > 0 && !AdminRoles::alone($actorUid, 'people', 'Took a circle they lead out of a cycle', 'cycle:' . $id)) return self::no('own_record', 'You lead this circle: somebody else takes it out of a cycle.');
         Database::pdo()->prepare('UPDATE circles SET cycle_id = 0 WHERE id = ?')->execute([$circleId]);
         AdminAudit::log('people', 'cycle_circle_remove', 'cycle:' . $id, 'Took the COI circle "' . $ci['name'] . '" out of "' . $cy['name'] . '"', null, $actor, AdminAudit::changes(['circle:' . $circleId => $id], ['circle:' . $circleId => 0]));
         return ['ok' => true, 'cycle' => self::find($id, true)];
@@ -385,7 +385,7 @@ final class Cycles
         if (isset($c['error'])) return self::no('invalid', $c['error']);
         $co = (int) ($in['coordinator_id'] ?? 0);
         if ($co > 0) {
-            if ($co === $actorUid) return self::no('own_record', 'Somebody else makes you a cycle’s coordinator.');
+            if ($co === $actorUid && !AdminRoles::alone($actorUid, 'people', 'Made themselves coordinator of a new cycle', 'cycle:new')) return self::no('own_record', 'Somebody else makes you a cycle’s coordinator.');
             $u = self::user($co);
             if (!$u || (string) $u['status'] !== 'active') return self::no('not_found', 'Choose the coordinator from the list of members.');
         }
@@ -423,7 +423,7 @@ final class Cycles
         $cy = self::find($id);
         if (!$cy) return self::no('not_found', 'No such cycle.');
         if ($cy['status'] === 'closed') return self::no('closed', 'This cycle has closed.');
-        if ($uid > 0 && $uid === $actorUid) return self::no('own_record', 'Somebody else makes you a cycle’s coordinator.');
+        if ($uid > 0 && $uid === $actorUid && !AdminRoles::alone($actorUid, 'people', 'Made themselves a cycle’s coordinator', 'cycle:' . $id)) return self::no('own_record', 'Somebody else makes you a cycle’s coordinator.');
         if ($uid > 0) { $u = self::user($uid); if (!$u || (string) $u['status'] !== 'active') return self::no('not_found', 'Choose the coordinator from the list of members.'); }
         Database::pdo()->prepare('UPDATE cycles SET coordinator_id = ?, updated_at = ? WHERE id = ?')->execute([$uid, self::now(), $id]);
         if ($uid > 0) { self::joinRow($id, $uid, 'joined'); self::tell($uid, 'You coordinate a Cycle of Influence', 'You are the coordinator of "' . $cy['name'] . '". See it under My cycles.', 'cycle-co:' . $id . ':' . $uid); }

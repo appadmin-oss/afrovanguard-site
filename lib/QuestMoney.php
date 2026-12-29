@@ -191,7 +191,7 @@ final class QuestMoney
     {
         if (!self::canRun($by)) return ['ok' => false, 'error' => 'Only the compliance committee or a superadmin places members in brackets.'];
         if ($memberId <= 0) return ['ok' => false, 'error' => 'No such member.'];
-        if ((int) $by['id'] === $memberId) return ['ok' => false, 'error' => 'Somebody else must set your own bracket.'];
+        if ((int) $by['id'] === $memberId && !AdminRoles::alone($memberId, 'quest', 'Set their own bracket', 'user:' . $memberId)) return ['ok' => false, 'error' => 'Somebody else must set your own bracket.'];
         self::ensure();
         $db = Database::pdo();
         /* Saving the bracket they are already in changes nothing: no notice, no audit line. */

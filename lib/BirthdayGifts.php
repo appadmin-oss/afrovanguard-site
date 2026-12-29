@@ -360,7 +360,8 @@ final class BirthdayGifts
         $w = $st->fetch(PDO::FETCH_ASSOC);
         if (!$w) return self::no('No such wish.', 'not_found');
         $me = strtolower(trim($actor));
-        if ($me === '' || in_array($me, [strtolower((string) $w['from_email']), strtolower((string) $w['to_email'])], true)) return self::no('Somebody else decides a wish you sent or one sent to you.', 'own');
+        if ($me === '' || (in_array($me, [strtolower((string) $w['from_email']), strtolower((string) $w['to_email'])], true)
+                           && !AdminRoles::alone($me, 'gifts', ($release ? 'Released' : 'Held back') . ' a birthday wish they sent or received', 'wish:' . $id))) return self::no('Somebody else decides a wish you sent or one sent to you.', 'own');
         if (self::settleWish($w, $release, 'Decided by the office while the AI could not answer.', $actor) === 'none') return self::no('That wish has already been decided.', 'state');
         return ['ok' => true];
     }
@@ -530,7 +531,7 @@ final class BirthdayGifts
     {
         $w = self::row($id);
         if (!$w) return self::no('No such withdrawal.', 'not_found');
-        if ((int) $w['user_id'] === $staffUid) return self::no('You cannot decide your own withdrawal.', 'own');
+        if ((int) $w['user_id'] === $staffUid && !AdminRoles::alone($staffUid, 'gifts', 'Approved their own gift withdrawal', 'gift_withdrawal:' . $id)) return self::no('You cannot decide your own withdrawal.', 'own');
         $up = Database::pdo()->prepare("UPDATE gift_withdrawals SET status = 'approved', approved_by = ?, decided_at = ? WHERE id = ? AND status = 'requested'");
         $up->execute([$staffUid, self::now(), $id]);
         if ($up->rowCount() !== 1) return self::no('Only a new request can be approved.', 'state');
@@ -542,7 +543,7 @@ final class BirthdayGifts
     {
         $w = self::row($id);
         if (!$w) return self::no('No such withdrawal.', 'not_found');
-        if ((int) $w['user_id'] === $staffUid) return self::no('You cannot decide your own withdrawal.', 'own');
+        if ((int) $w['user_id'] === $staffUid && !AdminRoles::alone($staffUid, 'gifts', 'Rejected their own gift withdrawal', 'gift_withdrawal:' . $id)) return self::no('You cannot decide your own withdrawal.', 'own');
         $reason = trim($reason);
         if ($reason === '' || mb_strlen($reason) > 300) return self::no('Say why, in a line, so the member knows what to fix.');
         $up = Database::pdo()->prepare("UPDATE gift_withdrawals SET status = 'rejected', reason = ?, decided_at = ? WHERE id = ? AND status IN ('requested','approved')");
@@ -558,9 +559,9 @@ final class BirthdayGifts
     {
         $w = self::row($id);
         if (!$w) return self::no('No such withdrawal.', 'not_found');
-        if ((int) $w['user_id'] === $staffUid) return self::no('You cannot decide your own withdrawal.', 'own');
+        if ((int) $w['user_id'] === $staffUid && !AdminRoles::alone($staffUid, 'gifts', 'Recorded the payment of their own gift withdrawal', 'gift_withdrawal:' . $id)) return self::no('You cannot decide your own withdrawal.', 'own');
         if ($w['status'] !== 'approved') return self::no('Approve it first.', 'state');
-        $alone = class_exists('AdminRoles') && AdminRoles::soleSuperadminId($staffUid);
+        $alone = (int) $w['approved_by'] === $staffUid && AdminRoles::alone($staffUid, 'gifts', 'Recorded the payment of a withdrawal they approved', 'gift_withdrawal:' . $id);
         if ((int) $w['approved_by'] === $staffUid && !$alone) return self::no('Someone other than the approver records the payment.', 'same_person');
         $transferRef = trim($transferRef);
         if ($transferRef === '' || mb_strlen($transferRef) > 80) return self::no('Give the bank transfer reference.');

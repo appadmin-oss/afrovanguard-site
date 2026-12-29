@@ -123,7 +123,7 @@ VerifyHub::$transport = null;
 $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 ck('wiring: the register actions are management-only and the withdrawal is held',
    str_contains($api, "'vdoc_list', 'vdoc_register', 'vdoc_withdraw', 'vdoc_check'") && str_contains($api, "Approvals::hold('verify_withdraw'")
-   && ($ownAt = strpos($api, 'if (VerifyHub::own((string) $vd[\'holder_email\'], av_admin_actor())) json_out(')) !== false
+   && ($ownAt = strpos($api, 'if (VerifyHub::own((string) $vd[\'holder_email\'], av_admin_actor()) && !AdminRoles::solo(av_admin_actor())) json_out(')) !== false
    && $ownAt < strpos($api, "Approvals::hold('verify_withdraw'"));
 $ht = (string) file_get_contents(AV_ROOT . '/.htaccess');
 ck('wiring: the verify subdomain lands on the hub', str_contains($ht, 'RewriteCond %{HTTP_HOST} ^verify\. [NC]') && str_contains($ht, 'verify/index.php?code=$1'));

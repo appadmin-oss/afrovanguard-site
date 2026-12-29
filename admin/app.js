@@ -4624,7 +4624,7 @@
     if (!r || !(r.reached | 0) && !(r.stopped | 0)) return '';
     var pc = function (n) { return r.reached ? ' (' + Math.round(100 * n / r.reached) + '%)' : ''; };
     var ch = Object.keys(r.by_channel || {}).map(function (k) { return escapeHtml({ portal: 'portal', email: 'email', whatsapp: 'WhatsApp', sms: 'SMS', unknown: 'other' }[k] || k) + ' ' + r.by_channel[k]; });
-    return '<p class="muted tiny">Results: ' + (r.reached | 0) + ' reached · ' + (r.clicked | 0) + ' clicked' + pc(r.clicked | 0) + (ch.length ? ' (' + ch.join(', ') + ')' : '')
+    return '<p class="muted tiny">Results: ' + (r.reached | 0) + ' reached (' + (r.outside | 0) + ' by email, SMS or WhatsApp; the rest in the portal only) · ' + (r.clicked | 0) + ' clicked' + pc(r.clicked | 0) + (ch.length ? ' (' + ch.join(', ') + ')' : '')
       + ' · ' + (r.signed_in | 0) + ' signed in within a week' + pc(r.signed_in | 0) + ' · ' + (r.attended | 0) + ' checked in within two weeks' + pc(r.attended | 0)
       + ((r.stopped | 0) ? ' · ' + r.stopped + (camp ? ' stopped getting it after they acted' : ' left out because they had already acted') : '') + '</p>';
   }
@@ -4677,6 +4677,42 @@
       list_id: +engVal('engBcList'), send_on: engVal('engBcDay'), send_at: engVal('engBcAt') || '09:00', zone: engVal('engBcZone'), personalise: $('#engBcPers').checked,
       channels: [].slice.call(document.querySelectorAll('input[name=engBcCh]:checked')).map(function (c) { return c.value; }) };
   }
+  /* The template picked, shown in full before it fills the form (ADR 0152). */
+  function engTplShow() {
+    var box = $('#engBcTplShow'); if (!box) return;
+    var tp = engTpls()[engVal('engBcTpl')];
+    if (!tp) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = '<p class="eng-prev-k">Template</p><p><strong>' + escapeHtml(tp.title || '') + '</strong></p>'
+      + String(tp.body || '').split(/\n{2,}/).map(function (p) { return '<p>' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>'; }).join('')
+      + (tp.sms ? '<p class="eng-prev-k">SMS and WhatsApp text</p><p>' + escapeHtml(tp.sms) + '</p>' : '')
+      + ((tp.cta || tp.url) ? '<p class="muted tiny">Button: ' + escapeHtml(tp.cta || 'Open your portal') + (tp.url ? ' → ' + escapeHtml(tp.url) : '') + '</p>' : '');
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'engBcTpl') engTplShow(); });
+  /* How the message will arrive on each channel, from the code that sends it (ADR 0152). */
+  function engBcPreview() {
+    var box = $('#engBcPrev'), btn = $('#engBcPreview'); if (!box) return;
+    btn.disabled = true; box.hidden = false; box.textContent = 'Building the preview…';
+    post('engage_bc_preview', engBcBody()).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted tiny">' + escapeHtml(d.error || 'No preview.') + '</p>'; return; }
+      var on = function (c) { return (d.channels || []).indexOf(c) >= 0; };
+      var pane = function (k, label, inner, off) { return '<div class="eng-prev-pane' + (off ? ' is-off' : '') + '" data-ch="' + k + '"><p class="eng-prev-k">' + label + (off ? ' · not ticked for this broadcast' : '') + '</p>' + inner + '</div>'; };
+      var smsLen = (d.sms || '').length;
+      box.innerHTML = '<p class="muted tiny">As ' + escapeHtml(d.who) + ' would get it.'
+        + (d.ai ? ' With AI on, each member’s copy is reworded for them; this shows the words as written.' : '')
+        + (d.brackets ? ' <b>Words in [square brackets] still need filling in.</b>' : '') + '</p>'
+        + '<div class="eng-prev-grid">'
+        + pane('email', 'Email', '<p class="tiny"><b>Subject:</b> ' + escapeHtml(d.email.subject) + '</p><iframe class="eng-prev-mail" title="Email preview" sandbox="" referrerpolicy="no-referrer"></iframe>', !on('email'))
+        + pane('whatsapp', 'WhatsApp', '<div class="eng-prev-wa">' + escapeHtml(d.whatsapp.text).replace(/\n/g, '<br>') + '</div><p class="muted tiny">Template: ' + escapeHtml(d.whatsapp.template)
+            + (d.whatsapp.known ? '' : ' (its fixed wording is held by Meta; the heading and message go where shown)') + '</p>', !on('whatsapp'))
+        + pane('sms', 'SMS', '<div class="eng-prev-sms">' + escapeHtml(d.sms) + '</div><p class="muted tiny">' + smsLen + ' of ' + d.sms_max + ' characters' + (smsLen > 160 ? ', sent as ' + Math.ceil(smsLen / 153) + ' texts' : '') + '</p>', !on('sms'))
+        + pane('portal', 'Portal', '<p><strong>' + escapeHtml(d.portal.title) + '</strong></p><p class="tiny">' + escapeHtml(d.portal.text).replace(/\n/g, '<br>') + '</p>', false)
+        + '</div>';
+      var f = box.querySelector('.eng-prev-mail'); if (f) f.srcdoc = d.email.html;
+    }).finally(function () { btn.disabled = false; });
+  }
+  document.addEventListener('click', function (e) { if (e.target && e.target.id === 'engBcPreview') engBcPreview(); });
   function engListBody() {
     var csv = function (v) { return String(v || '').split(/[\s,;]+/).filter(Boolean); };
     return { id: +($('#engListForm').getAttribute('data-edit') || 0), name: engVal('engLName'),
@@ -4870,7 +4906,7 @@
       e.preventDefault();
       post('engage_list_save', engListBody()).then(function (r) {
         if (!r.data.ok) { toast(r.data.error || 'Not saved.', false); return; }
-        toast('List saved: ' + (r.data.count | 0) + ' members now.', true); f.reset(); f.removeAttribute('data-edit'); loadEngMore();
+        toast('List saved: ' + (r.data.count | 0) + ' members now.' + (r.data.unapproved ? ' ' + r.data.unapproved + ' approved message(s) to it went back for approval, because who they reach changed.' : ''), true); f.reset(); f.removeAttribute('data-edit'); loadEngMore();
       });
     }
   });

@@ -149,7 +149,7 @@ final class OfflinePayments
         if (!in_array($purpose, self::PURPOSES, true)) return ['ok' => false, 'error' => 'Say what the payment is for: ' . implode(' or ', self::PURPOSES) . '.'];
         $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE id = ?'); $st->execute([$userId]);
         if ($userId <= 0 || !$st->fetchColumn()) return ['ok' => false, 'error' => 'No such account.'];
-        if (self::isPayer($userId, $by)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Pay through Paystack, or ask another Super Admin.'];
+        if (self::isPayer($userId, $by) && !AdminRoles::alone($by, 'money', 'Opened offline payment (' . $purpose . ') on their own account', 'user:' . $userId)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Pay through Paystack, or ask another Super Admin.'];
         $reason = mb_substr(trim($reason), 0, 500);
         if (mb_strlen($reason) < self::EXCEPTION_REASON_MIN) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Write down why this member cannot pay through Paystack (at least ' . self::EXCEPTION_REASON_MIN . ' characters). They are shown it.'];
         if ($open = self::openException($userId, $purpose)) return ['ok' => true, 'unchanged' => true, 'exception' => $open];
@@ -252,7 +252,7 @@ final class OfflinePayments
            portal as a member's ($via 'member'), where it is checked the same
            way — what is refused here is signing your own money in as staff,
            the half of the rule the override at the other end also keeps. */
-        if ($via === 'staff' && self::isPayer($userId, $by)) {
+        if ($via === 'staff' && self::isPayer($userId, $by) && !AdminRoles::alone($by, 'money', 'Recorded an offline payment to their own account as staff', 'user:' . $userId)) {
             return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Send your payment from the portal, or let another member of staff record it.'];
         }
 
@@ -472,8 +472,8 @@ final class OfflinePayments
         if ($p['status'] !== 'checked') return ['ok' => false, 'error' => 'Only a payment whose receipt has been checked is confirmed this way.'];
         $note = mb_substr(trim($note), 0, 500);
         if (mb_strlen($note) < 3) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say what you checked — e.g. "In the GTB statement, 9 Nov".'];
-        if ($who = self::ownPayment($p, $by)) return ['ok' => false, 'code' => 'own_account', 'error' => 'You ' . $who . ' this payment. Another admin confirms it.'];
-        if (self::grantedIt($p, $by)) return ['ok' => false, 'code' => 'granted', 'error' => 'You opened the offline exception this payment came in under. Another admin confirms the money arrived.'];
+        if (($who = self::ownPayment($p, $by)) && !AdminRoles::alone($by, 'money', 'Confirmed an offline payment they ' . $who, 'offline#' . $id)) return ['ok' => false, 'code' => 'own_account', 'error' => 'You ' . $who . ' this payment. Another admin confirms it.'];
+        if (self::grantedIt($p, $by) && !AdminRoles::alone($by, 'money', 'Confirmed a payment under an offline exception they opened', 'offline#' . $id)) return ['ok' => false, 'code' => 'granted', 'error' => 'You opened the offline exception this payment came in under. Another admin confirms the money arrived.'];
         if ($why = self::reuseNow($p)) return ['ok' => false, 'code' => 'reused', 'error' => $why];
         Database::pdo()->prepare('UPDATE offline_payments SET decision_note = ? WHERE id = ?')->execute(['CONFIRMED: ' . $note, $id]);
         self::audit('offline.confirmed', (int) $p['user_id'], '#' . $id . ' · ' . $note, $by);
@@ -592,8 +592,8 @@ final class OfflinePayments
         if ($p['status'] !== 'held') return ['ok' => false, 'error' => 'Only a held payment can be approved this way.'];
         $note = mb_substr(trim($note), 0, 500);
         if (mb_strlen($note) < 10) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Write down why you are approving it against the check — at least a sentence.'];
-        if ($who = self::ownPayment($p, $by)) return ['ok' => false, 'code' => 'own_account', 'error' => 'You ' . $who . ' this payment. Another Super Admin approves it against the check.'];
-        if (self::grantedIt($p, $by)) return ['ok' => false, 'code' => 'granted', 'error' => 'You opened the offline exception this payment came in under. Another Super Admin approves it against the check.'];
+        if (($who = self::ownPayment($p, $by)) && !AdminRoles::alone($by, 'money', 'Approved against the check an offline payment they ' . $who, 'offline#' . $id)) return ['ok' => false, 'code' => 'own_account', 'error' => 'You ' . $who . ' this payment. Another Super Admin approves it against the check.'];
+        if (self::grantedIt($p, $by) && !AdminRoles::alone($by, 'money', 'Approved against the check a payment under an offline exception they opened', 'offline#' . $id)) return ['ok' => false, 'code' => 'granted', 'error' => 'You opened the offline exception this payment came in under. Another Super Admin approves it against the check.'];
         if ($why = self::reuseNow($p)) return ['ok' => false, 'code' => 'reused', 'error' => $why . ' That is not overridden.'];
         Database::pdo()->prepare('UPDATE offline_payments SET decision_note = ? WHERE id = ?')->execute(['OVERRIDE: ' . $note, $id]);
         self::audit('offline.override', (int) $p['user_id'], '#' . $id . ' · ' . $note, $by);

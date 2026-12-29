@@ -72,7 +72,7 @@ $ids = array_map(static fn($m) => (int) $m['id'], EngageCampaigns::get((int) $c[
 EngageLevels::record($chi, 'click', 'bcast:999999@email');
 $at('2026-12-21 09:30:00');
 /* Active members, so no win-back message uses up the week's WhatsApp first. */
-foreach ([$ada, $bola, $chi] as $x) EngageLevels::record($x, 'visit', 'test');
+foreach ([$ada, $bola, $chi] as $x) EngageLevels::record($x, 'declare', 'test');   // not a sign-in or a visit
 Engage::cronTick();
 $got = static fn(int $bid): array => array_map('intval', $db->query("SELECT DISTINCT user_id FROM engage_sends WHERE kind = 'bcast' AND ref = '$bid' AND ok = 1")->fetchAll(PDO::FETCH_COLUMN));
 $g1 = $got($ids[0]); sort($g1);

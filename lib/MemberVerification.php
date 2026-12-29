@@ -233,7 +233,7 @@ final class MemberVerification
         if ($userId <= 0) return ['ok' => false, 'error' => 'No such member.'];
         /* Nobody vouches for, or takes back, their own standing. */
         $mine = self::emailOf($userId);
-        if ($mine !== '' && strcasecmp($mine, trim($by)) === 0) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another admin records this.'];
+        if ($mine !== '' && strcasecmp($mine, trim($by)) === 0 && !AdminRoles::alone($by, 'members', 'Recorded their own standing: ' . $action, 'user:' . $userId)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another admin records this.'];
         $was = self::state($userId);
         if ($was === $state && $state !== '') return ['ok' => true, 'unchanged' => true, 'state' => $state, 'said' => 'Already ' . $state . '.'];
         $now = gmdate('Y-m-d H:i:s');

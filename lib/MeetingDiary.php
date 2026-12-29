@@ -242,7 +242,8 @@ final class MeetingDiary
             if (isset($seen[$mid])) continue;
             $seen[$mid] = true;
             /* Nobody records their own attendance (HANDBOOK invariant 1): kept, not counted. */
-            $self = $mid === $me;
+            /* The only Super Admin has nobody else to record them, so theirs counts at once, recorded as alone (ADR 0153). */
+            $self = $mid === $me && !AdminRoles::alone($me, 'meetings', 'Recorded their own attendance', 'meeting_diary:' . $diaryId);
             $pdo->prepare('DELETE FROM meeting_diary_attendance WHERE diary_id = ? AND member_id = ?')->execute([$diaryId, $mid]);
             $pdo->prepare('INSERT INTO meeting_diary_attendance (diary_id, member_id, name, email, matched_by, on_time, counted, recorded_by, recorded_at) VALUES (?,?,?,?,?,?,?,?,?)')
                 ->execute([$diaryId, $mid, (string) $member['name'], strtolower((string) $member['email']), $by, $onTime ? 1 : 0, ($onTime && !$self) ? 1 : 0, $me, gmdate('Y-m-d H:i:s')]);

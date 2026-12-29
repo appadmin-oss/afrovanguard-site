@@ -155,6 +155,16 @@ final class EngageChannels
     {
         $to = trim((string) ($m['email'] ?? ''));
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return self::no('email', 'No email address.');
+        $html = self::emailHtml($m);
+        $opt = ['bulk' => true];
+        if (!empty($m['unsub_url'])) $opt['headers'] = ['List-Unsubscribe' => '<' . $m['unsub_url'] . '>', 'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click'];
+        $ok = Mailer::send($to, (string) ($m['subject'] ?? $m['title']), $html, $opt);
+        return $ok ? self::yes('email') : self::no('email', Mailer::lastError() !== '' ? Mailer::lastError() : 'The email was not sent.');
+    }
+
+    /** The email exactly as a member receives it; the staff preview uses the same function (ADR 0152). */
+    public static function emailHtml(array $m): string
+    {
         $paras = $m['paras'] ?? [htmlspecialchars((string) ($m['text'] ?? ''), ENT_QUOTES, 'UTF-8')];
         $cta = !empty($m['url']) ? ['text' => (string) ($m['cta'] ?? 'Open your portal'), 'url' => (string) $m['url']] : null;
         $foot = !empty($m['unsub_url'])
@@ -165,11 +175,28 @@ final class EngageChannels
         if (!empty($m['season']) && class_exists('EngageLibrary') && ($th = EngageLibrary::theme((string) $m['season']))) {
             $shellOpt = ['accent' => $th['accent'], 'eyebrow' => $th['eyebrow'], 'banner' => $th['banner'], 'banner_alt' => $th['alt']];
         }
-        $html = Mailer::shell((string) $m['title'], $paras, $cta, (string) ($m['preheader'] ?? mb_substr((string) ($m['text'] ?? ''), 0, 110)), $shellOpt);
-        $opt = ['bulk' => true];
-        if (!empty($m['unsub_url'])) $opt['headers'] = ['List-Unsubscribe' => '<' . $m['unsub_url'] . '>', 'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click'];
-        $ok = Mailer::send($to, (string) ($m['subject'] ?? $m['title']), $html, $opt);
-        return $ok ? self::yes('email') : self::no('email', Mailer::lastError() !== '' ? Mailer::lastError() : 'The email was not sent.');
+        return Mailer::shell((string) $m['title'], $paras, $cta, (string) ($m['preheader'] ?? mb_substr((string) ($m['text'] ?? ''), 0, 110)), $shellOpt);
+    }
+
+    /**
+     * A WhatsApp as the member's phone shows it: the approved template's wording with the heading and the
+     * message in its two places. The first template's wording lives with Meta, so only its two parts are shown.
+     */
+    public static function waPreview(array $m): array
+    {
+        $name = self::waTemplateName();
+        $p1 = self::waParam((string) $m['title']); $p2 = self::waBody($m);
+        $known = $name === self::WA_TEMPLATE;
+        return ['template' => $name, 'known' => $known, 'text' => $known ? str_replace(['{{1}}', '{{2}}'], [$p1, $p2], self::WA_BODY) : $p1 . "\n\n" . $p2];
+    }
+
+    /** Where a broadcast's own link stood in its short text; the message's (tracked) link is added once, at the end. */
+    public const LINK = '{link}';
+
+    /** The short text without the link marker, tidied where it stood. */
+    private static function unmark(string $s): string
+    {
+        return trim((string) preg_replace(['/\s*' . preg_quote(self::LINK, '/') . '\s*/u', '/\s+([.,;!?])/u'], [' ', '$1'], $s));
     }
 
     /** The SMS text: the message and its link, inside three segments. */
@@ -177,7 +204,7 @@ final class EngageChannels
     {
         $url = (string) ($m['url'] ?? '');
         $tail = $url !== '' ? ' ' . $url : '';
-        $body = trim((string) preg_replace('/\s+/u', ' ', (string) ($m['sms'] ?? $m['text'] ?? $m['title'])));
+        $body = self::unmark((string) preg_replace('/\s+/u', ' ', (string) ($m['sms'] ?? $m['text'] ?? $m['title'])));
         $room = self::SMS_MAX - mb_strlen($tail);
         if (mb_strlen($body) > $room) $body = rtrim(mb_substr($body, 0, max(0, $room - 1))) . '…';
         return $body . $tail;
@@ -244,6 +271,8 @@ final class EngageChannels
     public const WA_SAMPLES = ['Season’s greetings, Ada', 'Thank you for every step you took with us this year. Carry the love of this season into 2027, and let us rise bold together. https://afrovanguard.org.ng/portal/'];
     /** The template the Studio sends with once Meta approves it (the body above), and the first one, kept until then. */
     public const WA_TEMPLATE = 'av_member_love';
+    /** The longest filled-in template body Meta accepts. */
+    public const WA_MAX = 1024;
     public const WA_TEMPLATE_FIRST = 'av_member_update';
 
     /**
@@ -341,8 +370,16 @@ final class EngageChannels
      */
     public static function waBody(array $m): string
     {
-        return self::waParam((string) ($m['wa'] ?? $m['sms'] ?? $m['text'] ?? '') . (!empty($m['url']) ? ' ' . $m['url'] : '')
-            . (!empty($m['wa_stop']) ? ' To stop WhatsApp messages: ' . $m['wa_stop'] : ''));
+        $tail = (!empty($m['url']) ? ' ' . $m['url'] : '') . (!empty($m['wa_stop']) ? ' To stop WhatsApp messages: ' . $m['wa_stop'] : '');
+        $words = trim((string) preg_replace('/\s+/u', ' ', self::unmark((string) ($m['wa'] ?? $m['sms'] ?? $m['text'] ?? ''))));
+        /* Meta refuses a template whose filled-in body passes 1,024 characters: the words give way, never the link or the stop link. */
+        $room = min(900, self::WA_MAX - (mb_strlen(self::WA_BODY) - 10) - mb_strlen(self::waParam((string) ($m['title'] ?? '')))) - mb_strlen($tail);
+        if (mb_strlen($words) > $room) {
+            $cut = mb_substr($words, 0, max(40, $room - 1));
+            $sp = mb_strrpos($cut, ' ');
+            $words = rtrim($sp !== false && $sp > mb_strlen($cut) - 40 ? mb_substr($cut, 0, $sp) : $cut, " ,;:") . '…';
+        }
+        return self::waParam($words . $tail);
     }
 
     private static function whatsapp(array $m): array

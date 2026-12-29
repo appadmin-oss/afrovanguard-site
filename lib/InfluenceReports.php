@@ -499,7 +499,8 @@ final class InfluenceReports
         $r = self::get((int) $t['report_id']);
         if (!$r || $r['status'] === 'final') return ['ok' => false, 'error' => 'This report is final.'];
         if ($staff === '' && self::roleOf($r, $uid) !== 'lead') return ['ok' => false, 'error' => 'Only the Lead or staff can resolve a correction.'];
-        if ($staff !== '' && $actorUid > 0 && in_array($actorUid, [(int) $r['member_id'], (int) $r['lead_id']], true)) return ['ok' => false, 'error' => 'This report is about you or written by you, so somebody else must resolve it.'];
+        if ($staff !== '' && $actorUid > 0 && in_array($actorUid, [(int) $r['member_id'], (int) $r['lead_id']], true)
+            && !AdminRoles::alone($actorUid, 'people', 'Resolved a correction on an influence report about them or written by them', 'influence_report:' . (int) $r['id'])) return ['ok' => false, 'error' => 'This report is about you or written by you, so somebody else must resolve it.'];
         $note = self::clip($note, self::MAX_NOTE);
         if (mb_strlen($note) < 5) return ['ok' => false, 'error' => 'Say what was done about it.'];
         $by = $staff !== '' ? 'Staff' : (self::names([$uid])[$uid] ?? 'The Lead');

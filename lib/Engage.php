@@ -395,7 +395,7 @@ final class Engage
     {
         $a = self::affirmation($id);
         if (!$a || $a['status'] !== 'draft') return ['ok' => false, 'error' => 'Only a draft can be approved.'];
-        if (mb_strtolower(trim($a['created_by'])) === mb_strtolower(trim($by))) return ['ok' => false, 'code' => 'own', 'error' => 'Somebody else approves what you wrote: that is what keeps the voice consistent and the queue covered when one of you is away.'];
+        if (mb_strtolower(trim($a['created_by'])) === mb_strtolower(trim($by)) && !AdminRoles::alone($by, 'engage', 'Approved a declaration they wrote', 'affirmation:' . $id)) return ['ok' => false, 'code' => 'own', 'error' => 'Somebody else approves what you wrote: that is what keeps the voice consistent and the queue covered when one of you is away.'];
         if ($a['publish_on'] !== '') {
             $st = Database::pdo()->prepare("SELECT id FROM engage_affirmations WHERE status = 'approved' AND publish_on = ? AND id <> ?");
             $st->execute([$a['publish_on'], $id]);
@@ -647,6 +647,25 @@ final class Engage
     }
 
     /** The send log row for one message to one member on one channel, or null. */
+    /** A broadcast copy the AI wrote for this member, kept in their portal row's payload ('' when none). */
+    private static function aiCopy(string $ref, int $uid): string
+    {
+        try {
+            $st = Database::pdo()->prepare("SELECT payload FROM engage_sends WHERE kind = 'bcast' AND ref = ? AND user_id = ? AND channel = 'portal'");
+            $st->execute([$ref, $uid]);
+            $j = json_decode((string) ($st->fetchColumn() ?: ''), true);
+            return is_array($j) ? (string) ($j['ai'] ?? '') : '';
+        } catch (Throwable $e) { return ''; }
+    }
+
+    private static function keepAiCopy(string $ref, int $uid, string $text): void
+    {
+        try {
+            Database::pdo()->prepare("UPDATE engage_sends SET payload = ? WHERE kind = 'bcast' AND ref = ? AND user_id = ? AND channel = 'portal' AND (payload IS NULL OR payload = '')")
+                ->execute([json_encode(['ai' => $text], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $ref, $uid]);
+        } catch (Throwable $e) {}
+    }
+
     private static function sendRow(string $kind, string $ref, int $uid, string $channel): ?array
     {
         $st = Database::pdo()->prepare('SELECT ok, attempts, retry_at, code FROM engage_sends WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?');
@@ -667,16 +686,38 @@ final class Engage
      */
     private static function pending(string $kind, string $ref, int $uid, array $channels): bool
     {
+        return self::todo($kind, $ref, $uid, $channels) !== [];
+    }
+
+    /** The channels of a message still to go to this member: no log row yet, or a retry that is due. */
+    private static function todo(string $kind, string $ref, int $uid, array $channels): array
+    {
         $channels = array_values(array_unique(array_filter($channels, [EngageChannels::class, 'available'])));
-        if (!$channels) return false;
+        if (!$channels) return [];
         $st = Database::pdo()->prepare('SELECT channel, ok, attempts, retry_at, code FROM engage_sends WHERE kind = ? AND ref = ? AND user_id = ?');
         $st->execute([$kind, $ref, $uid]);
-        $have = [];
+        $have = []; $due = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $have[$r['channel']] = true;
-            if ((int) $r['ok'] === 0 && (string) $r['retry_at'] !== '' && (string) $r['retry_at'] <= self::stamp() && (int) $r['attempts'] < EngageGuard::maxFor((string) $r['code'])) return true;
+            if ((int) $r['ok'] === 0 && (string) $r['retry_at'] !== '' && (string) $r['retry_at'] <= self::stamp() && (int) $r['attempts'] < EngageGuard::maxFor((string) $r['code'])) $due[] = (string) $r['channel'];
         }
-        foreach ($channels as $c) if (!isset($have[$c])) return true;
+        foreach ($channels as $c) if (!isset($have[$c])) $due[] = $c;
+        return array_values(array_unique(array_intersect($due, $channels)));
+    }
+
+    /**
+     * Whether any of these channels could go to this member in this tick, checked before their copy is built
+     * (and before any AI call): not in quiet hours; email only while this tick has room; SMS and WhatsApp only with a phone.
+     */
+    private static function couldGo(array $todo, array $prefs, DateTimeImmutable $local): bool
+    {
+        if (EngageGuard::inQuiet($local)) return false;
+        foreach ($todo as $c) {
+            if (in_array($c, EngageGuard::PAID, true) && $prefs['phone'] === '') continue;
+            if ($c === 'email' && !EngageGuard::emailRoom()) continue;
+
+            return true;
+        }
         return false;
     }
 
@@ -710,9 +751,14 @@ final class Engage
             if ($row && ((int) $row['ok'] === 1 || (int) $row['attempts'] >= EngageGuard::maxFor((string) $row['code']) || (string) $row['retry_at'] === '' || (string) $row['retry_at'] > self::stamp())) continue;
             $g = EngageGuard::check($ch, $uid, $level, $local, $quiet, empty($msg['uncapped']));
             if (!$g['ok']) {
-                /* Past this member's weekly SMS/WhatsApp cap: final for this message (they still have the portal and email copy). */
-                if ($g['wait'] === 'skip' && !$row) {
-                    try { $db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, error, code, sent_at) VALUES (?,?,?,?,0,?,'capped',?)")->execute([$kind, $ref, $uid, $ch, $g['why'], self::stamp()]); } catch (Throwable $e) {}
+                /* Past this member's weekly SMS/WhatsApp cap. A broadcast's copy waits half a day and tries again while the
+                   broadcast is still going out (a gift reminder must not cost a WhatsApp-only member a campaign); anything else is final. */
+                if ($g['wait'] === 'skip') {
+                    $later = $kind === 'bcast' ? gmdate('Y-m-d H:i:s', self::nowTs() + 12 * 3600) : '';
+                    try {
+                        if (!$row) $db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, error, code, retry_at, sent_at) VALUES (?,?,?,?,0,0,?,'capped',?,?)")->execute([$kind, $ref, $uid, $ch, $g['why'], $later, self::stamp()]);
+                        elseif ($later !== '') $db->prepare("UPDATE engage_sends SET code = 'capped', retry_at = ? WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?")->execute([$later, $kind, $ref, $uid, $ch]);
+                    } catch (Throwable $e) {}
                 }
                 continue;
             }
@@ -1244,13 +1290,18 @@ final class Engage
                 if ($budget['left'] <= 0) break;
                 if (!isset($b['ids'][$uid]) || !EngageBroadcasts::dueFor($b, $local, $hq, EngageSmart::sendAt($b, $uid, $local->getTimezone()))) continue;
                 $bCh = array_values(array_intersect(array_merge(['portal'], $p['channels']), $b['channels']));
-                if (!self::pending('bcast', (string) $b['id'], $uid, $bCh)) continue;
+                $todo = self::todo('bcast', (string) $b['id'], $uid, $bCh);
+                if (!$todo || !self::couldGo($todo, $p, $local)) continue;
                 /* After a campaign's first message: a member who already did what it asked gets no more of it. */
                 if (empty($b['first']) && EngageSmart::acted((int) $b['campaign_id'], $uid, (string) $b['exit_on'], (string) $b['since'])) {
                     EngageSmart::skipActed((int) $b['id'], $uid, $bCh);
                     continue;
                 }
-                $n = self::deliver('bcast', (string) $b['id'], $m, $p, EngageBroadcasts::message($b, $uid, $context(), $p), $budget, $level, $local, true);
+                /* The member's AI-written copy is made once and kept with their portal copy, never asked for again. */
+                $b['ai_cache'] = self::aiCopy((string) $b['id'], $uid);
+                $bm = EngageBroadcasts::message($b, $uid, $context(), $p);
+                $n = self::deliver('bcast', (string) $b['id'], $m, $p, $bm, $budget, $level, $local, true);
+                if (($bm['ai'] ?? '') !== '' && $b['ai_cache'] === '') self::keepAiCopy((string) $b['id'], $uid, (string) $bm['ai']);
                 $budget['left'] -= $n; $out['broadcast'] += $n; $bSent[$b['id']] = ($bSent[$b['id']] ?? 0) + $n;
             }
             } catch (Throwable $e) {

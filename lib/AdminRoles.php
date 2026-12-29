@@ -349,6 +349,61 @@ final class AdminRoles
     }
 
     /**
+     * ADR 0153: the one question every "somebody else must…" refusal asks. True only when
+     * $who — an address, or an lms_users id — is the organisation's only Super Admin, so
+     * there is nobody else to ask. Anything else (a token sign-in, an ordinary admin, one of
+     * two Super Admins) is false, and the refusal stands.
+     */
+    public static function solo(string|int $who): bool
+    {
+        if (is_int($who)) return self::soleSuperadminId($who);
+        $who = trim($who);
+        if ($who !== '' && ctype_digit($who)) return self::soleSuperadminId((int) $who);
+        /* A held act runs as "requester (approved by approver)": it is the only Super Admin's
+           alone only when every person it names is them. */
+        $named = self::named($who);
+        if (!$named) return false;
+        foreach ($named as $em) if (!self::soleSuperadmin($em)) return false;
+        return true;
+    }
+
+    /** @return list<string> the addresses an actor string names, lower-cased. */
+    private static function named(string $who): array
+    {
+        if (!preg_match_all('/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/', $who, $m)) return [];
+        return array_values(array_unique(array_map('strtolower', $m[0])));
+    }
+
+    /**
+     * solo(), and when it is true, the audit trail says so: the act a second person would
+     * have made goes ahead, recorded as done alone. Call it only where the refusal would
+     * otherwise apply — `if ($own && !AdminRoles::alone($by, …)) return refusal;` — so the
+     * note is written for the act that needed it, and only then.
+     */
+    public static function alone(string|int $who, string $area, string $what, string|int $target = ''): bool
+    {
+        if (!self::solo($who)) return false;
+        /* One note per act: a rule asked twice in one request (a wrapper and the act it calls) is written once. */
+        static $said = [];
+        $key = strtolower($area . '|' . $target . '|' . $what . '|' . $who);
+        if (isset($said[$key])) return true;
+        $said[$key] = true;
+        $actor = is_int($who) || ctype_digit(trim((string) $who)) ? self::emailOfId((int) $who) : (self::named((string) $who)[0] ?? '');
+        if (class_exists('AdminAudit')) {
+            try { AdminAudit::log(mb_substr($area, 0, 24), 'alone', (string) $target, '[alone: only Super Admin] ' . $what, null, $actor); }
+            catch (Throwable $e) { error_log('[adminroles] alone note: ' . $e->getMessage()); }
+        }
+        return true;
+    }
+
+    private static function emailOfId(int $uid): string
+    {
+        if ($uid <= 0) return '';
+        try { $s = Database::pdo()->prepare('SELECT email FROM lms_users WHERE id = ?'); $s->execute([$uid]); return strtolower((string) $s->fetchColumn()); }
+        catch (Throwable $e) { return ''; }
+    }
+
+    /**
      * Who besides $me could approve what $me asks (ADR 0106): valid Studio admins and
      * Super Admins, or only Super Admins when $needs is 'superadmin'. Empty means
      * nobody: the act runs at once, recorded as done alone, instead of waiting for

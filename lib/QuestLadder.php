@@ -212,7 +212,7 @@ final class QuestLadder
         $s = self::find($id);
         if (!$s) return ['error' => 'That suggestion does not exist.'];
         if ($s['status'] !== 'open') return ['error' => 'This was already ' . $s['status'] . '.'];
-        if ((int) $by['id'] === (int) $s['member_id']) return ['error' => 'This is about you, so somebody else must decide it.'];
+        if ((int) $by['id'] === (int) $s['member_id'] && !AdminRoles::alone((int) $by['id'], 'quest', 'Decided a ladder suggestion about themselves, #' . $id, 'member#' . (int) $s['member_id'])) return ['error' => 'This is about you, so somebody else must decide it.'];
         return ['row' => $s];
     }
 

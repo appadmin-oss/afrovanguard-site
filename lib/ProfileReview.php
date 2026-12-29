@@ -156,7 +156,7 @@ final class ProfileReview
         if (!$r) return self::no('That change was not found.', 'not_found');
         if ($r['status'] !== 'held') return self::no('That change was already decided.');
         $actor = strtolower(trim($actor));
-        if ($actor === '' || $actor === strtolower((string) $r['email'])) return self::no('This is your own profile. Somebody else decides it.', 'own');
+        if ($actor === '' || ($actor === strtolower((string) $r['email']) && !AdminRoles::alone($actor, 'members', ($apply ? 'Saved' : 'Declined') . ' a change to their own profile', 'profile_change:' . $id))) return self::no('This is your own profile. Somebody else decides it.', 'own');
         $note = mb_substr(trim($note), 0, 200);
         if (!$apply && $note === '') return self::no('Say why, in a few words: the member is shown it.');
         $st = self::settle($id, $apply, $note !== '' ? $note : 'Checked by the office.', $actor);

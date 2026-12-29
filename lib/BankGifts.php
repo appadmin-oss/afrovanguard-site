@@ -92,7 +92,7 @@ final class BankGifts
         $g = self::get($id);
         if (!$g) return ['ok' => false, 'code' => 'not_found', 'error' => 'No such gift.'];
         if ($g['status'] !== 'pending') return ['ok' => false, 'code' => 'decided', 'error' => 'This gift was already ' . $g['status'] . '.'];
-        if ( $by === strtolower((string) $g['submitted_by'])) {
+        if ($by === strtolower((string) $g['submitted_by']) && !AdminRoles::alone($by, 'money', 'Verified a bank gift they recorded', 'bank_gift:' . $id)) {
             return ['ok' => false, 'code' => 'own_submission', 'error' => 'Somebody other than the person who recorded it must verify it.'];
         }
         $pdo = Database::pdo();

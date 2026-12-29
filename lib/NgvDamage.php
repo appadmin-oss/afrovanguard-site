@@ -279,7 +279,8 @@ final class NgvDamage
             if ($d['status'] !== 'assessing') return ['ok' => false, 'code' => 'assess_first', 'error' => 'Assess it first: record what it costs, then decide what they pay.'];
             /* Whoever wrote the report is a witness to it, not its judge. A member's
                own report is theirs, so it does not bar anybody. */
-            if ((int) $d['reported_by'] > 0 && (int) $d['reported_by'] !== (int) $d['member_id'] && (int) $d['reported_by'] === $byUid) {
+            if ((int) $d['reported_by'] > 0 && (int) $d['reported_by'] !== (int) $d['member_id'] && (int) $d['reported_by'] === $byUid
+                && !AdminRoles::alone($byUid, 'ngv', 'Decided the charge for damage they reported', 'ngv:member:' . (int) $d['member_id'])) {
                 return ['ok' => false, 'code' => 'reporter', 'error' => 'You reported this, so somebody else decides what they pay.'];
             }
             /* Deliberately NOT defaulted to the assessed cost. Billing somebody

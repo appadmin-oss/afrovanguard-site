@@ -74,6 +74,12 @@ final class EngageGuard
     }
 
     /** May one more email go now? Not while the mail server has us paused, and at most AV_ENGAGE_EMAIL_PER_TICK a tick. */
+    /** Whether this tick could still send an email, without taking a place (EngageGuard::emailGate takes one). */
+    public static function emailRoom(): bool
+    {
+        return self::pausedUntil('email') <= Engage::nowTs() && self::$emailTick < self::cfgInt('AV_ENGAGE_EMAIL_PER_TICK', 25, 1, 1000);
+    }
+
     public static function emailGate(): bool
     {
         if (self::pausedUntil('email') > Engage::nowTs()) return false;
@@ -110,7 +116,8 @@ final class EngageGuard
             if ($h < 8 || $h >= 20) return ['ok' => false, 'wait' => 'later', 'why' => 'SMS goes 08:00–20:00 Lagos time'];
         }
         $cap = (int) (EngageLevels::policy($level)['paid'] ?? 2);
-        $paid = self::count("SELECT COUNT(*) FROM engage_sends WHERE user_id = ? AND ok = 1 AND channel IN ('sms','whatsapp') AND sent_at >= ?", [$uid, self::since(7 * 86400)]);
+        /* Sends handed to the Worker count as sent (code queued or leased until it reports back), or one tick could pass the caps. */
+        $paid = self::count("SELECT COUNT(*) FROM engage_sends WHERE user_id = ? AND (ok = 1 OR code IN ('queued','leased')) AND channel IN ('sms','whatsapp') AND sent_at >= ?", [$uid, self::since(7 * 86400)]);
         if ($capped && $paid >= $cap) return ['ok' => false, 'wait' => 'skip', 'why' => 'weekly SMS/WhatsApp cap for this member'];
 
         if (self::pausedUntil($ch) > Engage::nowTs()) return ['ok' => false, 'wait' => 'later', 'why' => 'provider asked us to slow down'];
@@ -120,9 +127,9 @@ final class EngageGuard
         if ($ch === 'whatsapp') {
             if (self::count("SELECT COUNT(*) FROM engage_sends WHERE user_id = ? AND channel = 'whatsapp' AND sent_at >= ?", [$uid, self::since(6)]) > 0) return ['ok' => false, 'wait' => 'later', 'why' => '6 seconds between two messages to one person'];
             if (self::count("SELECT COUNT(*) FROM engage_sends WHERE user_id = ? AND channel = 'whatsapp' AND code = '131049' AND sent_at >= ?", [$uid, self::since(86400)]) > 0) return ['ok' => false, 'wait' => 'later', 'why' => 'Meta’s per-person cap: wait a day'];
-            $already = self::count("SELECT COUNT(*) FROM engage_sends WHERE user_id = ? AND channel = 'whatsapp' AND ok = 1 AND sent_at >= ?", [$uid, self::since(86400)]) > 0;
+            $already = self::count("SELECT COUNT(*) FROM engage_sends WHERE user_id = ? AND channel = 'whatsapp' AND (ok = 1 OR code IN ('queued','leased')) AND sent_at >= ?", [$uid, self::since(86400)]) > 0;
             if (!$already) {
-                $people = self::count("SELECT COUNT(DISTINCT user_id) FROM engage_sends WHERE channel = 'whatsapp' AND ok = 1 AND sent_at >= ?", [self::since(86400)]);
+                $people = self::count("SELECT COUNT(DISTINCT user_id) FROM engage_sends WHERE channel = 'whatsapp' AND (ok = 1 OR code IN ('queued','leased')) AND sent_at >= ?", [self::since(86400)]);
                 if ($people >= self::cfgInt('AV_ENGAGE_WA_DAILY', 250, 1, 1000000)) return ['ok' => false, 'wait' => 'later', 'why' => 'WhatsApp daily tier reached'];
             }
         }

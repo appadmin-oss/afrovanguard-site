@@ -191,7 +191,7 @@ final class Appointments
         self::ensure();
         $c = self::clean($in);
         if (isset($c['error'])) return self::no('invalid', $c['error']);
-        if ($actorUid > 0 && $c['user_id'] === $actorUid) return self::no('own_record', 'Somebody else appoints you.');
+        if ($actorUid > 0 && $c['user_id'] === $actorUid && !AdminRoles::alone($actorUid, 'people', 'Appointed themselves: ' . (string) ($c['title'] ?? ''), 'user:' . $actorUid)) return self::no('own_record', 'Somebody else appoints you.');
         $who = self::user($c['user_id']);
         if (!$who) return self::no('not_found', 'Choose a member from the list.');
         if (($err = self::checkBoss($c['user_id'], $c['reports_to'])) !== null) return self::no('invalid', $err);
@@ -222,7 +222,7 @@ final class Appointments
         $a = self::find($id);
         if (!$a) return self::no('not_found', 'No such appointment.');
         if ($a['status'] !== 'active') return self::no('ended', 'This appointment has ended. Make a new one instead.');
-        if ($actorUid > 0 && $a['user_id'] === $actorUid) return self::no('own_record', 'Somebody else changes your own appointment.');
+        if ($actorUid > 0 && $a['user_id'] === $actorUid && !AdminRoles::alone($actorUid, 'people', 'Changed their own appointment', 'appointment:' . $id)) return self::no('own_record', 'Somebody else changes your own appointment.');
         $next = ['title' => $a['title'], 'reports_to' => $a['reports_to'], 'duties' => $a['duties'], 'ends_on' => $a['ends_on'],
                  'deliverables' => $a['deliverables'], 'review_on' => $a['review_on']];
         foreach (array_keys($next) as $k) if (array_key_exists($k, $patch)) $next[$k] = $patch[$k];
@@ -245,7 +245,7 @@ final class Appointments
         $a = self::find($id);
         if (!$a) return self::no('not_found', 'No such appointment.');
         if ($a['status'] !== 'active') return ['ok' => true, 'unchanged' => true, 'appointment' => $a];
-        if ($actorUid > 0 && $a['user_id'] === $actorUid) return self::no('own_record', 'Somebody else ends your own appointment.');
+        if ($actorUid > 0 && $a['user_id'] === $actorUid && !AdminRoles::alone($actorUid, 'people', 'Ended their own appointment', 'appointment:' . $id)) return self::no('own_record', 'Somebody else ends your own appointment.');
         $reason = self::flat($reason, self::REASON_MAX + 1);
         if (mb_strlen($reason) < 5) return self::no('invalid', 'Say why it ends (a few words), for the record.');
         if (mb_strlen($reason) > self::REASON_MAX) return self::no('invalid', 'Keep the reason under ' . self::REASON_MAX . ' characters.');
