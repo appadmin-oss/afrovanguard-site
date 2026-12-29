@@ -20,3 +20,15 @@ Adding the site to Claude as a custom connector failed with "HTTP 520". The shar
 - Claude is added with `https://mcp.afrovanguard.org.ng/mcp`.
 - The connector host has no ModSecurity. It still has the site's own guards: sign-in on every `/mcp` call, the rate limit, and the BotShield rules.
 - Undoing this means asking the host to allow `python-httpx`, or moving hosts. Do not point the connector host at more of the site.
+
+## Amendment 1 (2026-12-29): the audit before going live
+
+Everything the connector host can reach was read again: the four connector files, `McpOAuth`, the tools in `McpServer` and the meeting code they call. Fixed:
+
+- **Codes only go back to Claude.** A sign-in code may only be sent to `claude.ai`, `claude.com` or this machine (`localhost`, for Claude Code and Claude Desktop), over https except on this machine, with no `user@` in the address (`McpOAuth::REDIRECT_HOSTS`). Before this, anyone could register an app named "Claude" that sent codes to their own site, then trick a member into approving it. Apps registered before the rule are checked again when someone signs in.
+- **A code or refresh key gives keys once, even under a race.** Each is claimed with a compare-and-set (`... WHERE id = ? AND used = 0`, `... AND revoked = 0`); a request that loses the race gets `invalid_grant`.
+- **Registration cannot pile up.** Besides 20 an hour from one address, there are at most 300 a day across the site, and registrations nobody signed in with are cleared after a day.
+- **The connector host's `.htaccess` hands the Authorization header to PHP** the way the main site does, so tokens are read on any PHP setup.
+
+Checked and left as they were: every tool checks the member's permission (`canPost` to write, `canRead`/`visibleWhere` to read); consent is CSRF-checked, same-origin, rate-limited and cannot be framed; addresses come from `CF-Connecting-IP` only when the request came from Cloudflare; codes last five minutes and are stored hashed, as are tokens.
+

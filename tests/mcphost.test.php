@@ -59,3 +59,44 @@ foreach (['mcp.php' => 'mcp.php', 'oauth/token.php' => 'oauth/token.php', 'oauth
 ck('each file there only hands over to the real one', $stubsOk);
 $ht = (string) file_get_contents(AV_ROOT . '/connector-host/htaccess-for-this-folder.txt');
 ck('its .htaccess lists no folders and refuses any other path', str_contains($ht, 'Options -Indexes') && str_contains($ht, '[R=404,L]'));
+
+/* Audit fixes (ADR 0149, amendment 1). */
+ck('codes may only go back to Claude or this machine', McpOAuth::redirectOk('https://claude.ai/api/mcp/auth_callback') && McpOAuth::redirectOk('https://claude.com/api/mcp/auth_callback')
+    && McpOAuth::redirectOk('http://localhost:33418/callback') && !McpOAuth::redirectOk('https://evil.example/cb') && !McpOAuth::redirectOk('https://claude.ai.evil.example/cb')
+    && !McpOAuth::redirectOk('https://evil.claude.ai/cb') && !McpOAuth::redirectOk('https://user@claude.ai/cb') && !McpOAuth::redirectOk('http://claude.ai/cb'));
+ck('an app that sends codes elsewhere cannot register', isset(McpOAuth::register(['client_name' => 'Claude', 'redirect_uris' => ['https://evil.example/cb']])['error']));
+$pdo = Database::pdo(); $old = 'avc_old' . $sfx;
+$pdo->prepare('INSERT INTO oauth_clients (client_id, client_name, redirect_uris, created_ip, created_at, auth_method, secret_hash) VALUES (?,?,?,?,?,?,?)')
+    ->execute([$old, 'Claude', json_encode(['https://evil.example/cb']), '', gmdate('Y-m-d H:i:s'), 'none', '']);
+$r = McpOAuth::checkRequest(['client_id' => $old, 'redirect_uri' => 'https://evil.example/cb', 'response_type' => 'code', 'code_challenge' => str_repeat('a', 43), 'code_challenge_method' => 'S256']);
+ck('an app registered before the rule, sending codes elsewhere, cannot sign anyone in', !$r['ok'] && empty($r['redirect']));
+$pdo->prepare('DELETE FROM oauth_clients WHERE client_id = ?')->execute([$old]);
+
+/* A code gives keys once; its second use gives nothing and takes back the first keys. */
+$cl = McpOAuth::register(['client_name' => 'race-' . $sfx, 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);
+$uid = (int) $pdo->query('SELECT id FROM lms_users ORDER BY id LIMIT 1')->fetchColumn();
+$ver = str_repeat('v', 43); $chal = rtrim(strtr(base64_encode(hash('sha256', $ver, true)), '+/', '-_'), '=');
+$code = McpOAuth::issueCode($uid, $cl['client_id'], 'https://claude.ai/api/mcp/auth_callback', $chal);
+$req = ['grant_type' => 'authorization_code', 'client_id' => $cl['client_id'], 'code' => $code, 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback', 'code_verifier' => $ver];
+[$s1, $b1] = McpOAuth::token($req); [$s2] = McpOAuth::token($req);
+ck('a code gives keys once', $s1 === 200 && $s2 === 400 && McpOAuth::userFor((string) $b1['access_token']) === null);
+/* Two requests racing with one code: only the one whose claim flips `used` gets keys. */
+$src = (string) file_get_contents(AV_ROOT . '/lib/McpOAuth.php');
+ck('codes and refresh keys are claimed with a compare-and-set', str_contains($src, "'UPDATE oauth_codes SET used = 1 WHERE id = ? AND used = 0'") && str_contains($src, "'UPDATE oauth_tokens SET revoked = 1 WHERE id = ? AND revoked = 0'")
+    && substr_count($src, '$claim->rowCount() !== 1') === 2);
+$pdo->prepare('DELETE FROM oauth_codes WHERE client_id = ?')->execute([$cl['client_id']]);
+$pdo->prepare('DELETE FROM oauth_tokens WHERE client_id = ?')->execute([$cl['client_id']]);
+
+/* Unused registrations older than a day are cleared; one in use stays. */
+$stale = 'avc_stale' . $sfx; $kept = $cl['client_id'];
+$pdo->prepare('INSERT INTO oauth_clients (client_id, client_name, redirect_uris, created_ip, created_at, auth_method, secret_hash) VALUES (?,?,?,?,?,?,?)')
+    ->execute([$stale, 'x', '[]', '', gmdate('Y-m-d H:i:s', time() - 2 * 86400), 'none', '']);
+$pdo->prepare('UPDATE oauth_clients SET created_at = ? WHERE client_id = ?')->execute([gmdate('Y-m-d H:i:s', time() - 2 * 86400), $kept]);
+McpOAuth::issueCode($uid, $kept, 'https://claude.ai/api/mcp/auth_callback', $chal);
+$fresh = McpOAuth::register(['client_name' => 'fresh-' . $sfx, 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);
+ck('unused registrations older than a day are cleared, used ones stay', McpOAuth::client($stale) === null && McpOAuth::client($kept) !== null && McpOAuth::client($fresh['client_id']) !== null);
+foreach ([$kept, $fresh['client_id']] as $c) { $pdo->prepare('DELETE FROM oauth_codes WHERE client_id = ?')->execute([$c]); $pdo->prepare('DELETE FROM oauth_clients WHERE client_id = ?')->execute([$c]); }
+$reg = (string) file_get_contents(AV_ROOT . '/oauth/register.php');
+ck('registration has a site-wide daily cap as well as a per-address one', str_contains($reg, "av_rate_ok_for('oauth_register_all', 'site', 300, 86400)") && str_contains($reg, "av_rate_ok('oauth_register', 20, 3600)"));
+$ht = (string) file_get_contents(AV_ROOT . '/connector-host/htaccess-for-this-folder.txt');
+ck('the connector host passes the sign-in key header to PHP', str_contains($ht, 'E=HTTP_AUTHORIZATION:%{HTTP:Authorization}'));

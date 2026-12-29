@@ -3,9 +3,11 @@
 Options -Indexes
 DirectoryIndex disabled
 RewriteEngine On
+# Hand the Authorization header to PHP, as the main site does.
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteRule ^mcp/?$ mcp.php [L,QSA]
 RewriteRule ^\.well-known/oauth-authorization-server(/mcp)?$ oauth/metadata.php?kind=as [L,QSA]
 RewriteRule ^\.well-known/oauth-protected-resource(/mcp)?$ oauth/metadata.php?kind=resource [L,QSA]
 RewriteCond %{REQUEST_URI} !^/(mcp/?|mcp\.php|oauth/(token|register|metadata)\.php|\.well-known/oauth-(authorization-server|protected-resource)(/mcp)?)$
 RewriteRule ^ - [R=404,L]
-SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1

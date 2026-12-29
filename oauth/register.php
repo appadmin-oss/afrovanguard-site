@@ -13,6 +13,7 @@ header('Cache-Control: no-store');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'OPTIONS') { http_response_code(204); exit; }
 if ($method !== 'POST') { header('Allow: POST'); json_out(['error' => 'invalid_request', 'error_description' => 'POST a JSON body.'], 405); }
+if (!av_rate_ok_for('oauth_register_all', 'site', 300, 86400)) json_out(['error' => 'slow_down', 'error_description' => 'Too many registrations today. Try again tomorrow.'], 429);
 if (!av_rate_ok('oauth_register', 20, 3600)) json_out(['error' => 'slow_down', 'error_description' => 'Too many registrations from here. Try again in an hour.'], 429);
 $in = json_decode((string) file_get_contents('php://input'), true);
 if (!is_array($in)) json_out(['error' => 'invalid_client_metadata', 'error_description' => 'The body must be JSON.'], 400);

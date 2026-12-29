@@ -35,6 +35,12 @@ final class McpOAuth
 
     /** How a client proves itself at the token endpoint (ADR 0138). PKCE is required whichever it uses. */
     public const AUTH_METHODS = ['none', 'client_secret_post', 'client_secret_basic'];
+    /**
+     * Where a sign-in may send its code (ADR 0149 audit): Claude's own callback hosts, or this
+     * machine (Claude Code, Claude Desktop). An app registered with any other return address
+     * could be named "Claude" and phish a member into handing its code to someone else.
+     */
+    public const REDIRECT_HOSTS = ['claude.ai', 'claude.com'];
 
     public static function ensure(): void
     {
@@ -150,7 +156,8 @@ final class McpOAuth
         $p = parse_url($uri);
         $scheme = strtolower((string) ($p['scheme'] ?? ''));
         $host = strtolower((string) ($p['host'] ?? ''));
-        if ($scheme === 'https') return $host !== '';
+        if (isset($p['user']) || isset($p['pass'])) return false;
+        if ($scheme === 'https') return in_array($host, self::REDIRECT_HOSTS, true);
         return $scheme === 'http' && in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
     }
 
@@ -164,6 +171,9 @@ final class McpOAuth
         $method = (string) ($in['token_endpoint_auth_method'] ?? 'none');
         if (!in_array($method, self::AUTH_METHODS, true)) return ['error' => 'invalid_client_metadata', 'error_description' => 'token_endpoint_auth_method must be one of: ' . implode(', ', self::AUTH_METHODS) . '.'];
         $name = trim(mb_substr(preg_replace('/[\x00-\x1F\x7F]/u', '', (string) ($in['client_name'] ?? 'An app')), 0, 120)) ?: 'An app';
+        /* Registrations nobody ever signed in with are cleared after a day, so a flood cannot pile up. */
+        Database::pdo()->prepare('DELETE FROM oauth_clients WHERE created_at < ? AND client_id NOT IN (SELECT client_id FROM oauth_codes) AND client_id NOT IN (SELECT client_id FROM oauth_tokens)')
+            ->execute([self::now(time() - 86400)]);
         $id = 'avc_' . bin2hex(random_bytes(16));
         $secret = $method === 'none' ? '' : 'avs_' . bin2hex(random_bytes(32));
         Database::pdo()->prepare('INSERT INTO oauth_clients (client_id, client_name, redirect_uris, created_ip, created_at, auth_method, secret_hash) VALUES (?,?,?,?,?,?,?)')
@@ -197,6 +207,7 @@ final class McpOAuth
         if (!$client) return ['ok' => false, 'error' => 'This app is not registered here. Remove the connector and add it again.', 'redirect' => false];
         $redirect = (string) ($q['redirect_uri'] ?? '');
         if (!in_array($redirect, $client['redirect_uris'], true)) return ['ok' => false, 'error' => 'The app asked to send you somewhere it did not register.', 'redirect' => false];
+        if (!self::redirectOk($redirect)) return ['ok' => false, 'error' => 'This app sends you somewhere other than Claude. Only Claude can connect here.', 'redirect' => false];
         $base = ['client' => $client, 'redirect_uri' => $redirect, 'state' => (string) ($q['state'] ?? '')];
         if ((string) ($q['response_type'] ?? '') !== 'code') return ['ok' => false, 'error' => 'unsupported_response_type', 'redirect' => true] + $base;
         $challenge = (string) ($q['code_challenge'] ?? '');
@@ -258,7 +269,10 @@ final class McpOAuth
             $verifier = (string) ($in['code_verifier'] ?? '');
             $want = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
             if (!preg_match('/^[A-Za-z0-9._~-]{43,128}$/', $verifier) || !hash_equals((string) $c['code_challenge'], $want)) return [400, ['error' => 'invalid_grant', 'error_description' => 'PKCE check failed.']];
-            $pdo->prepare('UPDATE oauth_codes SET used = 1 WHERE id = ?')->execute([(int) $c['id']]);
+            /* Claimed with a compare-and-set: two requests racing with one code get one set of keys. */
+            $claim = $pdo->prepare('UPDATE oauth_codes SET used = 1 WHERE id = ? AND used = 0');
+            $claim->execute([(int) $c['id']]);
+            if ($claim->rowCount() !== 1) return [400, ['error' => 'invalid_grant']];
             return [200, self::mint($clientId, (int) $c['user_id'], (string) $c['scope'])];
         }
 
@@ -272,7 +286,9 @@ final class McpOAuth
                 $pdo->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE client_id = ? AND user_id = ?')->execute([$clientId, (int) $t['user_id']]);
                 return [400, ['error' => 'invalid_grant']];
             }
-            $pdo->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE id = ?')->execute([(int) $t['id']]);
+            $claim = $pdo->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE id = ? AND revoked = 0');
+            $claim->execute([(int) $t['id']]);
+            if ($claim->rowCount() !== 1) return [400, ['error' => 'invalid_grant']];
             return [200, self::mint($clientId, (int) $t['user_id'], (string) $t['scope'])];
         }
         return [400, ['error' => 'unsupported_grant_type']];
