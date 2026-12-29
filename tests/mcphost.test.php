@@ -45,3 +45,17 @@ ck('and refuses any other resource', !$bad['ok'] && $bad['error'] === 'invalid_t
 Database::pdo()->prepare('DELETE FROM oauth_clients WHERE client_id = ?')->execute([$reg['client_id']]);
 
 if ($keep === null) unset($_SERVER['HTTP_HOST']); else $_SERVER['HTTP_HOST'] = $keep;
+
+/* The connector host's own folder holds the connector's files and nothing else (ADR 0149). */
+$files = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(AV_ROOT . '/connector-host', FilesystemIterator::SKIP_DOTS)) as $f) $files[] = substr((string) $f, strlen(AV_ROOT . '/connector-host/'));
+sort($files);
+ck('the connector host folder holds only the connector', $files === ['htaccess-for-this-folder.txt', 'mcp.php', 'oauth/metadata.php', 'oauth/register.php', 'oauth/token.php']);
+$stubsOk = true;
+foreach (['mcp.php' => 'mcp.php', 'oauth/token.php' => 'oauth/token.php', 'oauth/register.php' => 'oauth/register.php', 'oauth/metadata.php' => 'oauth/metadata.php'] as $stub => $real) {
+    $src = (string) file_get_contents(AV_ROOT . '/connector-host/' . $stub);
+    $stubsOk = $stubsOk && str_contains($src, "'/" . $real . "'") && is_file(AV_ROOT . '/' . $real) && substr_count($src, 'require') === 1;
+}
+ck('each file there only hands over to the real one', $stubsOk);
+$ht = (string) file_get_contents(AV_ROOT . '/connector-host/htaccess-for-this-folder.txt');
+ck('its .htaccess lists no folders and refuses any other path', str_contains($ht, 'Options -Indexes') && str_contains($ht, '[R=404,L]'));

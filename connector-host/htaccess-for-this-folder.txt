@@ -1,0 +1,11 @@
+# Upload this file into the connector-host folder and rename it to .htaccess (ADR 0149).
+# mcp.afrovanguard.org.ng serves only these: /mcp, the two sign-in discovery addresses, and oauth/token|register|metadata.
+Options -Indexes
+DirectoryIndex disabled
+RewriteEngine On
+RewriteRule ^mcp/?$ mcp.php [L,QSA]
+RewriteRule ^\.well-known/oauth-authorization-server(/mcp)?$ oauth/metadata.php?kind=as [L,QSA]
+RewriteRule ^\.well-known/oauth-protected-resource(/mcp)?$ oauth/metadata.php?kind=resource [L,QSA]
+RewriteCond %{REQUEST_URI} !^/(mcp/?|mcp\.php|oauth/(token|register|metadata)\.php|\.well-known/oauth-(authorization-server|protected-resource)(/mcp)?)$
+RewriteRule ^ - [R=404,L]
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
