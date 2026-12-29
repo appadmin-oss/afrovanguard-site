@@ -90,6 +90,15 @@ ck('engage: SMS without a phone on record is refused, and says why', !$r['ok'] &
 ck('engage: a bad time is refused', !Engage::savePrefs($lagos, ['affirm_at' => '7am'])['ok']);
 ck('engage: a pause longer than six months is refused', !Engage::savePrefs($lagos, ['paused_until' => '2027-12-01'])['ok']);
 ck('engage: defaults: email on, affirmation off (opt in), digest on', Engage::prefs($nophone)['channels'] === ['email'] && !Engage::prefs($nophone)['affirm'] && Engage::prefs($nophone)['digest']);
+ck('engage: a member with a phone who never chose gets WhatsApp as well as email (ADR 0150)', Engage::prefs($lagos)['channels'] === ['email', 'whatsapp']);
+ck('engage: a member with no phone gets email only', Engage::prefs($nophone)['channels'] === ['email']);
+$wa = EngageChannels::waBody(['text' => 'Hello', 'url' => 'https://x.test/a', 'wa_stop' => Engage::stopUrl($lagos, 'whatsapp')]);
+ck('engage: every WhatsApp carries a stop link that needs no sign-in', str_contains($wa, 'To stop WhatsApp messages: ') && str_contains($wa, '/portal/engage-stop.php?t=') && str_contains($wa, 'what=whatsapp'));
+parse_str((string) parse_url(Engage::stopUrl($lagos, 'whatsapp'), PHP_URL_QUERY), $wq);
+$s = Engage::stop($wq['t'], 'whatsapp');
+ck('engage: the WhatsApp stop link turns WhatsApp off and keeps email', $s['ok'] && Engage::prefs($lagos)['channels'] === ['email']);
+Engage::savePrefs($lagos, ['channels' => []]);
+ck('engage: a member who turned everything off is not switched back on', Engage::prefs($lagos)['channels'] === []);
 Engage::savePrefs($lagos, ['channels' => ['sms'], 'affirm' => true, 'affirm_at' => '06:00']);
 Engage::savePrefs($ny, ['channels' => ['whatsapp'], 'affirm' => true, 'affirm_at' => '07:00']);
 
@@ -149,6 +158,8 @@ Engage::cronTick();
 $wa = array_values(array_filter($calls, static fn($c) => str_contains($c['url'], 'kapso')));
 $waBody = json_decode($wa[0]['body'] ?? '{}', true);
 ck('engage: New York gets it at 07:00 THEIR time, by WhatsApp', count($wa) === 1 && str_contains($wa[0]['url'], '/v24.0/123/messages'));
+ck('engage: the WhatsApp sent carries the member\'s own stop link', str_contains((string) ($waBody['template']['components'][0]['parameters'][1]['text'] ?? ''), 'To stop WhatsApp messages: ')
+    && str_contains((string) ($waBody['template']['components'][0]['parameters'][1]['text'] ?? ''), 't=' . $ny . '.'));
 ck('engage: WhatsApp sends the approved template with two parameters', ($waBody['type'] ?? '') === 'template' && count($waBody['template']['components'][0]['parameters'] ?? []) === 2
     && str_contains($waBody['template']['components'][0]['parameters'][1]['text'] ?? '', 'I lift others as I rise'));
 ck('engage: the WhatsApp copy carries today\'s action too, not only the statement (ADR 0109)', str_contains($waBody['template']['components'][0]['parameters'][1]['text'] ?? '', 'Today’s action:'));

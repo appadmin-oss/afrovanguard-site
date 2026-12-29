@@ -6,14 +6,14 @@
  * button, because mail scanners open links by themselves and must not unsubscribe
  * anybody. Pressing it, or a mail app's one-click unsubscribe (POST, RFC 8058), stops it.
  *
- *   ?t=<uid>.<key>&what=affirm|digest|onboarding|email
+ *   ?t=<uid>.<key>&what=affirm|digest|onboarding|email|whatsapp
  */
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/bootstrap.php';
 
 $t = (string) ($_GET['t'] ?? $_POST['t'] ?? '');
 $what = (string) ($_GET['what'] ?? $_POST['what'] ?? '');
-$labels = ['affirm' => 'the daily affirmation', 'digest' => 'the weekly digest', 'onboarding' => 'the welcome messages', 'email' => 'all of these emails'];
+$labels = ['affirm' => 'the daily affirmation', 'digest' => 'the weekly digest', 'onboarding' => 'the welcome messages', 'email' => 'all of these emails', 'whatsapp' => 'WhatsApp messages'];
 $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 $result = null;
 if ($post) {
@@ -58,10 +58,10 @@ a{color:var(--av-ink)}
   <p><a href="/portal/#membership">Open your message settings</a> to change what you get.</p>
 <?php elseif (!isset($labels[$what]) || !preg_match('/^\d+\.[a-f0-9]{32}$/', $t)): ?>
   <h1>This link is not complete</h1>
-  <p>Copy the whole link from the email, or change what you get in <a href="/portal/#membership">your message settings</a>.</p>
+  <p>Copy the whole link from the message, or change what you get in <a href="/portal/#membership">your message settings</a>.</p>
 <?php else: ?>
   <h1>Stop <?= $e($labels[$what]) ?>?</h1>
-  <p><?= $what === 'email' ? 'You will still see everything in your portal; nothing more will be emailed.' : 'It stays in your portal; it will no longer be sent to you.' ?></p>
+  <p><?= $what === 'email' ? 'You will still see everything in your portal; nothing more will be emailed.' : ($what === 'whatsapp' ? 'You will still see everything in your portal, and by email; nothing more will come on WhatsApp.' : 'It stays in your portal; it will no longer be sent to you.') ?></p>
   <form method="post">
     <input type="hidden" name="t" value="<?= $e($t) ?>">
     <input type="hidden" name="what" value="<?= $e($what) ?>">

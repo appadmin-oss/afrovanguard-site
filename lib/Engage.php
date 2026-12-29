@@ -172,9 +172,17 @@ final class Engage
 
     /* ══ A member's settings ══════════════════════════════════════════════ */
 
+    /**
+     * A member who never chose gets email, and WhatsApp too when a usable phone is on their record (ADR 0150).
+     * Most members never sign in, so a WhatsApp that waited for them to switch it on reached nobody.
+     * Every WhatsApp carries a stop link that needs no sign-in; once they choose, their choice stands.
+     */
     public static function prefs(int $uid): array
     {
-        $ch = array_values(array_intersect(['email', 'sms', 'whatsapp'], explode(',', Prefs::get($uid, self::PREF_CHANNELS, 'email'))));
+        $phone = self::phone($uid);
+        $set = Prefs::get($uid, self::PREF_CHANNELS, "\0unset");
+        $raw = $set === "\0unset" ? ($phone !== '' ? 'email,whatsapp' : 'email') : $set;
+        $ch = array_values(array_intersect(['email', 'sms', 'whatsapp'], explode(',', $raw)));
         $at = Prefs::get($uid, self::PREF_AFFIRM_AT, self::AFFIRM_DEFAULT_AT);
         $pause = Prefs::get($uid, self::PREF_PAUSE, '');
         return [
@@ -185,7 +193,7 @@ final class Engage
             'onboarding' => Prefs::get($uid, self::PREF_ONBOARD, '1') !== '0',
             'paused_until' => self::validDate($pause) ? $pause : '',
             'tz' => function_exists('av_user_tz') ? av_user_tz($uid) : self::HQ_TZ,
-            'phone' => self::phone($uid),
+            'phone' => $phone,
         ];
     }
 
@@ -279,7 +287,7 @@ final class Engage
         return $url;
     }
 
-    /** Act on a stop link. $what: affirm | digest | onboarding | email (all email). */
+    /** Act on a stop link. $what: affirm | digest | onboarding | email (all email) | whatsapp (all WhatsApp). */
     public static function stop(string $token, string $what): array
     {
         if (!preg_match('/^(\d+)\.([a-f0-9]{32})$/', $token, $m)) return ['ok' => false, 'error' => 'This link is not complete. Copy the whole link from the email.'];
@@ -293,6 +301,9 @@ final class Engage
             case 'email':
                 $ch = array_values(array_diff(self::prefs($uid)['channels'], ['email']));
                 Prefs::set($uid, self::PREF_CHANNELS, implode(',', $ch)); $said = 'We will not email you these messages any more. They still appear in your portal.'; break;
+            case 'whatsapp':
+                $ch = array_values(array_diff(self::prefs($uid)['channels'], ['whatsapp']));
+                Prefs::set($uid, self::PREF_CHANNELS, implode(',', $ch)); $said = 'We will not send you these messages on WhatsApp any more. They still appear in your portal.'; break;
             default: return ['ok' => false, 'error' => 'This link does not say what to stop.'];
         }
         return ['ok' => true, 'message' => $said, 'uid' => $uid];
@@ -706,7 +717,8 @@ final class Engage
                 continue;
             }
             if (!isset($msg['season'])) $msg['season'] = (string) (EngageLibrary::season(self::hqToday())['key'] ?? '');   // every email wears the season
-            $payload = $msg + ['uid' => $uid, 'email' => (string) $member['email'], 'phone' => $prefs['phone'], 'kind' => $kind, 'dedupe' => $kind . ':' . $ref];
+            $payload = $msg + ['uid' => $uid, 'email' => (string) $member['email'], 'phone' => $prefs['phone'], 'kind' => $kind, 'dedupe' => $kind . ':' . $ref]
+                     + ($ch === 'whatsapp' ? ['wa_stop' => self::stopUrl($uid, 'whatsapp')] : []);
             /* The row first: a crash between the provider and the log must not send twice. */
             try {
                 if ($row) $db->prepare('UPDATE engage_sends SET attempts = attempts + 1, retry_at = ?, sent_at = ? WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?')->execute(['', self::stamp(), $kind, $ref, $uid, $ch]);
@@ -715,7 +727,7 @@ final class Engage
             $attempts = $row ? (int) $row['attempts'] + 1 : 1;
             if ($paid && self::deliveryMode() === 'worker') {
                 $job = ['to' => (string) EngageChannels::e164($prefs['phone']), 'title' => EngageChannels::waParam((string) $msg['title']),
-                        'text' => $ch === 'sms' ? EngageChannels::smsText($payload) : EngageChannels::waParam((string) ($msg['wa'] ?? $msg['sms'] ?? $msg['text'] ?? '') . (!empty($msg['url']) ? ' ' . $msg['url'] : ''))];
+                        'text' => $ch === 'sms' ? EngageChannels::smsText($payload) : EngageChannels::waBody($payload)];
                 $db->prepare("UPDATE engage_sends SET code = 'queued', payload = ? WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?")->execute([json_encode($job, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $kind, $ref, $uid, $ch]);
                 $n++;
                 continue;

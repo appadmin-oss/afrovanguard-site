@@ -335,6 +335,16 @@ final class EngageChannels
         return mb_substr($one === '' ? '-' : $one, 0, 900);
     }
 
+    /**
+     * The message parameter of a WhatsApp: the words, the link, and the stop link when the member
+     * has one (ADR 0150: WhatsApp is on by default, so every message says how to turn it off).
+     */
+    public static function waBody(array $m): string
+    {
+        return self::waParam((string) ($m['wa'] ?? $m['sms'] ?? $m['text'] ?? '') . (!empty($m['url']) ? ' ' . $m['url'] : '')
+            . (!empty($m['wa_stop']) ? ' To stop WhatsApp messages: ' . $m['wa_stop'] : ''));
+    }
+
     private static function whatsapp(array $m): array
     {
         $to = self::e164((string) ($m['phone'] ?? ''));
@@ -349,7 +359,7 @@ final class EngageChannels
                 'language' => ['code' => self::cfg('AV_WA_LANGUAGE', 'en')],
                 'components' => [['type' => 'body', 'parameters' => [
                     ['type' => 'text', 'text' => self::waParam((string) $m['title'])],
-                    ['type' => 'text', 'text' => self::waParam((string) ($m['wa'] ?? $m['sms'] ?? $m['text'] ?? '') . (!empty($m['url']) ? ' ' . $m['url'] : ''))],
+                    ['type' => 'text', 'text' => self::waBody($m)],
                 ]]],
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
