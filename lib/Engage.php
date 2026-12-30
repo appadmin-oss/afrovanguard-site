@@ -1091,9 +1091,20 @@ final class Engage
         $day = $day !== '' ? $day : self::hqToday();
         /* An opening that fits where the member is: their birthday week, new, or gone quiet. */
         $eng = (string) ($ctx['engagement'] ?? 'active');
+        /* The holiday season (ADR 0160): the greeting and a line about starting the new year in a circle. No religious words. */
+        $sKey = class_exists('EngageLibrary') ? (string) (EngageLibrary::season($day)['key'] ?? '') : '';
+        $dd = new DateTimeImmutable($day);
+        $nextYear = (int) $dd->format('Y') + ((int) $dd->format('n') === 12 ? 1 : 0);
+        $fest = match ($sKey) {
+            'christmas', 'year_end' => ['Happy holidays, ' . $name . '!', ' Give yourself a gift this season: start ' . $nextYear . ' with a circle of people in your corner.'],
+            'new_year' => ['Happy New Year, ' . $name . '!', ' Start ' . $nextYear . ' with a circle of people in your corner.'],
+            default => ['', ''],
+        };
+        $quietWord = $eng === 'new' ? ' Welcome to Afrovanguard.' : (in_array($eng, ['at_risk', 'dormant', 'sunset'], true) ? ' We’ve missed you.' : '');
         $greet = !empty($ctx['birthday_week']) ? 'Happy birthday week, ' . $name . '!'
+            : ($fest[0] !== '' ? $fest[0] . $quietWord
             : ($eng === 'new' ? 'Welcome to Afrovanguard, ' . $name . '!'
-            : (in_array($eng, ['at_risk', 'dormant', 'sunset'], true) ? 'We’ve missed you, ' . $name . '!' : ''));
+            : (in_array($eng, ['at_risk', 'dormant', 'sunset'], true) ? 'We’ve missed you, ' . $name . '!' : '')));
         $turn = (int) (sprintf('%u', crc32($uid . '|' . $day)) % 3);
         $hook = '';
         if (($ctx['step'] ?? '') !== '') $hook = 'Your next step, “' . mb_substr((string) $ctx['step'], 0, 80) . '”, gets easier with people asking how it went.';
@@ -1104,11 +1115,12 @@ final class Engage
         $d = new DateTimeImmutable($day);
         $year = (int) $d->format('Y') + ((int) $d->format('n') === 12 ? 1 : 0);
         if (!$open) {
-            return self::coiGreet($greet, $name, ['subject' => $name . ', your place in a circle is one tap away',
+            $hook .= $fest[1];
+            return self::coiGreet($greet, $name, ['subject' => ($fest[0] !== '' ? $fest[0] . ' ' : $name . ', ') . 'Your place in a circle is one tap away',
                 'line' => [
                     $name . ', circles are filling fast and the open ones are full right now. Ask for your place today and you’ll be in line for the next seat!' . $hook,
                     $name . ', a Circle of Influence is a small group that meets regularly, pushes each other on their goals and shares opportunities. Ask for your place today so you’re in the next circle that opens!' . $hook,
-                    $name . ', make ' . $year . ' the year you grow with people beside you. The open circles are full, so ask for a place today and we’ll put you in the next seat.' . $hook,
+                    $name . ', ' . ($fest[1] === '' ? 'make ' . $year . ' the year you grow with people beside you. ' : '') . 'the open circles are full, so ask for a place today and we’ll put you in the next seat.' . $hook,
                 ][$turn]]);
         }
         /* Prefer circles whose focus matches the member's own goal, project or track; rotate among the best. */
@@ -1133,10 +1145,11 @@ final class Engage
             ? $taken . ' member' . ($taken === 1 ? '' : 's') . ' meet' . ($taken === 1 ? 's' : '') . ' there ' . $when . '. They push each other on their goals, swap contacts and bring each other into opportunities.'
             : ($lead !== '' ? $lead . ' is starting it now' : 'It’s just starting') . ', so you could be one of its founding members. It meets ' . $when . '.';
         if ($focusHit) $hook = ' Its focus is close to what you’re working on.' . $hook;
-        return self::coiGreet($greet, $name, ['subject' => $name . ', a seat in ' . $c['name'] . ' is waiting for you',
+        $hook .= $fest[1];
+        return self::coiGreet($greet, $name, ['subject' => ($fest[0] !== '' ? $fest[0] . ' A seat in ' : $name . ', a seat in ') . $c['name'] . ' is waiting for you',
             'line' => [
                 $name . ', there’s ' . $seatLeft . ' in ' . $whose . ' and we’d love ' . ($seats === 1 ? 'it' : 'one') . ' to be yours. ' . $members . $hook . ' Grab your seat today!',
-                $name . ', make ' . $year . ' the year you go further with people beside you. ' . $c['name'] . ($lead !== '' ? ', led by ' . $lead . ',' : '') . ' has ' . $seatLeft . '. ' . $members . $hook . ' Say yes and take your seat!',
+                $name . ', ' . ($fest[1] === '' ? 'make ' . $year . ' the year you go further with people beside you. ' : '') . $c['name'] . ($lead !== '' ? ', led by ' . $lead . ',' : '') . ' has ' . $seatLeft . '. ' . $members . $hook . ' Say yes and take your seat!',
                 'Good news, ' . $name . '! ' . ($lead !== '' ? $lead . '’s circle, ' . $c['name'] . ', has ' : $c['name'] . ' has ') . $seatLeft . ', and ' . ($seats === 1 ? 'it' : 'one') . ' could be yours. ' . $members . $hook . ' Ask to join today, before someone else does!',
             ][$turn]]);
     }

@@ -4077,3 +4077,17 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - "missed you";
   - the name said only once.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Circle invitation follows the holiday season (ADR 0160)
+
+- **What changed:**
+  - In the holiday, year-end and New Year seasons, the invitation opens with "Happy holidays" or "Happy New Year".
+  - It adds a line about starting 2027 in a circle.
+  - The subject starts with the same greeting.
+- **Proof:** 4 new checks; the engage tests pass with 489 assertions. Each rule was broken in turn and the tests failed each time:
+  - the festive line;
+  - the New Year greeting;
+  - "we've missed you" kept after the greeting.
+
+  One check finds no religious words, and one finds no greeting after the season.
+- **HawkScan:** not run (HAWK_API_KEY unset).

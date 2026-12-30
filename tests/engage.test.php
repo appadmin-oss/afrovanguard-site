@@ -375,7 +375,7 @@ ck('daily wa: …even a quiet member, on a day their email copy is skipped', (ne
 ck('daily wa: a member past the weekly WhatsApp cap still gets the day’s affirmation on WhatsApp', (string) $waAff === '1' && count(array_filter(array_slice($calls, $n), static fn($c) => str_contains($c['url'], 'kapso'))) === 1);
 $lastWa = (string) (array_values(array_filter(array_slice($calls, $n), static fn($c) => str_contains($c['url'], 'kapso')))[0]['body'] ?? '');
 $nudge = Engage::coiNudge($ny, '2026-12-27');
-ck('coi drive: a member in no circle is asked to join one in the daily WhatsApp, by name', $nudge !== '' && str_contains($nudge, 'Newyorker') && str_contains($lastWa, 'Newyorker, '));
+ck('coi drive: a member in no circle is asked to join one in the daily WhatsApp, by name', $nudge !== '' && str_contains($nudge, 'Newyorker') && str_contains($lastWa, 'Newyorker'));
 /* Personal: a circle that fits them, with a seat, named with its Lead and seats left (ADR 0157). */
 Circles::ensure();
 $leadP = $mk('Tobi Leadperson', 'Africa/Lagos', '');
@@ -394,7 +394,7 @@ $fit = array_filter($lines, static fn($l) => str_contains($l, 'Circle Fit ' . $s
 ck('coi drive: the invitation never ranks the member (no “your level”)', !array_filter($lines, static fn($l) => stripos($l, 'level') !== false));
 ck('coi drive: the member is greeted with their title, every day', count($named) === count($lines));
 ck('coi drive: the line names a circle that fits them, its Lead with her title, the seats and when it meets', $fit !== []);
-$inv = Engage::coiInvite($ny, '2026-12-27');
+$inv = Engage::coiInvite($ny, '2027-02-10');
 /* Tailored to the member (ADR 0159): their goal's next step, a greeting that fits them, a circle whose focus matches their work. */
 $db->prepare("INSERT INTO circles (name, lead_id, level, segment, focus, meets, status, created_at) VALUES (?, ?, '', ?, 'farming', 'Fridays', 'open', ?)")
    ->execute(['Circle Farm ' . $sfx, $leadP, Mentorship::segmentOf($ny), '2026-12-03 00:00:00']);
@@ -408,15 +408,22 @@ foreach (['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30'] as $d) {
 }
 ck('tailored: a circle whose focus matches the member’s goal is offered first', $farm === 4);
 ck('tailored: the next step of their own goal is named', $stepSeen);
-$quiet = Engage::coiInvite($ny, '2026-12-27', ['engagement' => 'dormant'] + $base)['line'];
-$newM = Engage::coiInvite($ny, '2026-12-27', ['engagement' => 'new'] + $base)['line'];
-$bday = Engage::coiInvite($ny, '2026-12-27', ['birthday_week' => true] + $base)['line'];
+$quiet = Engage::coiInvite($ny, '2027-02-10', ['engagement' => 'dormant'] + $base)['line'];
+$newM = Engage::coiInvite($ny, '2027-02-10', ['engagement' => 'new'] + $base)['line'];
+$bday = Engage::coiInvite($ny, '2027-02-10', ['birthday_week' => true] + $base)['line'];
 ck('tailored: a member who has gone quiet is told they were missed', str_starts_with($quiet, 'We’ve missed you, Mr. Newyorker!'));
 ck('tailored: a new member is welcomed, and greeted by name once', str_starts_with($newM, 'Welcome to Afrovanguard, Mr. Newyorker!') && substr_count($newM, 'Newyorker') === 1);
 ck('tailored: birthday week comes first', str_starts_with($bday, 'Happy birthday week, Mr. Newyorker!'));
+/* The holiday season (ADR 0160). */
+$hol = Engage::coiInvite($ny, '2026-12-30', ['engagement' => 'dormant'] + $base);
+$ny1 = Engage::coiInvite($ny, '2027-01-02', $base);
+ck('festive: holidays greeting, still saying we missed them, and the new-year line', str_starts_with($hol['line'], 'Happy holidays, Mr. Newyorker! We’ve missed you.') && str_contains($hol['line'], 'start 2027 with a circle of people in your corner') && str_starts_with($hol['subject'], 'Happy holidays, Mr. Newyorker!'));
+ck('festive: Happy New Year in early January', str_starts_with($ny1['line'], 'Happy New Year, Mr. Newyorker!') && str_contains($ny1['line'], 'Start 2027 with a circle'));
+ck('festive: no religious words', !preg_match('/christ|bless|god|pray|church|mosque/i', $hol['line'] . $hol['subject'] . $ny1['line']));
+ck('festive: none after the season', !str_contains(Engage::coiInvite($ny, '2027-02-10', $base)['line'], 'Happy'));
 $db->prepare('DELETE FROM circles WHERE id = ?')->execute([$farmId]);
 $am = new ReflectionMethod('Engage', 'affirmMessage'); $am->setAccessible(true);
-$msgC = $am->invoke(null, ['day' => '2026-12-27', 'body' => 'I rise.', 'action_line' => '', 'card_url' => ''], $ny);
+$msgC = $am->invoke(null, ['day' => '2027-02-10', 'body' => 'I rise.', 'action_line' => '', 'card_url' => ''], $ny);
 ck('coi drive: the email goes out under the invitation, and its link opens the COI page', ($msgC['subject'] ?? '') === ($inv['subject'] ?? '-') && (str_contains((string) ($msgC['url'] ?? ''), '%2Fportal%2Fcoi') || str_contains((string) ($msgC['url'] ?? ''), '/portal/coi')));
 ck('coi drive: the email subject invites them to the seat, by name', !str_contains((string) ($inv['line'] ?? ''), 'level') && str_starts_with((string) ($inv['subject'] ?? ''), 'Mr. Newyorker, a seat in Circle '));
 ck('coi drive: a full circle is never offered', !$full);
