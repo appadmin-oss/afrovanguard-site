@@ -103,6 +103,9 @@ ck('Meta: the ready-to-submit guide is current (php tools/build-meta-templates.p
 $endsOn = EngageTemplates::forMeta('x_test', ['sms' => 'Your week with Afrovanguard is ready to see now, {first}', 'label' => 'x']);
 ck('Meta: a message that would end on a parameter gets closing words, so Meta accepts it', !EngageTemplates::metaProblems($endsOn['body'], $endsOn['samples']) && str_ends_with($endsOn['body'], 'Thank you.'));
 
+$coiT = EngageTemplates::metaQueue()[EngageChannels::WA_COI_TEMPLATE] ?? null;
+ck('button template: the circle invitation is in the list sent to Meta, with its URL button', $coiT && !EngageTemplates::metaProblems($coiT['body'], $coiT['samples'])
+   && ($coiT['buttons'][0]['type'] ?? '') === 'URL' && ($coiT['buttons'][0]['text'] ?? '') === 'Claim my seat' && str_ends_with((string) $coiT['buttons'][0]['url'], '/portal/go.php?{{1}}') && !empty($coiT['buttons'][0]['example'][0]));
 /* ── Sending them all to Meta for review (owner: "a place to bulk send for approval") ── */
 $pdo->exec('DELETE FROM engage_meta_templates');
 $queue = EngageTemplates::metaQueue();
@@ -115,6 +118,8 @@ putenv('AV_KAPSO_API_KEY=test-key'); putenv('AV_KAPSO_WABA_ID=12345');
 $pdo->exec('DELETE FROM engage_meta_templates'); $metaCalls = [];
 $r1 = EngageTemplates::submitAllToMeta('tester ' . $sfx);
 $bodies = array_map(static fn ($c) => json_decode($c[2], true), $metaCalls);
+$coiSent = array_values(array_filter($bodies, static fn ($bd) => ($bd['name'] ?? '') === EngageChannels::WA_COI_TEMPLATE));
+ck('button template: it goes to Meta with a BUTTONS part', ($coiSent[0]['components'][1]['type'] ?? '') === 'BUTTONS' && ($coiSent[0]['components'][1]['buttons'][0]['text'] ?? '') === 'Claim my seat');
 $allFormatted = true;
 foreach ($bodies as $bd) { $tx = $bd['components'][0]['text'] ?? ''; $allFormatted = $allFormatted && !preg_match('/\{(?!\{)[a-z]|\[/', $tx) && (!str_contains($tx, '{{1}}') || !empty($bd['components'][0]['example']['body_text'][0])); }
 ck('bulk to Meta: one press sends every template (the Studio\'s own first), each in Meta\'s format with samples', $r1['ok'] && $r1['sent'] === count($queue) && count($metaCalls) === count($queue) && $allFormatted

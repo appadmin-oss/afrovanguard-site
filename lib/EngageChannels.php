@@ -185,7 +185,10 @@ final class EngageChannels
     public static function waPreview(array $m): array
     {
         $name = self::waTemplateName();
-        $p1 = self::waParam((string) $m['title']); $p2 = self::waBody($m);
+        $p1 = self::waParam((string) $m['title']);
+        if ($bp = self::waButtonParts($m)) return ['template' => self::WA_COI_TEMPLATE, 'known' => true, 'button' => self::WA_COI_BUTTON,
+            'text' => str_replace(['{{1}}', '{{2}}'], [$p1, $bp[0]], self::WA_COI_BODY) . "\n[ " . self::WA_COI_BUTTON . ' ]'];
+        $p2 = self::waBody($m);
         $known = $name === self::WA_TEMPLATE;
         return ['template' => $name, 'known' => $known, 'text' => $known ? str_replace(['{{1}}', '{{2}}'], [$p1, $p2], self::WA_BODY) : $p1 . "\n\n" . $p2];
     }
@@ -273,6 +276,37 @@ final class EngageChannels
     public const WA_TEMPLATE = 'av_member_love';
     /** The longest filled-in template body Meta accepts. */
     public const WA_MAX = 1024;
+    /** The circle invitation with a real "Claim my seat" button (ADR 0163): used once Meta approves it, until then the link sits in the text. */
+    public const WA_COI_TEMPLATE = 'av_circle_seat';
+    public const WA_COI_BODY = "Afrovanguard, with love: {{1}}\n\nFrom our hearts to yours: {{2}}\n\nTap the button below to claim it. You can change what you receive in your member portal.";
+    public const WA_COI_SAMPLES = ['Happy holidays, Mr. Babatunde! A seat in COI 002 Alimosho is waiting for you', 'There’s one seat left in Mr. Tunde’s circle, COI 002 Alimosho. 4 members meet Saturdays at 10:00 to cheer each other on and open doors for one another.'];
+    public const WA_COI_BUTTON = 'Claim my seat';
+
+    /** The button's URL with Meta's {{1}} where the signed link's query goes, and a filled example for review. */
+    public static function waCoiButtons(): array
+    {
+        $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : 'https://afrovanguard.org.ng';
+        return [['type' => 'URL', 'text' => self::WA_COI_BUTTON, 'url' => $site . '/portal/go.php?{{1}}',
+                 'example' => [$site . '/portal/go.php?u=1&k=coi&r=2027-01-02&to=%2Fportal%2Fcoi&s=0123456789abcdef01234567']]];
+    }
+
+    public static function waCoiApproved(): bool
+    {
+        try {
+            $st = Database::pdo()->prepare('SELECT status FROM engage_meta_templates WHERE name = ?');
+            $st->execute([self::WA_COI_TEMPLATE]);
+            return strtoupper((string) ($st->fetchColumn() ?: '')) === 'APPROVED';
+        } catch (Throwable $e) { return false; }
+    }
+
+    /** The message as the button template sends it, or null when it goes as text: [body param 2, the button's query]. */
+    private static function waButtonParts(array $m): ?array
+    {
+        if (empty($m['wa_button']) || empty($m['url']) || !self::waCoiApproved()) return null;
+        $q = strpos((string) $m['url'], '/portal/go.php?');
+        if ($q === false) return null;
+        return [self::waBody(['url' => '', 'wa_cta' => ''] + $m), substr((string) $m['url'], $q + strlen('/portal/go.php?'))];
+    }
     public const WA_TEMPLATE_FIRST = 'av_member_update';
 
     /**
@@ -305,7 +339,7 @@ final class EngageChannels
      * Send one template to Meta for review through Kapso.
      * @return array{ok:bool, error:string, status:string}
      */
-    public static function submitTemplate(string $name, string $category, string $text, array $samples): array
+    public static function submitTemplate(string $name, string $category, string $text, array $samples, array $buttons = []): array
     {
         $waba = self::cfg('AV_KAPSO_WABA_ID');
         if (self::cfg('AV_KAPSO_API_KEY') === '' || $waba === '') return ['ok' => false, 'error' => 'Set the Kapso API key and the WhatsApp Business Account ID in System → Member messages first.', 'status' => ''];
@@ -316,7 +350,7 @@ final class EngageChannels
         $json = json_encode([
             'name' => $name, 'language' => self::cfg('AV_WA_LANGUAGE', 'en'),
             'category' => in_array($category, ['MARKETING', 'UTILITY'], true) ? $category : 'MARKETING', 'allow_category_change' => true,
-            'components' => [$body],
+            'components' => $buttons ? [$body, ['type' => 'BUTTONS', 'buttons' => array_values($buttons)]] : [$body],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $r = self::http('POST', sprintf('%s/%s/%s/message_templates', $base, 'v24.0', rawurlencode($waba)), ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Content-Type: application/json', 'Accept: application/json'], (string) $json);
         $j = json_decode($r['body'], true) ?: [];
@@ -399,9 +433,17 @@ final class EngageChannels
         if (!self::whatsappReady()) return self::no('kapso', 'WhatsApp is not set up.');
         $base = rtrim(self::cfg('AV_KAPSO_URL', self::KAPSO_BASE), '/');
         $url = sprintf('%s/%s/%s/messages', $base, 'v24.0', rawurlencode(self::cfg('AV_KAPSO_PHONE_NUMBER_ID')));
+        $bp = self::waButtonParts($m);
         $body = json_encode([
             'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => ltrim($to, '+'), 'type' => 'template',
-            'template' => [
+            'template' => $bp ? [
+                'name' => self::WA_COI_TEMPLATE,
+                'language' => ['code' => self::cfg('AV_WA_LANGUAGE', 'en')],
+                'components' => [
+                    ['type' => 'body', 'parameters' => [['type' => 'text', 'text' => self::waParam((string) $m['title'])], ['type' => 'text', 'text' => $bp[0]]]],
+                    ['type' => 'button', 'sub_type' => 'url', 'index' => '0', 'parameters' => [['type' => 'text', 'text' => $bp[1]]]],
+                ],
+            ] : [
                 'name' => self::waTemplateName(),
                 'language' => ['code' => self::cfg('AV_WA_LANGUAGE', 'en')],
                 'components' => [['type' => 'body', 'parameters' => [

@@ -331,12 +331,14 @@ final class EngageTemplates
     public static function metaQueue(): array
     {
         $out = [EngageChannels::WA_TEMPLATE => ['name' => EngageChannels::WA_TEMPLATE, 'label' => 'The Studio sends with this one once Meta approves it (until then, av_member_update)', 'group' => 'Needed to send',
-            'category' => 'MARKETING', 'body' => EngageChannels::WA_BODY, 'samples' => EngageChannels::WA_SAMPLES]];
+            'category' => 'MARKETING', 'body' => EngageChannels::WA_BODY, 'samples' => EngageChannels::WA_SAMPLES],
+            EngageChannels::WA_COI_TEMPLATE => ['name' => EngageChannels::WA_COI_TEMPLATE, 'label' => 'The circle invitation with a “Claim my seat” button (until Meta approves it, the link goes in the text)', 'group' => 'Needed to send',
+            'category' => 'MARKETING', 'body' => EngageChannels::WA_COI_BODY, 'samples' => EngageChannels::WA_COI_SAMPLES, 'buttons' => EngageChannels::waCoiButtons()]];
         foreach (self::metaAll() as $t) $out[$t['name']] = $t;
         return $out;
     }
 
-    private static function metaHash(array $t): string { return hash('sha256', $t['category'] . '|' . $t['body']); }
+    private static function metaHash(array $t): string { return hash('sha256', $t['category'] . '|' . $t['body'] . (!empty($t['buttons']) ? '|' . json_encode($t['buttons']) : '')); }
 
     /** The queue with what Meta last said about each. */
     public static function metaList(): array
@@ -391,7 +393,7 @@ final class EngageTemplates
             $h = self::metaHash($t); $p = $prev[$name] ?? null;
             if ($p && $p['body_hash'] === $h && in_array($p['status'], ['PENDING', 'APPROVED', 'IN_APPEAL'], true)) { $skipped++; continue; }
             $tried[] = $name;
-            $r = EngageChannels::submitTemplate($name, $t['category'], $t['body'], $t['samples']);
+            $r = EngageChannels::submitTemplate($name, $t['category'], $t['body'], $t['samples'], $t['buttons'] ?? []);
             if ($r['ok']) { $sent++; self::metaRecord($name, ['body_hash' => $h, 'status' => strtoupper($r['status'] ?: 'PENDING'), 'reason' => '', 'submitted_at' => Engage::stamp()]); }
             else {
                 $failed++; $errors[$name] = $r['error'];

@@ -1250,7 +1250,7 @@ final class Engage
             'wa' => $coi !== '' ? (string) $invite['short']
                 : trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')),
             /* Split (ADR 0162): on an invitation day WhatsApp carries the invitation alone; the affirmation is on Today and in the email. */
-            'wa_after' => '', 'paras' => $paras, 'url' => $coi !== '' ? self::trackUrl($uid, 'coi', $ed['day'], $site . '/portal/coi') : self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => $coi !== '' ? (string) $invite['cta'] : 'Open Today', 'wa_cta' => $coi !== '' ? '👉 ' . $invite['cta'] . ':' : '',
+            'wa_after' => '', 'paras' => $paras, 'url' => $coi !== '' ? self::trackUrl($uid, 'coi', $ed['day'], $site . '/portal/coi') : self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => $coi !== '' ? (string) $invite['cta'] : 'Open Today', 'wa_cta' => $coi !== '' ? '👉 ' . $invite['cta'] . ':' : '', 'wa_button' => $coi !== '' && ($invite['cta'] ?? '') === 'Claim your seat',
             'season' => (string) (EngageLibrary::season($ed['day'])['key'] ?? ''),
             'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false,
             'wa_daily' => true];   /* on WhatsApp every day, outside the weekly cap (ADR 0155) */

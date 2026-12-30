@@ -438,6 +438,24 @@ ck('whatsapp layout: in the holidays the greeting is in the title line only, not
 $longC = EngageChannels::waBody(['wa_after' => '✨ ' . str_repeat('A long affirmation that goes on. ', 60)] + $msgC);
 ck('whatsapp layout: long words after the link give way, never the link', str_contains($longC, '👉 Claim your seat: ' . $msgC['url']) && str_ends_with($longC, '…'));
 
+/* The button (ADR 0163): a real "Claim my seat" button once Meta approves av_circle_seat; until then, the link in the text. */
+EngageTemplates::ensure();
+$db->prepare('DELETE FROM engage_meta_templates WHERE name = ?')->execute([EngageChannels::WA_COI_TEMPLATE]);
+$sendWa = static function (array $m) use (&$calls): array { $n = count($calls); EngageChannels::send('whatsapp', $m + ['phone' => '+1 212 555 0100']); return json_decode((string) ($calls[$n]['body'] ?? '{}'), true) ?: []; };
+$plain = $sendWa($msgC);
+ck('button: until Meta approves it, the invitation goes with the link in the text', ($plain['template']['name'] ?? '') !== EngageChannels::WA_COI_TEMPLATE && str_contains((string) ($plain['template']['components'][0]['parameters'][1]['text'] ?? ''), '👉 Claim your seat: '));
+$db->prepare("INSERT INTO engage_meta_templates (name, status) VALUES (?, 'APPROVED')")->execute([EngageChannels::WA_COI_TEMPLATE]);
+$btn = $sendWa($msgC);
+$btnText = (string) ($btn['template']['components'][0]['parameters'][1]['text'] ?? '');
+$btnQ = (string) ($btn['template']['components'][1]['parameters'][0]['text'] ?? '');
+ck('button: once approved, it goes with av_circle_seat and a URL button', ($btn['template']['name'] ?? '') === EngageChannels::WA_COI_TEMPLATE && ($btn['template']['components'][1]['type'] ?? '') === 'button' && ($btn['template']['components'][1]['sub_type'] ?? '') === 'url');
+ck('button: …the button carries the member’s own signed link, and the words carry no link', $btnQ !== '' && str_ends_with((string) $msgC['url'], '/portal/go.php?' . $btnQ) && !str_contains($btnText, 'http') && !str_contains($btnText, 'Claim your seat:') && str_contains($btnText, 'Circle Fit'));
+ck('button: …and the link still opens the COI page when tapped', Engage::followTrack((function () use ($btnQ) { parse_str($btnQ, $q); return $q; })()) !== null);
+$fullMsg = ['wa_button' => false] + $msgC;
+ck('button: with no seat to claim, no button: the text link stays', ($sendWa($fullMsg)['template']['name'] ?? '') !== EngageChannels::WA_COI_TEMPLATE);
+ck('button: the Studio preview shows the button', str_contains(EngageChannels::waPreview($msgC)['text'], '[ Claim my seat ]'));
+$db->prepare('DELETE FROM engage_meta_templates WHERE name = ?')->execute([EngageChannels::WA_COI_TEMPLATE]);
+
 /* The rhythm (ADR 0162): not the same ask every day. */
 $rh = $mk('Rhythm', 'Africa/Lagos');
 $due = static fn(string $d): bool => Engage::coiDue($rh, $d);

@@ -4135,3 +4135,15 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - any tap counted;
   - requests made before the invitation counted.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Circle invitation: "Claim my seat" button (ADR 0163)
+
+- **What changed:**
+  - A new template, `av_circle_seat`, with a URL button carrying the member's signed link, is added to the Studio's list for Meta.
+  - It is used automatically once Meta approves it; until then the text link stays.
+- **Proof:** engage passes with 513 assertions. Each rule was broken in turn and the tests failed each time:
+  - the button used before approval;
+  - the link left in the words;
+  - the button not sent to Meta;
+  - the button never used.
+- **HawkScan:** not run (HAWK_API_KEY unset).
