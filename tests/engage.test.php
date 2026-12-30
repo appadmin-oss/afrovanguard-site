@@ -386,15 +386,23 @@ $db->prepare("INSERT INTO circles (name, lead_id, level, segment, status, create
    ->execute(['Circle Full ' . $sfx, $leadP, Mentorship::segmentOf($ny), '2026-12-02 00:00:00']);
 $fullId = (int) $db->lastInsertId();
 for ($i = 0; $i < Circles::size(); $i++) $db->prepare("INSERT INTO circle_members (circle_id, user_id, status) VALUES (?, ?, 'active')")->execute([$fullId, 900000 + $i]);
+MemberSetup::setTitle($ny, 'Mr'); MemberSetup::setTitle($leadP, 'Mrs');
 $lines = []; $full = false;
 foreach (['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'] as $d) { $l = Engage::coiNudge($ny, $d); $lines[] = $l; if (str_contains($l, 'Circle Full ' . $sfx)) $full = true; }
-$named = array_filter($lines, static fn($l) => str_contains($l, 'Newyorker, '));
-$fit = array_filter($lines, static fn($l) => str_contains($l, 'Circle Fit ' . $sfx) && str_contains($l, 'led by Tobi') && str_contains($l, 'seats left'));
-ck('coi drive: the line names a circle that fits them, its Lead and the seats left', count($named) === count($lines) && $fit !== []);
+$named = array_filter($lines, static fn($l) => str_starts_with($l, 'Mr. Newyorker, '));
+$fit = array_filter($lines, static fn($l) => str_contains($l, 'Circle Fit ' . $sfx) && str_contains($l, 'Mrs. Tobi') && str_contains($l, 'seats open') && str_contains($l, 'Saturdays at 10:00'));
+ck('coi drive: the member is greeted with their title, every day', count($named) === count($lines));
+ck('coi drive: the line names a circle that fits them, its Lead with her title, the seats and when it meets', $fit !== []);
+$inv = Engage::coiInvite($ny, '2026-12-27');
+$am = new ReflectionMethod('Engage', 'affirmMessage'); $am->setAccessible(true);
+$msgC = $am->invoke(null, ['day' => '2026-12-27', 'body' => 'I rise.', 'action_line' => '', 'card_url' => ''], $ny);
+ck('coi drive: the email goes out under the invitation, and its link opens the COI page', ($msgC['subject'] ?? '') === ($inv['subject'] ?? '-') && (str_contains((string) ($msgC['url'] ?? ''), '%2Fportal%2Fcoi') || str_contains((string) ($msgC['url'] ?? ''), '/portal/coi')));
+ck('coi drive: the email subject invites them to the seat, by name', str_starts_with((string) ($inv['subject'] ?? ''), 'Mr. Newyorker, a seat in Circle '));
 ck('coi drive: a full circle is never offered', !$full);
 ck('coi drive: the wording changes from day to day', count(array_unique($lines)) > 1);
 $db->prepare('DELETE FROM circle_members WHERE circle_id = ?')->execute([$fullId]);
 $db->prepare('DELETE FROM circles WHERE id IN (?, ?)')->execute([$fitId, $fullId]);
+MemberSetup::setTitle($ny, '');
 $db->prepare('DELETE FROM lms_users WHERE id = ?')->execute([$leadP]);
 Circles::ensure();
 $db->prepare("INSERT INTO circle_members (circle_id, user_id, status) VALUES (?, ?, 'active')")->execute([999000 + random_int(1, 999), $ny]);

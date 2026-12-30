@@ -1071,44 +1071,60 @@ final class Engage
     }
 
     /**
-     * The line asking a member to join a Circle of Influence, written for them (ADR 0156, 0157):
-     * their name, a circle that fits their level with a seat left and its Lead, how many such
-     * circles there are, and how long they have been a member. The circle and the wording change
-     * by day, so the same member is not sent the same sentence every morning. '' for a member
-     * already in a circle (or who asked to join one), or leading one.
+     * The invitation to join a Circle of Influence, written for one member (ADR 0156-0158).
+     * It sells the circle: what it gives them, who is already in it, how few seats are left,
+     * and a hook from their own work (project, NGV track, centre, time with us). Member and
+     * Lead are named with their titles. Facts only: a real circle that fits their level with
+     * a seat left, its real Lead, seats and meeting time. The circle and the wording change by
+     * day. Returns ['line' => …, 'subject' => …], or [] for a member already in a circle (or
+     * who asked to join one), or leading one.
      */
-    public static function coiNudge(int $uid, string $day = ''): string
+    public static function coiInvite(int $uid, string $day = ''): array
     {
-        if (!class_exists('Circles')) return '';
+        if (!class_exists('Circles')) return [];
         try {
-            if (Circles::placeOf($uid) || Circles::led($uid)) return '';
+            if (Circles::placeOf($uid) || Circles::led($uid)) return [];
             $open = array_values(array_filter(Circles::findFor($uid, 60), static fn($c) => (int) $c['seats_left'] > 0));
-        } catch (Throwable $e) { return ''; }
+        } catch (Throwable $e) { return []; }
         $ctx = class_exists('EngagePersonal') ? EngagePersonal::context($uid) : [];
         $name = self::greetName($uid, self::firstName((string) ($ctx['first'] ?? '')));
         $day = $day !== '' ? $day : self::hqToday();
         $turn = (int) (sprintf('%u', crc32($uid . '|' . $day)) % 3);
-        $months = (int) ($ctx['months'] ?? 0);
-        $since = $months >= 2 ? ' You have been a member for ' . $months . ' months.' : '';
+        $hook = '';
+        if (($ctx['project'] ?? '') !== '') $hook = 'Bring your work on ' . $ctx['project'] . ' to people who will push it further.';
+        elseif (($ctx['track'] ?? '') !== '') $hook = 'Your ' . $ctx['track'] . ' journey goes further with people beside you.';
+        elseif (($ctx['centre'] ?? '') !== '') $hook = 'Members from ' . $ctx['centre'] . ' are already finding their people this way.';
+        elseif ((int) ($ctx['months'] ?? 0) >= 2) $hook = 'You have given Afrovanguard ' . (int) $ctx['months'] . ' months. A circle is where that time turns into growth you can see.';
+        $hook = $hook !== '' ? ' ' . $hook : '';
         if (!$open) {
-            return [
-                $name . ', you are not in a Circle of Influence yet. Open the COI page and ask for a place: we place members as seats open.',
-                $name . ', every circle at your level is full right now. Ask for a place today and you will be first in line when one opens.',
-                $name . ', a Circle of Influence is a small group that meets and keeps each other going. Ask for your place today.',
-            ][$turn] . $since;
+            return ['subject' => $name . ', your place in a circle',
+                'line' => [
+                    $name . ', the members who grow fastest at Afrovanguard do not grow alone. Every circle at your level is full right now, so ask for your place today and you will be first in line when a seat opens.' . $hook,
+                    $name . ', a Circle of Influence is a few people who know your goals, meet regularly and will not let you quit on them. The circles at your level are full; ask today to be placed in the next seat.' . $hook,
+                    $name . ', you deserve people in your corner. Ask for your place in a Circle of Influence today: seats at your level are taken as soon as they open.' . $hook,
+                ][$turn]];
         }
         $c = $open[(int) (sprintf('%u', crc32($day . '|' . $uid)) % count($open))];
         $seats = (int) $c['seats_left'];
-        $seatWord = $seats . ' seat' . ($seats === 1 ? '' : 's') . ' left';
-        $lead = trim((string) $c['lead_name']);
-        $by = $lead !== '' ? ', led by ' . self::firstName($lead) . ',' : '';
-        $meets = trim((string) $c['meets']) !== '' ? ' It meets ' . trim((string) $c['meets']) . '.' : '';
-        $more = count($open) > 1 ? ' ' . count($open) . ' circles at your level have room.' : '';
-        return [
-            $name . ', ' . $c['name'] . $by . ' has ' . $seatWord . '.' . $meets . ' Ask to join today.' . $more,
-            $name . ', your Circle of Influence is waiting: ' . $c['name'] . $by . ' has ' . $seatWord . '. Ask for your seat today.' . $more,
-            $name . ', you are not in a circle yet. ' . $c['name'] . $by . ' has ' . $seatWord . ' for members at your level.' . $meets . ' Ask to join today.',
-        ][$turn] . ($turn === 2 ? $since : '');
+        $seatPhrase = $seats === 1 ? 'only one seat left' : $seats . ' seats open';
+        $leadName = trim((string) $c['lead_name']);
+        $lead = $leadName !== '' ? self::greetName((int) $c['lead_id'], self::firstName($leadName)) : '';
+        $whose = $lead !== '' ? $lead . '’s circle, ' . $c['name'] . ',' : $c['name'];
+        $taken = (int) $c['taken'];
+        $who = $taken > 0 ? $taken . ' member' . ($taken === 1 ? '' : 's') . ' already' : 'its first members will';
+        $meets = trim((string) $c['meets']) !== '' ? ' ' . trim((string) $c['meets']) : '';
+        return ['subject' => $name . ', a seat in ' . $c['name'] . ' is waiting for you',
+            'line' => [
+                $name . ', the members who grow fastest at Afrovanguard do not grow alone. ' . $whose . ' has ' . $seatPhrase . ', and it could be yours: ' . $who . ' meet' . $meets . ', keep each other to their goals and open doors for one another.' . $hook . ' Claim your seat before it goes.',
+                $name . ', picture a few people who know your goals and will not let you quit on them. That is a Circle of Influence, and ' . ($lead !== '' ? $lead . ' has ' : $c['name'] . ' has ') . $seatPhrase . ' in ' . ($lead !== '' ? $c['name'] : 'it') . ' for members at your level' . ($meets !== '' ? ', meeting' . $meets : '') . '.' . $hook . ' Say yes today.',
+                $name . ', you fit ' . $whose . ' made for members at your level: ' . $who . ' meet' . $meets . ', and there ' . ($seats === 1 ? 'is only one seat left' : 'are ' . $seats . ' seats open') . '.' . $hook . ' Ask to join today and grow with people beside you.',
+            ][$turn]];
+    }
+
+    /** The invitation line alone ('' when there is none). */
+    public static function coiNudge(int $uid, string $day = ''): string
+    {
+        return (string) (self::coiInvite($uid, $day)['line'] ?? '');
     }
 
     private static function affirmMessage(array $ed, int $uid, string $line = ''): array
@@ -1119,10 +1135,12 @@ final class Engage
         if (($ed['action_line'] ?? '') !== '') $paras[] = $esc($ed['action_line']);
         if ($line !== '') $paras[] = '<em>' . $esc($line) . '</em>';
         /* The COI drive (ADR 0156, 0157): a member in no circle, leading none, is asked every day, by name, to join one that fits them; the link opens the COI page. */
-        $coi = self::coiNudge($uid, (string) $ed['day']);
+        $invite = self::coiInvite($uid, (string) $ed['day']);
+        $coi = (string) ($invite['line'] ?? '');
         if ($coi !== '') { $paras[] = '<strong>' . $esc($coi) . '</strong>'; $line = trim($line . ($line !== '' ? ' ' : '') . $coi); }
         if ($ed['card_url'] !== '') $paras[] = '<a href="' . htmlspecialchars(str_starts_with($ed['card_url'], '/') ? $site . $ed['card_url'] : $ed['card_url'], ENT_QUOTES, 'UTF-8') . '">Open today’s card to share it</a>';
-        return ['title' => 'Today’s affirmation', 'subject' => 'Today’s affirmation · ' . (new DateTimeImmutable($ed['day']))->format('j F'),
+        return ['title' => $coi !== '' ? (string) $invite['subject'] : 'Today’s affirmation',
+            'subject' => $coi !== '' ? (string) $invite['subject'] : 'Today’s affirmation · ' . (new DateTimeImmutable($ed['day']))->format('j F'),
             'text' => $ed['body'] . (($ed['action_line'] ?? '') !== '' ? "\n\n" . $ed['action_line'] : '') . ($line !== '' ? "\n\n" . $line : ''), 'sms' => $ed['body'],
             /* WhatsApp has room for the member's own version, today's action and their line (SMS keeps to the statement). */
             'wa' => trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')), 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . ($coi !== '' ? '/portal/coi' : '/portal/')), 'cta' => $coi !== '' ? 'Join a circle' : 'Open Today',

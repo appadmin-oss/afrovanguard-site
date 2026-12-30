@@ -4044,3 +4044,17 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the Lead left out;
   - the member's name left out.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Circle invitation copy and titles (ADR 0158)
+
+- **What changed:**
+  - The invitation names the member and the Lead with their titles.
+  - It says what the circle gives, who is already in it and how few seats are left, with a hook from the member's own work.
+  - It becomes the email subject, and its link opens the COI page.
+- **Staff actions:** none new.
+- **Proof:** the engage tests have 479 assertions, all passing. Each rule was broken in turn and the tests failed each time:
+  - the Lead's title dropped;
+  - the member's title dropped;
+  - the subject not used;
+  - the link not to the COI page.
+- **HawkScan:** not run (HAWK_API_KEY unset).
