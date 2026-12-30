@@ -11,6 +11,7 @@
  * Run via tests/run.php (provides ck()). No network: the AI and transports are replaced.
  */
 declare(strict_types=1);
+Engage::$affirmDefault = '0';   /* these checks count sends as they did before the affirmation was on by default (ADR 0156) */
 
 $sfx = bin2hex(random_bytes(3));
 $db = Database::pdo();
@@ -236,3 +237,4 @@ EngageAi::$complete = null; EngageChannels::$transport = null; Mailer::fakeRoads
 foreach (['engage_sends', 'engage_broadcasts', 'engage_campaigns', 'engage_lists'] as $t) $db->exec("DELETE FROM $t");
 $db->prepare('DELETE FROM gate_attendance WHERE member_id IN (?, ?, ?)')->execute([$ada, $bola, $chi]);
 $db->prepare('DELETE FROM lms_sessions WHERE user_id = ?')->execute([$bola]);
+Engage::$affirmDefault = '1';

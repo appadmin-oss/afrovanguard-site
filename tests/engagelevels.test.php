@@ -12,6 +12,7 @@
  * Run via tests/run.php (provides ck()). No network: transports are replaced.
  */
 declare(strict_types=1);
+Engage::$affirmDefault = '0';   /* these checks count sends as they did before the affirmation was on by default (ADR 0156) */
 
 $sfx = bin2hex(random_bytes(3));
 $db = Database::pdo();
@@ -266,3 +267,4 @@ ck('lvl: an http (not https) banner is not shown', !str_contains(Mailer::shell('
 ck('lvl: every library season has an email theme', array_diff(array_keys(EngageLibrary::lib()['seasons']), array_keys(EngageLibrary::THEMES)) === []);
 ck('lvl: two lists cannot share a name', EngageLists::save(0, ['name' => 'Twin'], 'x')['ok'] && !EngageLists::save(0, ['name' => 'twin'], 'x')['ok']);
 $db->exec('DELETE FROM engage_lists');
+Engage::$affirmDefault = '1';

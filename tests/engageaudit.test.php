@@ -12,6 +12,7 @@
  * Run via tests/run.php (provides ck()). No network.
  */
 declare(strict_types=1);
+Engage::$affirmDefault = '0';   /* these checks count sends as they did before the affirmation was on by default (ADR 0156) */
 
 $sfx = bin2hex(random_bytes(3));
 $db = Database::pdo();
@@ -145,3 +146,4 @@ ck('audit: "has a phone" leaves out a number that would not send', !in_array('Ad
 Engage::$only = null; Engage::$now = null;
 foreach (['engage_sends', 'engage_broadcasts', 'engage_campaigns', 'engage_lists'] as $t) $db->exec("DELETE FROM $t");
 $db->prepare('DELETE FROM engage_signals WHERE user_id IN (' . implode(',', $ids) . ')')->execute();
+Engage::$affirmDefault = '1';

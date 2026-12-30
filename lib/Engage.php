@@ -76,7 +76,9 @@ final class Engage
     ];
 
     public const PREF_CHANNELS = 'engage.channels';     // comma list of email, sms, whatsapp (the portal is always on)
-    public const PREF_AFFIRM = 'engage.affirm';         // '1' — send me the affirmation
+    /** The affirmation for a member who never chose: on (ADR 0156). Tests written before it set '0'. */
+    public static string $affirmDefault = '1';
+    public const PREF_AFFIRM = 'engage.affirm';         // '1' or unset — send me the affirmation; '0' — they turned it off
     public const PREF_AFFIRM_AT = 'engage.affirm_at';   // 'HH:MM' in the member's time zone
     public const PREF_DIGEST = 'engage.digest';         // '0' — no weekly digest (on by default)
     public const PREF_ONBOARD = 'engage.onboarding';    // '0' — no onboarding series (on by default)
@@ -187,7 +189,7 @@ final class Engage
         $pause = Prefs::get($uid, self::PREF_PAUSE, '');
         return [
             'channels' => $ch,
-            'affirm' => Prefs::get($uid, self::PREF_AFFIRM, '0') === '1',
+            'affirm' => Prefs::get($uid, self::PREF_AFFIRM, self::$affirmDefault) === '1',   /* on unless the member turned it off (ADR 0156) */
             'affirm_at' => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $at) ? $at : self::AFFIRM_DEFAULT_AT,
             'digest' => Prefs::get($uid, self::PREF_DIGEST, '1') !== '0',
             'onboarding' => Prefs::get($uid, self::PREF_ONBOARD, '1') !== '0',
@@ -1068,6 +1070,16 @@ final class Engage
         return $ch;
     }
 
+    /** The line asking a member to join a Circle of Influence: '' for a member already in one (or asked to join one), or leading one. */
+    public static function coiNudge(int $uid): string
+    {
+        if (!class_exists('Circles')) return '';
+        try {
+            if (Circles::placeOf($uid) || Circles::led($uid)) return '';
+        } catch (Throwable $e) { return ''; }
+        return 'You are not yet in a Circle of Influence. Join one today: a small group that meets, keeps each other going and grows together.';
+    }
+
     private static function affirmMessage(array $ed, int $uid, string $line = ''): array
     {
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
@@ -1075,11 +1087,14 @@ final class Engage
         $paras = ['<span style="font-family:Georgia,serif;font-size:20px;line-height:1.5;color:#111827">' . $esc($ed['body']) . '</span>'];
         if (($ed['action_line'] ?? '') !== '') $paras[] = $esc($ed['action_line']);
         if ($line !== '') $paras[] = '<em>' . $esc($line) . '</em>';
+        /* The COI drive (ADR 0156): a member in no circle, leading none, is asked every day to join one, and the link opens the COI page. */
+        $coi = self::coiNudge($uid);
+        if ($coi !== '') { $paras[] = '<strong>' . $esc($coi) . '</strong>'; $line = trim($line . ($line !== '' ? ' ' : '') . $coi); }
         if ($ed['card_url'] !== '') $paras[] = '<a href="' . htmlspecialchars(str_starts_with($ed['card_url'], '/') ? $site . $ed['card_url'] : $ed['card_url'], ENT_QUOTES, 'UTF-8') . '">Open today’s card to share it</a>';
         return ['title' => 'Today’s affirmation', 'subject' => 'Today’s affirmation · ' . (new DateTimeImmutable($ed['day']))->format('j F'),
             'text' => $ed['body'] . (($ed['action_line'] ?? '') !== '' ? "\n\n" . $ed['action_line'] : '') . ($line !== '' ? "\n\n" . $line : ''), 'sms' => $ed['body'],
             /* WhatsApp has room for the member's own version, today's action and their line (SMS keeps to the statement). */
-            'wa' => trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')), 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => 'Open Today',
+            'wa' => trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')), 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . ($coi !== '' ? '/portal/coi' : '/portal/')), 'cta' => $coi !== '' ? 'Join a circle' : 'Open Today',
             'season' => (string) (EngageLibrary::season($ed['day'])['key'] ?? ''),
             'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false,
             'wa_daily' => true];   /* on WhatsApp every day, outside the weekly cap (ADR 0155) */

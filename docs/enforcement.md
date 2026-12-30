@@ -4014,3 +4014,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 
   engagelevels, engageaudit, membermessage and alignment also pass.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Affirmation on by default, with the COI drive (ADR 0156)
+
+- **What changed:**
+  - The daily affirmation is on for every member who has not turned it off.
+  - Members in no circle, and leading none, get a line asking them to join one. The message's link opens the COI page.
+- **Staff actions:** none new.
+- **Proof:** the engage tests have 473 assertions, all passing. Each rule was broken in turn and the tests failed each time:
+  - the default switched off;
+  - a member in a circle asked anyway;
+  - the line left out of WhatsApp;
+  - a member's "off" ignored.
+
+  Four older engage test files set the old default so their counts hold. membermessage, alignment, circles, coidashboard, portal and docs pass.
+- **HawkScan:** not run (HAWK_API_KEY unset).

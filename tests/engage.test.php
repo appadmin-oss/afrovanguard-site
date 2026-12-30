@@ -15,6 +15,7 @@
  * Run via tests/run.php (provides ck()). No network: the transport is replaced.
  */
 declare(strict_types=1);
+Engage::$affirmDefault = '0';   /* these checks count sends as they did before the affirmation was on by default (ADR 0156) */
 
 $sfx = bin2hex(random_bytes(3));
 $db = Database::pdo();
@@ -89,7 +90,13 @@ $r = Engage::savePrefs($nophone, ['channels' => ['sms']]);
 ck('engage: SMS without a phone on record is refused, and says why', !$r['ok'] && str_contains($r['errors']['channels'] ?? '', 'phone'));
 ck('engage: a bad time is refused', !Engage::savePrefs($lagos, ['affirm_at' => '7am'])['ok']);
 ck('engage: a pause longer than six months is refused', !Engage::savePrefs($lagos, ['paused_until' => '2027-12-01'])['ok']);
-ck('engage: defaults: email on, affirmation off (opt in), digest on', Engage::prefs($nophone)['channels'] === ['email'] && !Engage::prefs($nophone)['affirm'] && Engage::prefs($nophone)['digest']);
+ck('engage: on the live site the affirmation is on by default (ADR 0156)', (new ReflectionProperty('Engage', 'affirmDefault'))->getDefaultValue() === '1');
+Engage::$affirmDefault = '1';
+ck('engage: defaults: email on, affirmation on, digest on (ADR 0156)', Engage::prefs($nophone)['channels'] === ['email'] && Engage::prefs($nophone)['affirm'] && Engage::prefs($nophone)['digest']);
+Engage::savePrefs($nophone, ['affirm' => false]);
+ck('engage: a member who turned the affirmation off keeps it off', !Engage::prefs($nophone)['affirm']);
+Prefs::set($nophone, Engage::PREF_AFFIRM, '0');   /* back to off, as this member was before */
+Engage::$affirmDefault = '0';
 ck('engage: a member with a phone who never chose gets WhatsApp as well as email (ADR 0150)', Engage::prefs($lagos)['channels'] === ['email', 'whatsapp']);
 ck('engage: a member with no phone gets email only', Engage::prefs($nophone)['channels'] === ['email']);
 $wa = EngageChannels::waBody(['text' => 'Hello', 'url' => 'https://x.test/a', 'wa_stop' => Engage::stopUrl($lagos, 'whatsapp')]);
@@ -366,6 +373,12 @@ $n = count($calls); Engage::cronTick();
 $waAff = $db->query("SELECT ok FROM engage_sends WHERE kind = 'affirm' AND user_id = $ny AND channel = 'whatsapp' AND ref = '2026-12-27'")->fetchColumn();
 ck('daily wa: …even a quiet member, on a day their email copy is skipped', (new DateTimeImmutable('2026-12-27'))->format('D') === 'Sun' && $quietNow === 'dormant' && EngageLevels::levelOf($ny) === 'dormant');
 ck('daily wa: a member past the weekly WhatsApp cap still gets the day’s affirmation on WhatsApp', (string) $waAff === '1' && count(array_filter(array_slice($calls, $n), static fn($c) => str_contains($c['url'], 'kapso'))) === 1);
+$lastWa = (string) (array_values(array_filter(array_slice($calls, $n), static fn($c) => str_contains($c['url'], 'kapso')))[0]['body'] ?? '');
+ck('coi drive: a member in no circle is asked to join one in the daily WhatsApp', str_contains($lastWa, 'Circle of Influence') && Engage::coiNudge($ny) !== '');
+Circles::ensure();
+$db->prepare("INSERT INTO circle_members (circle_id, user_id, status) VALUES (?, ?, 'active')")->execute([999000 + random_int(1, 999), $ny]);
+ck('coi drive: a member already in a circle is not asked', Engage::coiNudge($ny) === '');
+$db->prepare('DELETE FROM circle_members WHERE user_id = ? AND circle_id > 999000')->execute([$ny]);
 $db->prepare("DELETE FROM engage_sends WHERE user_id = ? AND kind = 'bcast' AND ref LIKE ?")->execute([$ny, '%' . $sfx]);
 $db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, error, code, retry_at, sent_at) VALUES ('bcast', ?, ?, 'whatsapp', 1, 1, '', '', '', ?)")
     ->execute(['one' . $sfx, $ny, gmdate('Y-m-d H:i:s', Engage::nowTs() - 7200)]);
@@ -381,3 +394,4 @@ ck('engage: measures count editions and sends by kind and channel', $m['editions
 
 EngageChannels::$transport = null; Engage::$now = null; Engage::$only = null;
 foreach (['AV_TERMII_API_KEY', 'AV_TERMII_SENDER_ID', 'AV_AT_USERNAME', 'AV_AT_API_KEY', 'AV_SMS_PROVIDER', 'AV_KAPSO_API_KEY', 'AV_KAPSO_PHONE_NUMBER_ID', 'AV_ENGAGE_PUBLISHERS'] as $k) putenv($k);
+Engage::$affirmDefault = '1';
