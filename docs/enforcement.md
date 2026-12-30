@@ -4147,3 +4147,14 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the button not sent to Meta;
   - the button never used.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## COI links: /portal/coi did not exist (ADR 0162 amendment 1)
+
+- **What changed:**
+  - The invitation lands on `/portal/#find-a-circle`, and the accountability reminders on `/portal/#mentorship`.
+  - Signed links already sent, and `/portal/coi` itself, forward there.
+- **Proof:** engage passes with 517 assertions; accountability, circles, coiportal and portal also pass. Each fix was broken in turn and the tests failed each time:
+  - the old address put back;
+  - the forward for links already sent removed;
+  - a reminder link reverted.
+- **HawkScan:** not run (HAWK_API_KEY unset).

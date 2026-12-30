@@ -473,7 +473,13 @@ $rh2 = $mk('Rhythmtwo', 'Africa/Lagos');
 ck('rhythm: an affirm-link tap is not an invitation tap', (EngageLevels::record($rh2, 'click', 'affirm:2027-03-01') || true) && Engage::coiDue($rh2, '2027-03-01'));
 ck('coi drive: with a seat open, the button and WhatsApp label say “Claim your seat”', ($msgC['cta'] ?? '') === 'Claim your seat' && ($msgC['wa_cta'] ?? '') === '👉 Claim your seat:'
     && str_contains(EngageChannels::waBody($msgC + ['wa_stop' => 'S']), '👉 Claim your seat: ' . $msgC['url']));
-ck('coi drive: the email goes out under the invitation, and its link opens the COI page', ($msgC['subject'] ?? '') === ($inv['subject'] ?? '-') && (str_contains((string) ($msgC['url'] ?? ''), '%2Fportal%2Fcoi') || str_contains((string) ($msgC['url'] ?? ''), '/portal/coi')));
+ck('coi drive: the email goes out under the invitation, and its link opens the COI page', ($msgC['subject'] ?? '') === ($inv['subject'] ?? '-') && (function () use ($msgC) { parse_str((string) parse_url((string) $msgC['url'], PHP_URL_QUERY), $q); return str_ends_with((string) ($q['to'] ?? ''), '/portal/#find-a-circle'); })());
+/* The page it lands on exists: the portal's Circle of Influence view, Find a circle tab. (/portal/coi never did.) */
+ck('coi link: it lands on a part of the portal that exists', str_contains((string) file_get_contents(AV_ROOT . '/coi/_hub.php'), 'id="find-a-circle"') && str_contains((string) file_get_contents(AV_ROOT . '/portal/views/mentorship.php'), '_hub.php'));
+ck('coi link: no message links to /portal/coi any more', !preg_match("~['\"]/portal/coi['\"]~", (string) file_get_contents(AV_ROOT . '/lib/Engage.php') . file_get_contents(AV_ROOT . '/lib/Accountability.php')));
+$oldTo = 'https://afrovanguard.org.ng/portal/coi'; $oldUrl = Engage::trackUrl($ny, 'coi', '2026-12-30', $oldTo); parse_str((string) parse_url($oldUrl, PHP_URL_QUERY), $oldQ);
+ck('coi link: an invitation already sent with the old address still lands on the COI page', Engage::followTrack($oldQ) === 'https://afrovanguard.org.ng/portal/#find-a-circle');
+ck('coi link: /portal/coi itself forwards to the COI page', str_contains((string) file_get_contents(AV_ROOT . '/portal/coi/index.php'), "Location: /portal/#mentorship"));
 ck('coi drive: the email subject invites them to the seat, by name', !str_contains((string) ($inv['line'] ?? ''), 'level') && str_starts_with((string) ($inv['subject'] ?? ''), 'Mr. Newyorker, a seat in Circle '));
 ck('coi drive: a full circle is never offered', !$full);
 ck('coi drive: the wording changes from day to day', count(array_unique($lines)) > 1);

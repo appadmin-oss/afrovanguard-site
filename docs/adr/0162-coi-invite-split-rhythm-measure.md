@@ -26,3 +26,12 @@ The circle invitation rode inside the daily WhatsApp affirmation. That made the 
 - Members in no circle get far fewer invitations: no more than about 10 a month, and fewer once they tap.
 - A member who asked to join before being invited is not counted as a result of the invitation.
 - A "Claim your seat" URL button needs a new template approved by Meta. Leadership chose not to do that now.
+
+## Amendment 1, same day: the link went to a page that does not exist
+
+- **The fault:** the invitation linked to `/portal/coi`, and so did six accountability reminders (`lib/Accountability.php`). That address never existed, so members got "not found". It was found by checking the live site after upload.
+- **The fix:**
+  - The invitation now lands on `/portal/#find-a-circle`, the Circle of Influence page opened on its "Find a circle" tab (`Engage::COI_PAGE`).
+  - The reminders go to `/portal/#mentorship`.
+  - Links already sent still work. `Engage::followTrack` sends a signed link to `/portal/coi` on to the new page, and `portal/coi/index.php` forwards anyone who opens `/portal/coi` directly.
+- **The tests:** the old test only checked the link held the text "/portal/coi". It now checks that the page it lands on exists.

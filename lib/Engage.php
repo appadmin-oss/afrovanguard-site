@@ -293,6 +293,8 @@ final class Engage
         if (!hash_equals(substr(hash_hmac('sha256', $uid . '|' . $kind . '|' . $ref . '|' . $url, self::linkKey()), 0, 24), $sig)) return null;
         if (!preg_match('~^(https://|/)~', $url)) return null;
         try { EngageLevels::record($uid, 'click', mb_substr($kind . ':' . $ref, 0, 60)); } catch (Throwable $e) {}
+        /* Invitations sent 30-31 Dec 2026 pointed at /portal/coi, which never existed; their signed links still land. */
+        if (preg_match('~^(https://[^/]+)?/portal/coi/?$~', $url, $mm)) return ($mm[1] ?? '') . self::COI_PAGE;
         return $url;
     }
 
@@ -1183,7 +1185,9 @@ final class Engage
         return $inv;
     }
 
-    public const PREF_COI = 'engage.coi_invite';   // JSON {n, last, since, rest}: the circle invitation's own rhythm (ADR 0162)
+    public const PREF_COI = 'engage.coi_invite';
+    /** Where the circle invitation lands: the portal's Circle of Influence page, on its Find a circle tab. */
+    public const COI_PAGE = '/portal/#find-a-circle';   // JSON {n, last, since, rest}: the circle invitation's own rhythm (ADR 0162)
 
     /**
      * Is today an invitation day for this member? (ADR 0162) The same ask every day wears people
@@ -1250,7 +1254,7 @@ final class Engage
             'wa' => $coi !== '' ? (string) $invite['short']
                 : trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')),
             /* Split (ADR 0162): on an invitation day WhatsApp carries the invitation alone; the affirmation is on Today and in the email. */
-            'wa_after' => '', 'paras' => $paras, 'url' => $coi !== '' ? self::trackUrl($uid, 'coi', $ed['day'], $site . '/portal/coi') : self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => $coi !== '' ? (string) $invite['cta'] : 'Open Today', 'wa_cta' => $coi !== '' ? '👉 ' . $invite['cta'] . ':' : '', 'wa_button' => $coi !== '' && ($invite['cta'] ?? '') === 'Claim your seat',
+            'wa_after' => '', 'paras' => $paras, 'url' => $coi !== '' ? self::trackUrl($uid, 'coi', $ed['day'], $site . self::COI_PAGE) : self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => $coi !== '' ? (string) $invite['cta'] : 'Open Today', 'wa_cta' => $coi !== '' ? '👉 ' . $invite['cta'] . ':' : '', 'wa_button' => $coi !== '' && ($invite['cta'] ?? '') === 'Claim your seat',
             'season' => (string) (EngageLibrary::season($ed['day'])['key'] ?? ''),
             'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false,
             'wa_daily' => true];   /* on WhatsApp every day, outside the weekly cap (ADR 0155) */

@@ -287,7 +287,7 @@ final class EngageChannels
     {
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : 'https://afrovanguard.org.ng';
         return [['type' => 'URL', 'text' => self::WA_COI_BUTTON, 'url' => $site . '/portal/go.php?{{1}}',
-                 'example' => [$site . '/portal/go.php?u=1&k=coi&r=2027-01-02&to=%2Fportal%2Fcoi&s=0123456789abcdef01234567']]];
+                 'example' => [$site . '/portal/go.php?u=1&k=coi&r=2027-01-02&to=%2Fportal%2F%23find-a-circle&s=0123456789abcdef01234567']]];
     }
 
     public static function waCoiApproved(): bool
