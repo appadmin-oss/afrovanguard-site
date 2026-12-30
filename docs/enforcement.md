@@ -4091,3 +4091,14 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 
   One check finds no religious words, and one finds no greeting after the season.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Circle invitation: labelled link, playful tone (ADR 0160 amendment 1)
+
+- **What changed:**
+  - The WhatsApp link comes after "👉 Claim your seat:", or "👉 Ask for your place:" when no circle has room.
+  - The email button matches.
+  - The copy is more playful.
+- **Proof:** 2 new checks; the engage tests pass with 491 assertions. Each rule was broken in turn and the tests failed each time:
+  - the label dropped from the WhatsApp link;
+  - the "full circles" label made the same as the "seat open" one.
+- **HawkScan:** not run (HAWK_API_KEY unset).

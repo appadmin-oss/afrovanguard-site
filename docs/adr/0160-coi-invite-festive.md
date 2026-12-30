@@ -25,3 +25,13 @@ The invitation (ADR 0158, 0159) reads the season from `EngageLibrary::season`, t
 ## Consequences
 
 The festive wording ends by itself when the New Year season ends (early January), with no change needed.
+
+## Amendment 1, same day: the link, and a playful tone
+
+- **The link has a label.** In WhatsApp the link now comes after "👉 Claim your seat:", or "👉 Ask for your place:" when no circle has room. It no longer sits bare at the end. `EngageChannels::waBody` keeps the label with the link when long words are cut. The email button says the same.
+- **The tone is more playful:**
+  - "there's one seat left 🪑 … and it has your name on it";
+  - "plot twist for 2027: you, in a circle of people who want you to win";
+  - "Come and join the fun!";
+  - members "cheer each other on, swap contacts and open doors for one another".
+- Emoji are kept to a few (🪑 🎁 🎉 👉), and only in this invitation.

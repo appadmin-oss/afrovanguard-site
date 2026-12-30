@@ -375,6 +375,7 @@ ck('daily wa: …even a quiet member, on a day their email copy is skipped', (ne
 ck('daily wa: a member past the weekly WhatsApp cap still gets the day’s affirmation on WhatsApp', (string) $waAff === '1' && count(array_filter(array_slice($calls, $n), static fn($c) => str_contains($c['url'], 'kapso'))) === 1);
 $lastWa = (string) (array_values(array_filter(array_slice($calls, $n), static fn($c) => str_contains($c['url'], 'kapso')))[0]['body'] ?? '');
 $nudge = Engage::coiNudge($ny, '2026-12-27');
+ck('coi drive: the WhatsApp link comes with its label, “Ask for your place:” when no circle has room', str_contains($lastWa, '👉 Ask for your place: http') || str_contains($lastWa, '👉 Ask for your place: /portal/go.php'));
 ck('coi drive: a member in no circle is asked to join one in the daily WhatsApp, by name', $nudge !== '' && str_contains($nudge, 'Newyorker') && str_contains($lastWa, 'Newyorker'));
 /* Personal: a circle that fits them, with a seat, named with its Lead and seats left (ADR 0157). */
 Circles::ensure();
@@ -424,6 +425,8 @@ ck('festive: none after the season', !str_contains(Engage::coiInvite($ny, '2027-
 $db->prepare('DELETE FROM circles WHERE id = ?')->execute([$farmId]);
 $am = new ReflectionMethod('Engage', 'affirmMessage'); $am->setAccessible(true);
 $msgC = $am->invoke(null, ['day' => '2027-02-10', 'body' => 'I rise.', 'action_line' => '', 'card_url' => ''], $ny);
+ck('coi drive: with a seat open, the button and WhatsApp label say “Claim your seat”', ($msgC['cta'] ?? '') === 'Claim your seat' && ($msgC['wa_cta'] ?? '') === '👉 Claim your seat:'
+    && str_contains(EngageChannels::waBody($msgC + ['wa_stop' => 'S']), '👉 Claim your seat: ' . $msgC['url']));
 ck('coi drive: the email goes out under the invitation, and its link opens the COI page', ($msgC['subject'] ?? '') === ($inv['subject'] ?? '-') && (str_contains((string) ($msgC['url'] ?? ''), '%2Fportal%2Fcoi') || str_contains((string) ($msgC['url'] ?? ''), '/portal/coi')));
 ck('coi drive: the email subject invites them to the seat, by name', !str_contains((string) ($inv['line'] ?? ''), 'level') && str_starts_with((string) ($inv['subject'] ?? ''), 'Mr. Newyorker, a seat in Circle '));
 ck('coi drive: a full circle is never offered', !$full);

@@ -1096,8 +1096,8 @@ final class Engage
         $dd = new DateTimeImmutable($day);
         $nextYear = (int) $dd->format('Y') + ((int) $dd->format('n') === 12 ? 1 : 0);
         $fest = match ($sKey) {
-            'christmas', 'year_end' => ['Happy holidays, ' . $name . '!', ' Give yourself a gift this season: start ' . $nextYear . ' with a circle of people in your corner.'],
-            'new_year' => ['Happy New Year, ' . $name . '!', ' Start ' . $nextYear . ' with a circle of people in your corner.'],
+            'christmas', 'year_end' => ['Happy holidays, ' . $name . '!', ' 🎁 Give yourself a gift this season: start ' . $nextYear . ' with a circle of people in your corner.'],
+            'new_year' => ['Happy New Year, ' . $name . '!', ' 🎉 Start ' . $nextYear . ' with a circle of people in your corner.'],
             default => ['', ''],
         };
         $quietWord = $eng === 'new' ? ' Welcome to Afrovanguard.' : (in_array($eng, ['at_risk', 'dormant', 'sunset'], true) ? ' We’ve missed you.' : '');
@@ -1107,7 +1107,7 @@ final class Engage
             : (in_array($eng, ['at_risk', 'dormant', 'sunset'], true) ? 'We’ve missed you, ' . $name . '!' : '')));
         $turn = (int) (sprintf('%u', crc32($uid . '|' . $day)) % 3);
         $hook = '';
-        if (($ctx['step'] ?? '') !== '') $hook = 'Your next step, “' . mb_substr((string) $ctx['step'], 0, 80) . '”, gets easier with people asking how it went.';
+        if (($ctx['step'] ?? '') !== '') $hook = 'Your next step, “' . mb_substr((string) $ctx['step'], 0, 80) . '”, gets a lot easier with a crew asking how it went.';
         elseif (($ctx['project'] ?? '') !== '') $hook = 'Bring your work on ' . $ctx['project'] . ' along and get fresh ideas and help with it.';
         elseif (($ctx['track'] ?? '') !== '') $hook = 'Your ' . $ctx['track'] . ' work will move faster with them behind you.';
         elseif ((int) ($ctx['months'] ?? 0) >= 2) $hook = 'After ' . (int) $ctx['months'] . ' months with Afrovanguard, this is a great next step.';
@@ -1116,7 +1116,7 @@ final class Engage
         $year = (int) $d->format('Y') + ((int) $d->format('n') === 12 ? 1 : 0);
         if (!$open) {
             $hook .= $fest[1];
-            return self::coiGreet($greet, $name, ['subject' => ($fest[0] !== '' ? $fest[0] . ' ' : $name . ', ') . 'Your place in a circle is one tap away',
+            return self::coiGreet($greet, $name, ['cta' => 'Ask for your place', 'subject' => ($fest[0] !== '' ? $fest[0] . ' ' : $name . ', ') . 'Your place in a circle is one tap away',
                 'line' => [
                     $name . ', circles are filling fast and the open ones are full right now. Ask for your place today and you’ll be in line for the next seat!' . $hook,
                     $name . ', a Circle of Influence is a small group that meets regularly, pushes each other on their goals and shares opportunities. Ask for your place today so you’re in the next circle that opens!' . $hook,
@@ -1142,15 +1142,15 @@ final class Engage
         $taken = (int) $c['taken'];
         $when = trim((string) $c['meets']) !== '' ? trim((string) $c['meets']) : 'regularly';
         $members = $taken > 0
-            ? $taken . ' member' . ($taken === 1 ? '' : 's') . ' meet' . ($taken === 1 ? 's' : '') . ' there ' . $when . '. They push each other on their goals, swap contacts and bring each other into opportunities.'
+            ? $taken . ' member' . ($taken === 1 ? '' : 's') . ' meet' . ($taken === 1 ? 's' : '') . ' there ' . $when . ' to cheer each other on, swap contacts and open doors for one another.'
             : ($lead !== '' ? $lead . ' is starting it now' : 'It’s just starting') . ', so you could be one of its founding members. It meets ' . $when . '.';
         if ($focusHit) $hook = ' Its focus is close to what you’re working on.' . $hook;
         $hook .= $fest[1];
-        return self::coiGreet($greet, $name, ['subject' => ($fest[0] !== '' ? $fest[0] . ' A seat in ' : $name . ', a seat in ') . $c['name'] . ' is waiting for you',
+        return self::coiGreet($greet, $name, ['cta' => 'Claim your seat', 'subject' => ($fest[0] !== '' ? $fest[0] . ' A seat in ' : $name . ', a seat in ') . $c['name'] . ' is waiting for you',
             'line' => [
-                $name . ', there’s ' . $seatLeft . ' in ' . $whose . ' and we’d love ' . ($seats === 1 ? 'it' : 'one') . ' to be yours. ' . $members . $hook . ' Grab your seat today!',
-                $name . ', ' . ($fest[1] === '' ? 'make ' . $year . ' the year you go further with people beside you. ' : '') . $c['name'] . ($lead !== '' ? ', led by ' . $lead . ',' : '') . ' has ' . $seatLeft . '. ' . $members . $hook . ' Say yes and take your seat!',
-                'Good news, ' . $name . '! ' . ($lead !== '' ? $lead . '’s circle, ' . $c['name'] . ', has ' : $c['name'] . ' has ') . $seatLeft . ', and ' . ($seats === 1 ? 'it' : 'one') . ' could be yours. ' . $members . $hook . ' Ask to join today, before someone else does!',
+                $name . ', there’s ' . $seatLeft . ' 🪑 in ' . $whose . ' and ' . ($seats === 1 ? 'it has' : 'one has') . ' your name on it. ' . $members . $hook . ' Grab it before someone else does!',
+                $name . ', ' . ($fest[1] === '' ? 'plot twist for ' . $year . ': you, in a circle of people who want you to win. ' : '') . $c['name'] . ($lead !== '' ? ', led by ' . $lead . ',' : '') . ' has ' . $seatLeft . ' 🪑. ' . $members . $hook . ' Say yes!',
+                'Good news, ' . $name . '! ' . ($lead !== '' ? $lead . '’s circle, ' . $c['name'] . ', has ' : $c['name'] . ' has ') . $seatLeft . ' 🪑, and we think ' . ($seats === 1 ? 'it’s' : 'one is') . ' yours. ' . $members . $hook . ' Come and join the fun!',
             ][$turn]]);
     }
 
@@ -1188,7 +1188,7 @@ final class Engage
             'subject' => $coi !== '' ? (string) $invite['subject'] : 'Today’s affirmation · ' . (new DateTimeImmutable($ed['day']))->format('j F'),
             'text' => $ed['body'] . (($ed['action_line'] ?? '') !== '' ? "\n\n" . $ed['action_line'] : '') . ($line !== '' ? "\n\n" . $line : ''), 'sms' => $ed['body'],
             /* WhatsApp has room for the member's own version, today's action and their line (SMS keeps to the statement). */
-            'wa' => trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')), 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . ($coi !== '' ? '/portal/coi' : '/portal/')), 'cta' => $coi !== '' ? 'Join a circle' : 'Open Today',
+            'wa' => trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')), 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . ($coi !== '' ? '/portal/coi' : '/portal/')), 'cta' => $coi !== '' ? (string) $invite['cta'] : 'Open Today', 'wa_cta' => $coi !== '' ? '👉 ' . $invite['cta'] . ':' : '',
             'season' => (string) (EngageLibrary::season($ed['day'])['key'] ?? ''),
             'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false,
             'wa_daily' => true];   /* on WhatsApp every day, outside the weekly cap (ADR 0155) */

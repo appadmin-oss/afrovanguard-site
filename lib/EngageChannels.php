@@ -370,7 +370,8 @@ final class EngageChannels
      */
     public static function waBody(array $m): string
     {
-        $tail = (!empty($m['url']) ? ' ' . $m['url'] : '') . (!empty($m['wa_stop']) ? ' To stop WhatsApp messages: ' . $m['wa_stop'] : '');
+        /* wa_cta: a short label just before the link (the circle invitation's "Claim your seat:"), kept with the link when the words are cut. */
+        $tail = (!empty($m['url']) ? ' ' . (!empty($m['wa_cta']) ? trim((string) $m['wa_cta']) . ' ' : '') . $m['url'] : '') . (!empty($m['wa_stop']) ? ' To stop WhatsApp messages: ' . $m['wa_stop'] : '');
         $words = trim((string) preg_replace('/\s+/u', ' ', self::unmark((string) ($m['wa'] ?? $m['sms'] ?? $m['text'] ?? ''))));
         /* Meta refuses a template whose filled-in body passes 1,024 characters: the words give way, never the link or the stop link. */
         $room = min(900, self::WA_MAX - (mb_strlen(self::WA_BODY) - 10) - mb_strlen(self::waParam((string) ($m['title'] ?? '')))) - mb_strlen($tail);
