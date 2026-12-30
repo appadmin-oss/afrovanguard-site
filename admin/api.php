@@ -258,6 +258,8 @@ try {
         // Health names individuals and their attendance record, so it sits with
         // the rest of mentorship rather than being readable by an editor.
         'mentorship_health',
+        // The COI dashboard names circles, Leads and their numbers; its CSV too (ADR 0154).
+        'coi_dashboard', 'coi_dashboard_export',
         // Circles of Influence (COI Phase 3): the board names members, their
         // attendance and private move requests. Management, like health.
         'circles_board', 'circles_place', 'circles_move', 'circles_move_close', 'circles_form_plan', 'circles_form', 'circles_hand_over', 'coi_register_plan', 'coi_register_load',
@@ -990,6 +992,20 @@ try {
         // each carrying the behaviour that produced the grade. §3A is explicit
         // that character must not collapse to a number, so the reasons travel
         // with the status and the UI shows them rather than a bare dot.
+        case 'coi_dashboard':
+            json_out(CoiDashboard::overview((string) ($_GET['segment'] ?? 'org'), (int) ($_GET['days'] ?? 30)));
+        case 'coi_dashboard_export': {
+            $o = CoiDashboard::overview((string) ($_GET['segment'] ?? 'org'), (int) ($_GET['days'] ?? 30));
+            $rows = CoiDashboard::csvRows($o);
+            /* Circle and Lead names with their numbers: logged first, with a count, like the pairings export. */
+            AdminAudit::log('mentorship', 'coi_dashboard_export', $o['segment'], 'Exported the COI dashboard: ' . (count($rows) - 1) . ' circle(s), last ' . $o['days'] . ' days');
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="coi-circles-' . $o['segment'] . '-' . $o['to'] . '.csv"');
+            $out = fopen('php://output', 'w');
+            foreach ($rows as $r) fputcsv($out, array_map(static fn($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v, $r));
+            fclose($out);
+            exit;
+        }
         case 'mentorship_health': {
             $rows = [];
             foreach (Accountability::activePairs() as $p) {

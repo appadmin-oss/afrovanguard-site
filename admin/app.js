@@ -3721,7 +3721,7 @@
   })();
 
   /* ---- Mentorship (mentor–mentee management) ---- */
-  var mtSeg = 'org', mtTab = 'pairings', mtPick = { mentor: null, mentee: null };
+  var mtSeg = 'org', mtTab = 'overview', mtPick = { mentor: null, mentee: null };
   function statCard(n, label) { return '<div class="ov-card" style="cursor:default"><span class="ov-card-num">' + n + '</span><span class="ov-card-label">' + escapeHtml(label) + '</span></div>'; }
   function loadMentorship() {
     var ex = $('#mtExport'); if (ex) ex.setAttribute('href', API + '?action=mentorship_export&segment=' + mtSeg);
@@ -3759,9 +3759,11 @@
     }).catch(function () {});
   }
   function mtRenderTab() {
-    ['pairings', 'approvals', 'cohorts', 'inactive', 'health', 'promotions', 'circles'].forEach(function (t) { var el = $('#mt' + t.charAt(0).toUpperCase() + t.slice(1)); if (el) el.hidden = (t !== mtTab); });
+    var st = $('#mtStats'); if (st) st.hidden = (mtTab === 'overview');
+    ['overview', 'pairings', 'approvals', 'cohorts', 'inactive', 'health', 'promotions', 'circles'].forEach(function (t) { var el = $('#mt' + t.charAt(0).toUpperCase() + t.slice(1)); if (el) el.hidden = (t !== mtTab); });
     document.querySelectorAll('.subtab[data-mt]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-mt') === mtTab); });
-    if (mtTab === 'pairings') mtPairings();
+    if (mtTab === 'overview') coiDash();
+    else if (mtTab === 'pairings') mtPairings();
     else if (mtTab === 'approvals') mtApprovals();
     else if (mtTab === 'cohorts') mtCohorts();
     else if (mtTab === 'health') mtHealth();
@@ -3769,6 +3771,154 @@
     else if (mtTab === 'circles') mtCircles();
     else mtInactive();
   }
+
+  /* ── COI overview: the dashboard (lib/CoiDashboard.php, ADR 0154) ──
+     Figures against the period before, twelve weeks of sessions and attendance
+     (two charts, never one with two scales), what needs a person, and every
+     circle and Lead in a table you can sort and search. Reads only. */
+  var coiDays = 30, coiTables = false, coiData = null, coiSort = { circles: ['flags', -1], leads: ['unsafe', -1] }, coiQ = '';
+  function coiPct(v) { return v === null || v === undefined ? '—' : v + '%'; }
+  function coiDelta(k, now, prev) {
+    if (prev === undefined || prev === null || now === null || now === undefined) return '';
+    var d = now - prev, unit = (k === 'sessions') ? '' : ' pts';
+    if (d === 0) return '<span class="coi-delta">No change on the ' + coiDays + ' days before</span>';
+    return '<span class="coi-delta">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + unit + ' on the ' + coiDays + ' days before</span>';
+  }
+  function coiTile(k, label, v, isPct) {
+    v = v || {};
+    return '<div class="coi-tile"><span class="coi-tile-label">' + escapeHtml(label) + '</span>'
+      + '<span class="coi-tile-num">' + (isPct ? coiPct(v.now) : (v.now === null || v.now === undefined ? '—' : v.now)) + '</span>'
+      + coiDelta(k, v.now, v.prev) + '<span class="coi-tile-note">' + escapeHtml(v.note || '') + '</span></div>';
+  }
+  function coiDay(d) { return d ? new Date(d + 'T00:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }) : ''; }
+  var coiAllAttn = false;
+  function coiWeek(w) { var d = new Date(w + 'T00:00:00Z'); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+  /* One series per chart, one hue: bars for a count, a line for a rate. Hover shows the week's figures. */
+  function coiChart(kind, weeks, key, label, max) {
+    var W = 560, H = 200, L = 34, R = 10, T = 14, B = 26, iw = W - L - R, ih = H - T - B, n = weeks.length, band = iw / n;
+    var vals = weeks.map(function (w) { return w[key]; });
+    var top = max || Math.max(4, Math.ceil(Math.max.apply(null, vals.map(function (v) { return v || 0; })) / 4) * 4);
+    var y = function (v) { return T + ih - (v / top) * ih; };
+    var g = '';
+    for (var i = 0; i <= 4; i++) { var gv = top * i / 4, gy = y(gv); g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '" class="coi-grid"/><text x="' + (L - 6) + '" y="' + (gy + 4) + '" class="coi-axis" text-anchor="end">' + Math.round(gv) + (max ? '%' : '') + '</text>'; }
+    var marks = '', hits = '', pts = [];
+    weeks.forEach(function (w, i) {
+      var cx = L + band * i + band / 2, v = w[key];
+      if (i % 2 === (n % 2 === 0 ? 1 : 0) || i === n - 1) marks += '<text x="' + cx + '" y="' + (H - 8) + '" class="coi-axis" text-anchor="middle">' + escapeHtml(coiWeek(w.week)) + '</text>';
+      if (kind === 'bar' && v > 0) {
+        var bw = Math.min(24, band - 6), bh = ih - (y(v) - T), x0 = cx - bw / 2, y0 = y(v), r = Math.min(4, bh);
+        marks += '<path class="coi-bar" d="M' + x0 + ',' + (T + ih) + 'V' + (y0 + r) + 'Q' + x0 + ',' + y0 + ' ' + (x0 + r) + ',' + y0 + 'H' + (x0 + bw - r) + 'Q' + (x0 + bw) + ',' + y0 + ' ' + (x0 + bw) + ',' + (y0 + r) + 'V' + (T + ih) + 'Z"/>';
+      }
+      if (kind === 'line' && v !== null && v !== undefined) pts.push([cx, y(v)]);
+      var tip = 'Week of ' + coiWeek(w.week) + ': ' + (kind === 'bar' ? v + ' session' + (v === 1 ? '' : 's') + ' held' : (v === null ? 'no attendance marked' : v + '% attended (' + w.marked + ' places)'));
+      hits += '<rect class="coi-hit" x="' + (L + band * i) + '" y="' + T + '" width="' + band + '" height="' + ih + '" data-tip="' + escapeHtml(tip) + '" data-x="' + cx + '"/>';
+    });
+    if (kind === 'line' && pts.length) {
+      marks += '<polyline class="coi-line" points="' + pts.map(function (p) { return p.join(','); }).join(' ') + '"/>';
+      marks += pts.map(function (p) { return '<circle class="coi-dot" cx="' + p[0] + '" cy="' + p[1] + '" r="4"/>'; }).join('');
+    }
+    return '<figure class="coi-chart"><figcaption>' + escapeHtml(label) + '</figcaption><div class="coi-svgwrap"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + escapeHtml(label) + ', last ' + n + ' weeks">'
+      + g + '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (T + ih) + '" y2="' + (T + ih) + '" class="coi-base"/>' + marks + '<line class="coi-cross" x1="0" x2="0" y1="' + T + '" y2="' + (T + ih) + '" hidden/>' + hits
+      + '</svg><div class="coi-tip" role="status" hidden></div></div></figure>';
+  }
+  function coiWeeksTable(weeks) {
+    return '<div class="att-table-wrap"><table class="att-table sui-table"><caption class="sr-only">Sessions and attendance by week</caption><thead><tr><th scope="col">Week of</th><th scope="col">Sessions held</th><th scope="col">Attendance</th><th scope="col">Places marked</th></tr></thead><tbody>'
+      + weeks.map(function (w) { return '<tr><td>' + escapeHtml(coiWeek(w.week)) + '</td><td>' + w.held + '</td><td>' + coiPct(w.attendance) + '</td><td>' + w.marked + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  var COI_ICON = { critical: '⛔', serious: '▲', warning: '●' }, COI_WORD = { critical: 'Urgent', serious: 'Soon', warning: 'Check' };
+  function coiSorted(rows, which) {
+    var s = coiSort[which], k = s[0], dir = s[1];
+    return rows.slice().sort(function (a, b) {
+      var x = a[k], y2 = b[k];
+      if (k === 'flags') { x = a.flags.length + a.lapsed; y2 = b.flags.length + b.lapsed; }
+      if (x === null || x === undefined) x = -1; if (y2 === null || y2 === undefined) y2 = -1;
+      return (typeof x === 'string' ? x.localeCompare(y2) : x - y2) * dir;
+    });
+  }
+  function coiTh(which, k, label) {
+    var s = coiSort[which], on = s[0] === k;
+    return '<th scope="col" aria-sort="' + (on ? (s[1] > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" class="coi-sort" data-coi-sort="' + which + ':' + k + '">' + escapeHtml(label) + (on ? (s[1] > 0 ? ' ↑' : ' ↓') : '') + '</button></th>';
+  }
+  function coiCirclesTable() {
+    var q = coiQ.toLowerCase(), rows = coiSorted(coiData.circles.filter(function (c) { return !q || (c.name + ' ' + c.lead + ' ' + c.level).toLowerCase().indexOf(q) >= 0; }), 'circles');
+    if (!coiData.circles.length) return '<p class="muted">No open circles in this pool yet. Open the Circles tab to form them.</p>';
+    return '<div class="att-table-wrap"><table class="att-table sui-table coi-table"><caption class="sr-only">Circles, last ' + coiDays + ' days</caption><thead><tr>'
+      + coiTh('circles', 'name', 'Circle') + coiTh('circles', 'lead', 'Lead') + coiTh('circles', 'level', 'Level') + coiTh('circles', 'members', 'Members')
+      + coiTh('circles', 'held', 'Held') + coiTh('circles', 'attendance', 'Attendance') + coiTh('circles', 'kept', 'Kept') + coiTh('circles', 'last_session', 'Last session') + coiTh('circles', 'flags', 'Needs') + '</tr></thead><tbody>'
+      + (rows.length ? rows.map(function (c) {
+        var needs = c.flags.slice(); if (c.lapsed) needs.unshift(c.lapsed + ' not marked held');
+        return '<tr><th scope="row">' + escapeHtml(c.name) + '</th><td>' + escapeHtml(c.lead) + '</td><td>' + escapeHtml(c.level) + '</td>'
+          + '<td class="coi-nw"><span class="coi-fill" aria-hidden="true"><span style="width:' + Math.round(100 * c.members / Math.max(1, c.size)) + '%"></span></span> ' + c.members + ' of ' + c.size + '</td>'
+          + '<td>' + c.held + '</td><td>' + coiPct(c.attendance) + '</td><td>' + coiPct(c.kept) + '</td><td class="coi-nw">' + (c.last_session ? escapeHtml(coiDay(c.last_session)) : '<span class="muted">None yet</span>') + '</td>'
+          + '<td>' + (needs.length ? '<ul class="coi-needs">' + needs.map(function (f) { return '<li>' + escapeHtml(f) + '</li>'; }).join('') + '</ul>' : '<span class="muted">Nothing</span>') + '</td></tr>';
+      }).join('') : '<tr><td colspan="9" class="muted">No circle matches “' + escapeHtml(coiQ) + '”.</td></tr>') + '</tbody></table></div>';
+  }
+  function coiLeadsTable() {
+    var rows = coiSorted(coiData.leads, 'leads');
+    if (!rows.length) return '<p class="muted">No Leads yet.</p>';
+    return '<div class="att-table-wrap"><table class="att-table sui-table coi-table"><caption class="sr-only">Circle Leads, last ' + coiDays + ' days</caption><thead><tr>'
+      + coiTh('leads', 'lead', 'Lead') + coiTh('leads', 'circles', 'Circles') + coiTh('leads', 'members', 'Members') + coiTh('leads', 'held', 'Held')
+      + coiTh('leads', 'lapsed', 'Not marked held') + coiTh('leads', 'attendance', 'Attendance') + coiTh('leads', 'rating', 'Members say “yes”') + coiTh('leads', 'unsafe', 'Not feeling safe') + '</tr></thead><tbody>'
+      + rows.map(function (l) {
+        return '<tr><th scope="row">' + escapeHtml(l.lead) + '</th><td>' + l.circles + '</td><td>' + l.members + '</td><td>' + l.held + '</td><td>' + l.lapsed + '</td><td>' + coiPct(l.attendance) + '</td>'
+          + '<td>' + (l.rating === null ? '<span class="muted">' + (l.feedback ? 'Too few answers (' + l.feedback + ')' : 'No answers') + '</span>' : l.rating + '%') + '</td>'
+          + '<td>' + (l.unsafe ? '<span class="coi-sev coi-critical">' + COI_ICON.critical + ' ' + l.unsafe + '</span>' : '0') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function coiRender() {
+    var d = coiData, k = d.kpis, box = $('#mtOverview'), at = d.attention || [];
+    var b = $('#mtOverBadge'), urgent = at.filter(function (a) { return a.level !== 'warning'; }).length; if (b) { b.textContent = urgent; b.hidden = !urgent; }
+    var html = '<div class="coi-bar-top"><p class="muted tiny" style="margin:0">' + (d.segment === 'org' ? 'Org members' : 'External') + ', ' + escapeHtml(d.from) + ' to ' + escapeHtml(d.to) + ' (UTC). Changes compare with the ' + coiDays + ' days before.</p>'
+      + '<div class="coi-ctl"><label class="fld coi-range"><span>Period</span><select id="coiDays">' + [7, 30, 90, 180, 365].map(function (n) { return '<option value="' + n + '"' + (n === coiDays ? ' selected' : '') + '>Last ' + n + ' days</option>'; }).join('') + '</select></label>'
+      + '<a class="btn btn-outline btn-sm" href="' + API + '?action=coi_dashboard_export&segment=' + mtSeg + '&days=' + coiDays + '" download>Download circles (CSV)</a></div></div>';
+    html += '<div class="coi-tiles">' + coiTile('circles', 'Open circles', k.circles) + coiTile('members', 'Members in circles', k.members) + coiTile('coverage', 'Members placed', k.coverage, true)
+      + coiTile('sessions', 'Sessions held', k.sessions) + coiTile('attendance', 'Attendance', k.attendance, true) + coiTile('kept', 'Commitments kept', k.kept, true)
+      + coiTile('reports', 'Influence Reports finalised', k.reports) + coiTile('rating', 'Members say “yes” of their Lead', k.rating, true) + '</div>';
+    html += '<div class="coi-cols"><section class="side-card coi-card coi-attn" aria-labelledby="coiAttnH"><h3 id="coiAttnH">Needs attention</h3>'
+      + (at.length ? '<ul class="coi-attn-list">' + (coiAllAttn ? at : at.slice(0, 6)).map(function (a) { return '<li><span class="coi-sev coi-' + a.level + '">' + COI_ICON[a.level] + ' ' + COI_WORD[a.level] + '</span><span>' + escapeHtml(a.text) + '</span><button type="button" class="btn btn-outline btn-xs" data-coi-go="' + a.tab + '">Open circles</button></li>'; }).join('') + '</ul>'
+        + (at.length > 6 ? '<button type="button" class="btn btn-outline btn-xs coi-more" id="coiAttnMore" aria-expanded="' + coiAllAttn + '">' + (coiAllAttn ? 'Show the first 6' : 'Show all ' + at.length) + '</button>' : '')
+        : '<p class="muted">Nothing needs attention. Every circle met, nobody is waiting, and no member has said they do not feel safe.</p>')
+      + '</section><section class="side-card coi-card" aria-labelledby="coiLvH"><h3 id="coiLvH">Circles by level</h3>'
+      + (d.levels.length ? '<ul class="coi-levels">' + d.levels.map(function (l) { return '<li><span>' + escapeHtml(l.level) + '</span><span class="coi-fill" aria-hidden="true"><span style="width:' + Math.round(100 * l.members / Math.max(1, l.seats)) + '%"></span></span><span class="tiny">' + l.circles + ' circle' + (l.circles === 1 ? '' : 's') + ', ' + l.members + ' of ' + l.seats + ' seats</span></li>'; }).join('') + '</ul>' : '<p class="muted">No open circles yet.</p>')
+      + '<p class="muted tiny">' + d.waiting + ' waiting for a circle · ' + d.moves + ' asking to move</p></section></div>';
+    html += '<section class="side-card coi-card" aria-labelledby="coiTrH"><div class="coi-card-head"><h3 id="coiTrH">The last 12 weeks</h3><button type="button" class="btn btn-outline btn-xs" id="coiTblToggle" aria-pressed="' + coiTables + '">' + (coiTables ? 'Show as charts' : 'Show as a table') + '</button></div>'
+      + (coiTables ? coiWeeksTable(d.weeks) : '<div class="coi-charts">' + coiChart('bar', d.weeks, 'held', 'Sessions held each week') + coiChart('line', d.weeks, 'attendance', 'Attendance each week', 100) + '</div>') + '</section>';
+    html += '<section class="side-card coi-card" aria-labelledby="coiCiH"><div class="coi-card-head"><h3 id="coiCiH">Circles</h3><label class="fld coi-search"><span class="sr-only">Find a circle</span><input type="search" id="coiFind" placeholder="Find a circle, Lead or level" value="' + escapeHtml(coiQ) + '"></label></div><div id="coiCircTbl">' + coiCirclesTable() + '</div></section>';
+    html += '<section class="side-card coi-card" aria-labelledby="coiLeH"><h3 id="coiLeH">Circle Leads</h3><p class="muted tiny">“Members say yes” is the share of “Yes” across the feedback statements, shown from ' + 3 + ' answers so no single member can be picked out. “Not feeling safe” counts answers, never who gave them.</p><div id="coiLeadTbl">' + coiLeadsTable() + '</div></section>';
+    box.innerHTML = html;
+  }
+  function coiDash() {
+    var box = $('#mtOverview'); if (!coiData) box.innerHTML = '<div class="coi-tiles">' + new Array(9).join('<div class="coi-tile coi-skel"></div>') + '</div>';
+    api('coi_dashboard&segment=' + mtSeg + '&days=' + coiDays).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not load the overview.') + ' <button type="button" class="btn btn-outline btn-xs" data-coi-retry>Try again</button></p>'; return; }
+      coiData = d; coiRender();
+    }).catch(function () { box.innerHTML = '<p class="muted">Network error. <button type="button" class="btn btn-outline btn-xs" data-coi-retry>Try again</button></p>'; });
+  }
+  (function () {
+    var box = $('#mtOverview'); if (!box) return;
+    box.addEventListener('change', function (e) { if (e.target.id === 'coiDays') { coiDays = +e.target.value || 30; coiDash(); } });
+    box.addEventListener('input', function (e) { if (e.target.id === 'coiFind') { coiQ = e.target.value; $('#coiCircTbl').innerHTML = coiCirclesTable(); } });
+    box.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-coi-sort],[data-coi-go],#coiTblToggle,#coiAttnMore,[data-coi-retry]'); if (!t) return;
+      if (t.id === 'coiAttnMore') { coiAllAttn = !coiAllAttn; coiRender(); return; }
+      if (t.hasAttribute('data-coi-retry')) { coiDash(); return; }
+      if (t.id === 'coiTblToggle') { coiTables = !coiTables; coiRender(); return; }
+      if (t.hasAttribute('data-coi-go')) { mtTab = t.getAttribute('data-coi-go'); mtRenderTab(); return; }
+      var p = t.getAttribute('data-coi-sort').split(':'), s = coiSort[p[0]];
+      coiSort[p[0]] = [p[1], s[0] === p[1] ? -s[1] : (p[1] === 'name' || p[1] === 'lead' || p[1] === 'level' ? 1 : -1)];
+      if (p[0] === 'circles') $('#coiCircTbl').innerHTML = coiCirclesTable(); else $('#coiLeadTbl').innerHTML = coiLeadsTable();
+    });
+    function tipAt(hit) {
+      var wrap = hit.closest('.coi-svgwrap'), tip = wrap.querySelector('.coi-tip'), svg = wrap.querySelector('svg'), cross = svg.querySelector('.coi-cross');
+      var x = +hit.getAttribute('data-x'); cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.hidden = false;
+      tip.textContent = hit.getAttribute('data-tip'); tip.hidden = false;
+      tip.style.left = Math.min(Math.max(0, x / 560 * wrap.clientWidth - tip.offsetWidth / 2), wrap.clientWidth - tip.offsetWidth) + 'px';
+    }
+    function tipOff(wrap) { if (!wrap) return; wrap.querySelector('.coi-tip').hidden = true; wrap.querySelector('.coi-cross').hidden = true; }
+    box.addEventListener('mouseover', function (e) { var h = e.target.closest('.coi-hit'); if (h) tipAt(h); });
+    box.addEventListener('mouseout', function (e) { var h = e.target.closest('.coi-hit'); if (h && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.coi-hit'))) tipOff(h.closest('.coi-svgwrap')); });
+  })();
 
   /* ── Circles of Influence: the board (lib/Circles.php, COI Phase 3) ──
      Every open circle in the pool, flags first; members with no circle,

@@ -3972,3 +3972,29 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - member-side rules (their own referee, a testimony about themselves).
 - **Proof:** `tests/solesuperadmin.test.php` has 41 checks. Forcing `solo()` to always false fails 12; always true fails 21; removing the kept member-desk guard fails 2. Related suites match HEAD; their earlier failures are unchanged.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## COI dashboard (ADR 0154)
+
+- **What changed:**
+  - The COI page opens on an Overview tab. It shows:
+    - figures for the period against the one before;
+    - 12 weeks of sessions held and attendance, as charts or a table;
+    - what needs attention, most urgent first;
+    - sortable, searchable tables of circles and Leads.
+  - Circles can be downloaded as a CSV.
+- **Staff actions:**
+  - `coi_dashboard` (GET, management-only, reads only).
+  - `coi_dashboard_export` (GET, management-only): written to the audit trail before any row is sent, with formula cells defused.
+- **Privacy:** a Lead's rating shows only from 3 answers, as in the Lead's own view. "Not yet safe" answers are counted, never who gave them; the test checks that no member who answered is named.
+- **Proof:** coidashboard has 20 checks. Each guard was broken in turn and 2 checks failed each time:
+  - the rating hidden under 3 answers;
+  - only marked attendance counted;
+  - "not yet safe" listed as urgent;
+  - the previous period kept apart;
+  - the pools kept apart;
+  - the export audited.
+
+  One guard can't be seen in a test: leaving cancelled commitments out. Kept is worked out from kept and missed commitments only, so a cancelled one changes nothing either way.
+
+  The page was checked in a browser in light and dark mode and at phone width (no overflow), with no page errors.
+- **HawkScan:** not run (HAWK_API_KEY unset).

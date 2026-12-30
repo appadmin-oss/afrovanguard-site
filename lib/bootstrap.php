@@ -543,6 +543,7 @@ require_once __DIR__ . '/CircleSessions.php';
 require_once __DIR__ . '/InfluenceJournal.php';
 require_once __DIR__ . '/InfluenceReports.php';
 require_once __DIR__ . '/LeadFeedback.php';
+require_once __DIR__ . '/CoiDashboard.php';    /* the COI at a glance for staff: reads only (ADR 0154) */
 require_once __DIR__ . '/LeadershipPath.php';
 require_once __DIR__ . '/CircleNetwork.php';
 // In-meeting time management (report §10). Reads the agenda §7 produced and
