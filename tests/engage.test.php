@@ -100,7 +100,7 @@ Engage::$affirmDefault = '0';
 ck('engage: a member with a phone who never chose gets WhatsApp as well as email (ADR 0150)', Engage::prefs($lagos)['channels'] === ['email', 'whatsapp']);
 ck('engage: a member with no phone gets email only', Engage::prefs($nophone)['channels'] === ['email']);
 $wa = EngageChannels::waBody(['text' => 'Hello', 'url' => 'https://x.test/a', 'wa_stop' => Engage::stopUrl($lagos, 'whatsapp')]);
-ck('engage: every WhatsApp carries a stop link that needs no sign-in', str_contains($wa, 'To stop WhatsApp messages: ') && str_contains($wa, '/portal/engage-stop.php?t=') && str_contains($wa, 'what=whatsapp'));
+ck('engage: no WhatsApp carries a stop link; the template tells members to use their portal (ADR 0161)', !str_contains($wa, 'To stop') && !str_contains($wa, 'engage-stop.php') && str_contains(EngageChannels::WA_BODY, 'You can change what you receive in your member portal.'));
 parse_str((string) parse_url(Engage::stopUrl($lagos, 'whatsapp'), PHP_URL_QUERY), $wq);
 $s = Engage::stop($wq['t'], 'whatsapp');
 ck('engage: the WhatsApp stop link turns WhatsApp off and keeps email', $s['ok'] && Engage::prefs($lagos)['channels'] === ['email']);
@@ -165,8 +165,7 @@ Engage::cronTick();
 $wa = array_values(array_filter($calls, static fn($c) => str_contains($c['url'], 'kapso')));
 $waBody = json_decode($wa[0]['body'] ?? '{}', true);
 ck('engage: New York gets it at 07:00 THEIR time, by WhatsApp', count($wa) === 1 && str_contains($wa[0]['url'], '/v24.0/123/messages'));
-ck('engage: the WhatsApp sent carries the member\'s own stop link', str_contains((string) ($waBody['template']['components'][0]['parameters'][1]['text'] ?? ''), 'To stop WhatsApp messages: ')
-    && str_contains((string) ($waBody['template']['components'][0]['parameters'][1]['text'] ?? ''), 't=' . $ny . '.'));
+ck('engage: the WhatsApp sent carries no stop link (ADR 0161)', !str_contains((string) ($waBody['template']['components'][0]['parameters'][1]['text'] ?? ''), 'To stop WhatsApp messages: ') && !str_contains((string) ($waBody['template']['components'][0]['parameters'][1]['text'] ?? ''), 'engage-stop.php'));
 ck('engage: WhatsApp sends the approved template with two parameters', ($waBody['type'] ?? '') === 'template' && count($waBody['template']['components'][0]['parameters'] ?? []) === 2
     && str_contains($waBody['template']['components'][0]['parameters'][1]['text'] ?? '', 'I lift others as I rise'));
 ck('engage: the WhatsApp copy carries today\'s action too, not only the statement (ADR 0109)', str_contains($waBody['template']['components'][0]['parameters'][1]['text'] ?? '', 'Today’s action:'));
@@ -425,6 +424,12 @@ ck('festive: none after the season', !str_contains(Engage::coiInvite($ny, '2027-
 $db->prepare('DELETE FROM circles WHERE id = ?')->execute([$farmId]);
 $am = new ReflectionMethod('Engage', 'affirmMessage'); $am->setAccessible(true);
 $msgC = $am->invoke(null, ['day' => '2027-02-10', 'body' => 'I rise.', 'action_line' => '', 'card_url' => ''], $ny);
+$waC = EngageChannels::waBody($msgC);
+ck('whatsapp layout: the invitation, then its labelled link, then the day’s affirmation (ADR 0161)', strpos($waC, '👉 Claim your seat: ') !== false && strpos($waC, '👉 Claim your seat: ') < strpos($waC, '✨ Today’s affirmation: “I rise.”') && !str_contains($waC, 'Happy'));
+$msgH = $am->invoke(null, ['day' => '2026-12-30', 'body' => 'I rise.', 'action_line' => '', 'card_url' => ''], $ny);
+ck('whatsapp layout: in the holidays the greeting is in the title line only, not said twice', str_starts_with((string) $msgH['title'], 'Happy holidays, Mr. Newyorker!') && !str_contains(EngageChannels::waBody($msgH), 'Happy holidays'));
+$longC = EngageChannels::waBody(['wa_after' => '✨ ' . str_repeat('A long affirmation that goes on. ', 60)] + $msgC);
+ck('whatsapp layout: a long affirmation gives way, never the link', str_contains($longC, '👉 Claim your seat: ' . $msgC['url']) && str_ends_with($longC, '…'));
 ck('coi drive: with a seat open, the button and WhatsApp label say “Claim your seat”', ($msgC['cta'] ?? '') === 'Claim your seat' && ($msgC['wa_cta'] ?? '') === '👉 Claim your seat:'
     && str_contains(EngageChannels::waBody($msgC + ['wa_stop' => 'S']), '👉 Claim your seat: ' . $msgC['url']));
 ck('coi drive: the email goes out under the invitation, and its link opens the COI page', ($msgC['subject'] ?? '') === ($inv['subject'] ?? '-') && (str_contains((string) ($msgC['url'] ?? ''), '%2Fportal%2Fcoi') || str_contains((string) ($msgC['url'] ?? ''), '/portal/coi')));

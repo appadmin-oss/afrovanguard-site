@@ -25,7 +25,7 @@ ck('preview: built for the first member on the list, with their name and centre'
 ck('preview: the email is the real email, with its button', str_contains($p['email']['html'], 'See the details') && str_contains($p['email']['html'], '/summit/'));
 ck('preview: the email shows its stop line, linked nowhere', str_contains($p['email']['html'], 'Stop these emails') && str_contains($p['email']['html'], 'href="#stop-link"'));
 ck('preview: WhatsApp carries the heading and the message, and says which template', str_contains($p['whatsapp']['text'], 'The summit is close, Ngozi') && str_contains($p['whatsapp']['text'], 'The Ikeja team') && $p['whatsapp']['template'] !== '');
-ck('preview: the WhatsApp shows where the stop link goes, without a working one', str_contains($p['whatsapp']['text'], 'To stop WhatsApp messages: (the member’s own stop link)') && !str_contains($p['whatsapp']['text'], 'engage-stop.php'));
+ck('preview: the WhatsApp has no stop link, as sent (ADR 0161)', !str_contains($p['whatsapp']['text'], 'To stop') && !str_contains($p['whatsapp']['text'], 'engage-stop.php'));
 ck('preview: the SMS uses the short text and fits', str_starts_with($p['sms'], 'Ngozi, the Ikeja team goes') && mb_strlen($p['sms']) <= $p['sms_max']);
 $all = json_encode($p, JSON_UNESCAPED_SLASHES);
 ck('preview: no tracked link and no working stop link anywhere, so a click in it is never counted', !str_contains($all, 'go.php') && !str_contains($all, 'engage-stop.php'));

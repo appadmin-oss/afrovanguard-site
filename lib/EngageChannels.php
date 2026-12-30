@@ -371,16 +371,25 @@ final class EngageChannels
     public static function waBody(array $m): string
     {
         /* wa_cta: a short label just before the link (the circle invitation's "Claim your seat:"), kept with the link when the words are cut. */
-        $tail = (!empty($m['url']) ? ' ' . (!empty($m['wa_cta']) ? trim((string) $m['wa_cta']) . ' ' : '') . $m['url'] : '') . (!empty($m['wa_stop']) ? ' To stop WhatsApp messages: ' . $m['wa_stop'] : '');
+        /* No stop link (ADR 0161): the approved template's last line tells members they change what they receive in their portal. */
+        $tail = (!empty($m['url']) ? ' ' . (!empty($m['wa_cta']) ? trim((string) $m['wa_cta']) . ' ' : '') . $m['url'] : '');
+        /* wa_after: words that come after the link (the circle invitation puts the day's affirmation there); they give way first. */
+        $after = trim((string) preg_replace('/\s+/u', ' ', self::unmark((string) ($m['wa_after'] ?? ''))));
         $words = trim((string) preg_replace('/\s+/u', ' ', self::unmark((string) ($m['wa'] ?? $m['sms'] ?? $m['text'] ?? ''))));
         /* Meta refuses a template whose filled-in body passes 1,024 characters: the words give way, never the link or the stop link. */
         $room = min(900, self::WA_MAX - (mb_strlen(self::WA_BODY) - 10) - mb_strlen(self::waParam((string) ($m['title'] ?? '')))) - mb_strlen($tail);
+        if ($after !== '') {
+            $afterRoom = $room - mb_strlen($words) - 1;
+            if ($afterRoom < 40) $after = '';
+            elseif (mb_strlen($after) > $afterRoom) $after = rtrim(mb_substr($after, 0, $afterRoom - 1), " ,;:") . '…';
+            $room -= $after !== '' ? mb_strlen($after) + 1 : 0;
+        }
         if (mb_strlen($words) > $room) {
             $cut = mb_substr($words, 0, max(40, $room - 1));
             $sp = mb_strrpos($cut, ' ');
             $words = rtrim($sp !== false && $sp > mb_strlen($cut) - 40 ? mb_substr($cut, 0, $sp) : $cut, " ,;:") . '…';
         }
-        return self::waParam($words . $tail);
+        return self::waParam($words . $tail . ($after !== '' ? ' ' . $after : ''));
     }
 
     private static function whatsapp(array $m): array

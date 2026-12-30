@@ -767,7 +767,7 @@ final class Engage
             }
             if (!isset($msg['season'])) $msg['season'] = (string) (EngageLibrary::season(self::hqToday())['key'] ?? '');   // every email wears the season
             $payload = $msg + ['uid' => $uid, 'email' => (string) $member['email'], 'phone' => $prefs['phone'], 'kind' => $kind, 'dedupe' => $kind . ':' . $ref]
-                     + ($ch === 'whatsapp' ? ['wa_stop' => self::stopUrl($uid, 'whatsapp')] : []);
+                     /* No stop link on WhatsApp (ADR 0161): the template tells members to use their portal. */;
             if (isset($msg['track'])) $payload['url'] = self::trackUrl($uid, (string) $msg['track'][0], $msg['track'][1] . '@' . $ch, (string) $msg['track'][2]);
             /* The row first: a crash between the provider and the log must not send twice. */
             try {
@@ -1157,6 +1157,11 @@ final class Engage
     /** Put the member's opening (birthday week, welcome, missed you) in front, in place of the plain "Name, ". */
     private static function coiGreet(string $greet, string $name, array $inv): array
     {
+        /* Without the opening or the name: WhatsApp has both in its title line (ADR 0161). */
+        $p = (string) $inv['line'];
+        if (str_starts_with($p, 'Good news, ' . $name . '! ')) $p = 'Good news! ' . substr($p, strlen('Good news, ' . $name . '! '));
+        elseif (str_starts_with($p, $name . ', ')) { $p = substr($p, strlen($name . ', ')); $p = mb_strtoupper(mb_substr($p, 0, 1)) . mb_substr($p, 1); }
+        $inv['plain'] = $p;
         if ($greet === '') return $inv;
         $l = (string) $inv['line'];
         if (str_starts_with($l, 'Good news, ' . $name . '! ')) $l = $greet . ' Good news! ' . substr($l, strlen('Good news, ' . $name . '! '));
@@ -1188,7 +1193,10 @@ final class Engage
             'subject' => $coi !== '' ? (string) $invite['subject'] : 'Today’s affirmation · ' . (new DateTimeImmutable($ed['day']))->format('j F'),
             'text' => $ed['body'] . (($ed['action_line'] ?? '') !== '' ? "\n\n" . $ed['action_line'] : '') . ($line !== '' ? "\n\n" . $line : ''), 'sms' => $ed['body'],
             /* WhatsApp has room for the member's own version, today's action and their line (SMS keeps to the statement). */
-            'wa' => trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')), 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . ($coi !== '' ? '/portal/coi' : '/portal/')), 'cta' => $coi !== '' ? (string) $invite['cta'] : 'Open Today', 'wa_cta' => $coi !== '' ? '👉 ' . $invite['cta'] . ':' : '',
+            /* With the circle invitation (ADR 0161): the invitation and its link first, the day's affirmation after them; the greeting is in the title line. */
+            'wa' => $coi !== '' ? (string) $invite['plain']
+                : trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')),
+            'wa_after' => $coi !== '' ? trim('✨ Today’s affirmation: “' . $ed['body'] . '”' . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '')) : '', 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . ($coi !== '' ? '/portal/coi' : '/portal/')), 'cta' => $coi !== '' ? (string) $invite['cta'] : 'Open Today', 'wa_cta' => $coi !== '' ? '👉 ' . $invite['cta'] . ':' : '',
             'season' => (string) (EngageLibrary::season($ed['day'])['key'] ?? ''),
             'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false,
             'wa_daily' => true];   /* on WhatsApp every day, outside the weekly cap (ADR 0155) */

@@ -242,7 +242,7 @@ final class EngageBroadcasts
         $msg = self::message($b, $uid, $ctx, []);
         $dest = (string) $msg['track'][2];
         $msg['url'] = $dest; $msg['unsub_url'] = '#stop-link'; unset($msg['track']);   // the real email always has its stop link; here it goes nowhere
-        $wa = EngageChannels::waPreview($msg + ['wa_stop' => '(the member’s own stop link)']);
+        $wa = EngageChannels::waPreview($msg);
         $brackets = (bool) preg_match('/\[[^\]\n]{2,80}\]/u', $v['title'] . "\n" . $v['body'] . "\n" . $v['sms_body']);
         return ['ok' => true, 'who' => $who, 'channels' => $b['channels'], 'ai' => !empty($in['personalise']) && EngageAi::mode() === 'personalise',
             'brackets' => $brackets, 'email' => ['subject' => (string) $msg['subject'], 'html' => EngageChannels::emailHtml($msg)],

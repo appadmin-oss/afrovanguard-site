@@ -63,11 +63,11 @@ $long = ['title' => 'A long heading for a long message, Ada', 'wa' => str_repeat
          'wa_stop' => 'https://afrovanguard.org.ng/portal/engage-stop.php?t=1.0123456789abcdef0123456789abcdef&what=whatsapp'];
 $p2 = EngageChannels::waBody($long);
 $filled = str_replace(['{{1}}', '{{2}}'], [EngageChannels::waParam($long['title']), $p2], EngageChannels::WA_BODY);
-ck('audit: a long WhatsApp keeps its link and its stop link', str_contains($p2, $long['url']) && str_ends_with($p2, 'To stop WhatsApp messages: ' . $long['wa_stop']));
+ck('audit: a long WhatsApp keeps its link, at the end, and no stop link (ADR 0161)', str_ends_with($p2, $long['url']) && !str_contains($p2, 'To stop'));
 ck('audit: …and the filled template stays inside 1,024 characters', mb_strlen($filled) <= EngageChannels::WA_MAX);
 ck('audit: …with the words cut, marked with an ellipsis', str_contains($p2, '… ' . $long['url']));
 $short = EngageChannels::waBody(['title' => 'Hi', 'wa' => 'See you on Saturday.', 'url' => 'https://x.test/a', 'wa_stop' => 'https://x.test/s']);
-ck('audit: a short WhatsApp is untouched', $short === 'See you on Saturday. https://x.test/a To stop WhatsApp messages: https://x.test/s');
+ck('audit: a short WhatsApp is untouched', $short === 'See you on Saturday. https://x.test/a');
 
 /* ── Whoever last changed it cannot approve it ── */
 $d = EngageBroadcasts::save(0, $body('Draft'), $w)['broadcast'];

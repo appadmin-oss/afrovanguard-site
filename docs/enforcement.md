@@ -4102,3 +4102,16 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the label dropped from the WhatsApp link;
   - the "full circles" label made the same as the "seat open" one.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## WhatsApp: no stop link; invitation first (ADR 0161)
+
+- **What changed:**
+  - No WhatsApp carries a stop link; the template's last line points members to their portal.
+  - With the circle invitation, the greeting is in the title line, and the body goes news, then labelled link, then the day's affirmation.
+  - The broadcast preview matches.
+- **Proof:** the engage tests pass with 494 assertions; the stop-link checks were rewritten for the new rule. Each rule was broken in turn and the tests failed each time:
+  - the stop link put back;
+  - the affirmation before the link;
+  - a long affirmation not cut;
+  - the greeting said twice.
+- **HawkScan:** not run (HAWK_API_KEY unset).
