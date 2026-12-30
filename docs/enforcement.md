@@ -4115,3 +4115,23 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - a long affirmation not cut;
   - the greeting said twice.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Circle invitation: split, spaced out, measured (ADR 0162)
+
+- **What changed:**
+  - On an invitation day the WhatsApp carries only the invitation and its link.
+  - Invitations go at most every 3 days, with a week's break after a tap, 30 days after two taps and 21 days after five unanswered.
+  - Each invitation is logged (`coi_invites`, migration 0082), and its link is tagged `coi`.
+  - The Studio COI Overview counts members invited, tapped, asked to join and now in a circle.
+- **Found and fixed while testing:** a date bug, where going back N days moved forward instead.
+- **Proof:** engage passes with 505 assertions and coidashboard with 25. Each rule was broken in turn and the tests failed each time:
+  - the split undone;
+  - invitations every day;
+  - no break after a tap;
+  - no rest after five;
+  - the rhythm not used;
+  - the link not tagged;
+  - the other pool counted;
+  - any tap counted;
+  - requests made before the invitation counted.
+- **HawkScan:** not run (HAWK_API_KEY unset).

@@ -96,6 +96,13 @@ final class Engage
     {
         if (self::$ready) return; self::$ready = true;
         $pdo = Database::pdo();
+        /* One row per member per invitation day: what the COI dashboard measures the invitations by (ADR 0162). */
+        Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS coi_invites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL DEFAULT 0,
+            day VARCHAR(10) NOT NULL DEFAULT ''
+        )");
+        try { $pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS coi_invites_user_day ON coi_invites (user_id, day)'); } catch (Throwable $e) {}
         Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS engage_affirmations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             body TEXT NOT NULL,
@@ -1116,7 +1123,7 @@ final class Engage
         $year = (int) $d->format('Y') + ((int) $d->format('n') === 12 ? 1 : 0);
         if (!$open) {
             $hook .= $fest[1];
-            return self::coiGreet($greet, $name, ['cta' => 'Ask for your place', 'subject' => ($fest[0] !== '' ? $fest[0] . ' ' : $name . ', ') . 'Your place in a circle is one tap away',
+            return self::coiGreet($greet, $name, ['short' => 'Every circle open to you is full right now. Ask for your place and we’ll put you in the next free seat.' . ($fest[0] !== '' ? ' 🎉 Start ' . $nextYear . ' in a circle!' : ''), 'cta' => 'Ask for your place', 'subject' => ($fest[0] !== '' ? $fest[0] . ' ' : $name . ', ') . 'Your place in a circle is one tap away',
                 'line' => [
                     $name . ', circles are filling fast and the open ones are full right now. Ask for your place today and you’ll be in line for the next seat!' . $hook,
                     $name . ', a Circle of Influence is a small group that meets regularly, pushes each other on their goals and shares opportunities. Ask for your place today so you’re in the next circle that opens!' . $hook,
@@ -1144,9 +1151,14 @@ final class Engage
         $members = $taken > 0
             ? $taken . ' member' . ($taken === 1 ? '' : 's') . ' meet' . ($taken === 1 ? 's' : '') . ' there ' . $when . ' to cheer each other on, swap contacts and open doors for one another.'
             : ($lead !== '' ? $lead . ' is starting it now' : 'It’s just starting') . ', so you could be one of its founding members. It meets ' . $when . '.';
+        /* The short WhatsApp version (ADR 0162): the title line greets; this is one sentence on the circle, the seat, and a closing. */
+        $short = ($seats === 1 ? 'There’s one seat left 🪑 in ' : 'There are ' . $seats . ' seats left 🪑 in ') . ($lead !== '' ? $lead . '’s circle, ' . $c['name'] : $c['name']) . '. '
+            . ($taken > 0 ? $taken . ' member' . ($taken === 1 ? '' : 's') . ' meet' . ($taken === 1 ? 's' : '') . ' ' . $when . ' to cheer each other on and open doors for one another.'
+                          : ($lead !== '' ? $lead . ' is starting it now, so you could be a founding member.' : 'It’s just starting, so you could be a founding member.'))
+            . ($sKey === 'new_year' || $sKey === 'christmas' || $sKey === 'year_end' ? ' 🎉 Start ' . $nextYear . ' with them!' : ' ' . ['Come and join them!', 'Grab it before someone else does!', 'Say yes!'][$turn]);
         if ($focusHit) $hook = ' Its focus is close to what you’re working on.' . $hook;
         $hook .= $fest[1];
-        return self::coiGreet($greet, $name, ['cta' => 'Claim your seat', 'subject' => ($fest[0] !== '' ? $fest[0] . ' A seat in ' : $name . ', a seat in ') . $c['name'] . ' is waiting for you',
+        return self::coiGreet($greet, $name, ['short' => $short, 'cta' => 'Claim your seat', 'subject' => ($fest[0] !== '' ? $fest[0] . ' A seat in ' : $name . ', a seat in ') . $c['name'] . ' is waiting for you',
             'line' => [
                 $name . ', there’s ' . $seatLeft . ' 🪑 in ' . $whose . ' and ' . ($seats === 1 ? 'it has' : 'one has') . ' your name on it. ' . $members . $hook . ' Grab it before someone else does!',
                 $name . ', ' . ($fest[1] === '' ? 'plot twist for ' . $year . ': you, in a circle of people who want you to win. ' : '') . $c['name'] . ($lead !== '' ? ', led by ' . $lead . ',' : '') . ' has ' . $seatLeft . ' 🪑. ' . $members . $hook . ' Say yes!',
@@ -1171,6 +1183,45 @@ final class Engage
         return $inv;
     }
 
+    public const PREF_COI = 'engage.coi_invite';   // JSON {n, last, since, rest}: the circle invitation's own rhythm (ADR 0162)
+
+    /**
+     * Is today an invitation day for this member? (ADR 0162) The same ask every day wears people
+     * out, and blocks and reports lower the WhatsApp number's quality for everyone. So:
+     *   · at most one invitation every 3 days; the days between carry the affirmation alone;
+     *   · a tap on the invitation: a week's break (they have seen the page);
+     *   · two taps without joining: 30 days' rest;
+     *   · five invitations without that: 21 days' rest, then it starts again;
+     *   · joining, or asking to join, ends it (coiInvite returns nothing).
+     * Marks the day when it says yes, so a retry the same day gives the same answer.
+     */
+    public static function coiDue(int $uid, string $day): bool
+    {
+        $st = json_decode((string) Prefs::get($uid, self::PREF_COI, ''), true);
+        $st = is_array($st) ? $st + ['n' => 0, 'last' => '', 'since' => '', 'rest' => ''] : ['n' => 0, 'last' => '', 'since' => '', 'rest' => ''];
+        if ($st['last'] === $day) return true;
+        if ($st['rest'] !== '' && $day < $st['rest']) return false;
+        $plus = static fn(string $d, int $n): string => (new DateTimeImmutable($d))->modify(sprintf('%+d days', $n))->format('Y-m-d');
+        $save = static function (array $st) use ($uid): void { Prefs::set($uid, self::PREF_COI, (string) json_encode($st)); };
+        $taps = []; 
+        try {
+            $q = Database::pdo()->prepare("SELECT ref FROM engage_signals WHERE user_id = ? AND kind = 'click' AND ref LIKE 'coi:%'");
+            $q->execute([$uid]);
+            foreach ($q->fetchAll(PDO::FETCH_COLUMN) ?: [] as $r) { $d = substr((string) $r, 4, 10); if ($d >= (string) $st['since'] && $d <= $day) $taps[] = $d; }
+        } catch (Throwable $e) {}
+        if (count($taps) >= 2) { $r = $plus(max($taps), 30); $save(['n' => 0, 'last' => '', 'since' => $r, 'rest' => $r]); return $day >= $r ? self::coiDue($uid, $day) : false; }
+        if ($taps && max($taps) > $plus($day, -7)) return false;
+        if ((int) $st['n'] >= 5) { $r = $plus((string) $st['last'], 21); $save(['n' => 0, 'last' => '', 'since' => $r, 'rest' => $r]); return $day >= $r ? self::coiDue($uid, $day) : false; }
+        if ($st['last'] !== '' && $st['last'] > $plus($day, -3)) return false;
+        $save(['n' => (int) $st['n'] + 1, 'last' => $day, 'since' => $st['since'] !== '' ? $st['since'] : $day, 'rest' => '']);
+        try {
+            self::ensure();
+            $has = Database::pdo()->prepare('SELECT 1 FROM coi_invites WHERE user_id = ? AND day = ?'); $has->execute([$uid, $day]);
+            if (!$has->fetchColumn()) Database::pdo()->prepare('INSERT INTO coi_invites (user_id, day) VALUES (?, ?)')->execute([$uid, $day]);
+        } catch (Throwable $e) {}
+        return true;
+    }
+
     /** The invitation line alone ('' when there is none). */
     public static function coiNudge(int $uid, string $day = ''): string
     {
@@ -1185,7 +1236,9 @@ final class Engage
         if (($ed['action_line'] ?? '') !== '') $paras[] = $esc($ed['action_line']);
         if ($line !== '') $paras[] = '<em>' . $esc($line) . '</em>';
         /* The COI drive (ADR 0156, 0157): a member in no circle, leading none, is asked every day, by name, to join one that fits them; the link opens the COI page. */
+        /* Only on an invitation day (ADR 0162); the other days carry the affirmation alone. */
         $invite = self::coiInvite($uid, (string) $ed['day']);
+        if ($invite && !self::coiDue($uid, (string) $ed['day'])) $invite = [];
         $coi = (string) ($invite['line'] ?? '');
         if ($coi !== '') { $paras[] = '<strong>' . $esc($coi) . '</strong>'; $line = trim($line . ($line !== '' ? ' ' : '') . $coi); }
         if ($ed['card_url'] !== '') $paras[] = '<a href="' . htmlspecialchars(str_starts_with($ed['card_url'], '/') ? $site . $ed['card_url'] : $ed['card_url'], ENT_QUOTES, 'UTF-8') . '">Open today’s card to share it</a>';
@@ -1194,9 +1247,10 @@ final class Engage
             'text' => $ed['body'] . (($ed['action_line'] ?? '') !== '' ? "\n\n" . $ed['action_line'] : '') . ($line !== '' ? "\n\n" . $line : ''), 'sms' => $ed['body'],
             /* WhatsApp has room for the member's own version, today's action and their line (SMS keeps to the statement). */
             /* With the circle invitation (ADR 0161): the invitation and its link first, the day's affirmation after them; the greeting is in the title line. */
-            'wa' => $coi !== '' ? (string) $invite['plain']
+            'wa' => $coi !== '' ? (string) $invite['short']
                 : trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')),
-            'wa_after' => $coi !== '' ? trim('✨ Today’s affirmation: “' . $ed['body'] . '”' . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '')) : '', 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . ($coi !== '' ? '/portal/coi' : '/portal/')), 'cta' => $coi !== '' ? (string) $invite['cta'] : 'Open Today', 'wa_cta' => $coi !== '' ? '👉 ' . $invite['cta'] . ':' : '',
+            /* Split (ADR 0162): on an invitation day WhatsApp carries the invitation alone; the affirmation is on Today and in the email. */
+            'wa_after' => '', 'paras' => $paras, 'url' => $coi !== '' ? self::trackUrl($uid, 'coi', $ed['day'], $site . '/portal/coi') : self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => $coi !== '' ? (string) $invite['cta'] : 'Open Today', 'wa_cta' => $coi !== '' ? '👉 ' . $invite['cta'] . ':' : '',
             'season' => (string) (EngageLibrary::season($ed['day'])['key'] ?? ''),
             'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false,
             'wa_daily' => true];   /* on WhatsApp every day, outside the weekly cap (ADR 0155) */

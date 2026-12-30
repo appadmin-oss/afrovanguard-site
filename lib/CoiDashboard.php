@@ -122,7 +122,35 @@ final class CoiDashboard
             'leads' => $leadRows,
             'attention' => self::attention($circles, $leadRows, $waitingN, $oldestWait, $moves, $fb['comments_pending'], $commit['overdue']),
             'waiting' => $waitingN, 'moves' => $moves,
+            'invites' => self::invites($pdo, $seg, substr($from, 0, 10), substr($nowS, 0, 10)),
         ];
+    }
+
+    /**
+     * The WhatsApp/email circle invitation, measured (ADR 0162): members invited in the period,
+     * how many tapped it, and how many asked to join a circle on or after their first invitation.
+     * Counts only, never who.
+     */
+    public static function invites(PDO $pdo, string $seg, string $from, string $to): array
+    {
+        $out = ['invited' => 0, 'sent' => 0, 'tapped' => 0, 'asked' => 0, 'joined' => 0];
+        try {
+            Engage::ensure(); EngageLevels::ensure();
+            $q = $pdo->prepare('SELECT user_id, MIN(day) AS first, COUNT(*) AS n FROM coi_invites WHERE day >= ? AND day <= ? GROUP BY user_id');
+            $q->execute([$from, $to]);
+            $rows = $q->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable $e) { return $out; }
+        $tap = $pdo->prepare("SELECT 1 FROM engage_signals WHERE user_id = ? AND kind = 'click' AND ref LIKE 'coi:%' AND substr(ref, instr(ref, ':') + 1, 10) >= ? AND substr(ref, instr(ref, ':') + 1, 10) <= ? LIMIT 1");
+        $ask = $pdo->prepare("SELECT status FROM circle_members WHERE user_id = ? AND created_at >= ? ORDER BY id DESC LIMIT 1");
+        foreach ($rows as $r) {
+            $uid = (int) $r['user_id'];
+            if (Mentorship::segmentOf($uid) !== $seg) continue;
+            $out['invited']++; $out['sent'] += (int) $r['n'];
+            $tap->execute([$uid, (string) $r['first'], $to]); if ($tap->fetchColumn()) $out['tapped']++;
+            $ask->execute([$uid, (string) $r['first']]); $st = $ask->fetchColumn();
+            if ($st !== false) { $out['asked']++; if ($st === 'active') $out['joined']++; }
+        }
+        return $out;
     }
 
     /** One row per circle, for the CSV: the table as staff see it. */

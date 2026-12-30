@@ -88,6 +88,24 @@ ck('coi: the CSV defuses spreadsheet formulas', str_contains($cut, "preg_match('
 $js = (string) file_get_contents(AV_ROOT . '/admin/app.js');
 ck('coi: the Overview tab opens first and has a table view of the charts', str_contains($js, "mtTab = 'overview'") && str_contains($js, 'coiWeeksTable('));
 
+
+/* The invitation funnel (ADR 0162): counts, never names. */
+Engage::ensure(); EngageLevels::ensure();
+$iv0 = CoiDashboard::overview('external', 30, $now)['invites']; $ivOrg0 = CoiDashboard::overview('org', 30, $now)['invites'];
+$i1 = $user('Invited One'); $i2 = $user('Invited Two'); $i3 = $user('Invited Three');
+foreach ([[$i1, '2026-12-20'], [$i1, '2026-12-23'], [$i2, '2026-12-21'], [$i3, '2026-12-22']] as [$u, $d]) $db->prepare('INSERT INTO coi_invites (user_id, day) VALUES (?, ?)')->execute([$u, $d]);
+EngageLevels::record($i1, 'click', 'coi:2026-12-23');
+EngageLevels::record($i2, 'click', 'affirm:2026-12-21');   /* not the invitation link */
+$db->prepare("INSERT INTO circle_members (circle_id, user_id, status, created_at) VALUES (?, ?, 'pending', ?)")->execute([$cid, $i1, '2026-12-24 09:00:00']);
+$db->prepare("INSERT INTO circle_members (circle_id, user_id, status, created_at) VALUES (?, ?, 'active', ?)")->execute([$cid, $i3, '2026-12-25 09:00:00']);
+$db->prepare("INSERT INTO circle_members (circle_id, user_id, status, created_at) VALUES (?, ?, 'pending', ?)")->execute([$cid, $i2, '2026-12-01 09:00:00']);   /* asked before being invited */
+$iv = CoiDashboard::overview('external', 30, $now)['invites'];
+ck('invites: members invited and invitations sent', $iv['invited'] - $iv0['invited'] === 3 && $iv['sent'] - $iv0['sent'] === 4);
+ck('invites: only a tap on the invitation link counts', $iv['tapped'] - $iv0['tapped'] === 1);
+ck('invites: asked to join counts only requests made after the first invitation', $iv['asked'] - $iv0['asked'] === 2 && $iv['joined'] - $iv0['joined'] === 1);
+ck('invites: the Overview shows the funnel', str_contains($js, 'Circle invitations') && str_contains($js, 'Tapped the link') && str_contains($js, 'Asked to join'));
+ck('invites: an invitation in the other pool is not counted here', CoiDashboard::overview('org', 30, $now)['invites']['invited'] === $ivOrg0['invited']);
+
 $db->prepare('DELETE FROM circle_members WHERE circle_id = ?')->execute([$cid]);
 $db->prepare("UPDATE circles SET status = 'closed' WHERE id = ?")->execute([$cid]);
 $db->prepare("DELETE FROM commitments WHERE dedupe_key LIKE ?")->execute(['coi-test-' . $sfx . '-%']);

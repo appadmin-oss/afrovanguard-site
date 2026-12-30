@@ -3874,6 +3874,12 @@
     html += '<div class="coi-tiles">' + coiTile('circles', 'Open circles', k.circles) + coiTile('members', 'Members in circles', k.members) + coiTile('coverage', 'Members placed', k.coverage, true)
       + coiTile('sessions', 'Sessions held', k.sessions) + coiTile('attendance', 'Attendance', k.attendance, true) + coiTile('kept', 'Commitments kept', k.kept, true)
       + coiTile('reports', 'Influence Reports finalised', k.reports) + coiTile('rating', 'Members say “yes” of their Lead', k.rating, true) + '</div>';
+    var iv = d.invites || {};
+    html += '<section class="side-card coi-card" aria-labelledby="coiInvH"><h3 id="coiInvH">Circle invitations</h3><p class="muted tiny">Members in no circle get an invitation with their daily message, at most every 3 days. Counts for this period; a member counts once.</p>'
+      + '<div class="coi-tiles">' + coiTile('inv', 'Members invited', { now: iv.invited || 0, note: (iv.sent || 0) + ' invitations sent' })
+      + coiTile('tap', 'Tapped the link', { now: iv.invited ? Math.round(100 * iv.tapped / iv.invited) : null, note: (iv.tapped || 0) + ' of ' + (iv.invited || 0) }, true)
+      + coiTile('ask', 'Asked to join', { now: iv.invited ? Math.round(100 * iv.asked / iv.invited) : null, note: (iv.asked || 0) + ' of ' + (iv.invited || 0) }, true)
+      + coiTile('join', 'Now in a circle', { now: iv.invited ? Math.round(100 * iv.joined / iv.invited) : null, note: (iv.joined || 0) + ' of ' + (iv.invited || 0) }, true) + '</div></section>';
     html += '<div class="coi-cols"><section class="side-card coi-card coi-attn" aria-labelledby="coiAttnH"><h3 id="coiAttnH">Needs attention</h3>'
       + (at.length ? '<ul class="coi-attn-list">' + (coiAllAttn ? at : at.slice(0, 6)).map(function (a) { return '<li><span class="coi-sev coi-' + a.level + '">' + COI_ICON[a.level] + ' ' + COI_WORD[a.level] + '</span><span>' + escapeHtml(a.text) + '</span><button type="button" class="btn btn-outline btn-xs" data-coi-go="' + a.tab + '">Open circles</button></li>'; }).join('') + '</ul>'
         + (at.length > 6 ? '<button type="button" class="btn btn-outline btn-xs coi-more" id="coiAttnMore" aria-expanded="' + coiAllAttn + '">' + (coiAllAttn ? 'Show the first 6' : 'Show all ' + at.length) + '</button>' : '')

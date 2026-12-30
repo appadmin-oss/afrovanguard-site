@@ -159,7 +159,9 @@ $n = count($calls);
 Engage::cronTick();
 ck('engage: a second tick sends nothing twice', count($calls) === $n);
 
-/* 07:05 in New York (12:05 UTC): the New Yorker gets the SAME edition, by WhatsApp. */
+/* 07:05 in New York (12:05 UTC): the New Yorker gets the SAME edition, by WhatsApp.
+   (Not an invitation day for them here: the plain affirmation is what this part checks.) */
+Prefs::set($ny, Engage::PREF_COI, (string) json_encode(['n' => 0, 'last' => '', 'since' => '2099-01-01', 'rest' => '2099-01-01']));
 $at('2026-12-14 12:05:00');
 Engage::cronTick();
 $wa = array_values(array_filter($calls, static fn($c) => str_contains($c['url'], 'kapso')));
@@ -358,6 +360,7 @@ $db->exec("DELETE FROM member_profiles WHERE user_id IN ($learner, $learner2)");
 $at('2026-12-27 12:05:00');
 Engage::savePrefs($ny, ['channels' => ['whatsapp'], 'affirm' => true, 'affirm_at' => '07:00', 'paused_until' => '']);
 /* A quiet member (weekly on email, Mondays) on a Sunday: WhatsApp still goes. */
+Prefs::set($ny, Engage::PREF_COI, '');   /* invitation days again from here */
 EngageLevels::ensure();
 $lvlWas = EngageLevels::get($ny);
 $db->prepare('DELETE FROM engage_levels WHERE user_id = ?')->execute([$ny]);
@@ -425,11 +428,31 @@ $db->prepare('DELETE FROM circles WHERE id = ?')->execute([$farmId]);
 $am = new ReflectionMethod('Engage', 'affirmMessage'); $am->setAccessible(true);
 $msgC = $am->invoke(null, ['day' => '2027-02-10', 'body' => 'I rise.', 'action_line' => '', 'card_url' => ''], $ny);
 $waC = EngageChannels::waBody($msgC);
-ck('whatsapp layout: the invitation, then its labelled link, then the day’s affirmation (ADR 0161)', strpos($waC, '👉 Claim your seat: ') !== false && strpos($waC, '👉 Claim your seat: ') < strpos($waC, '✨ Today’s affirmation: “I rise.”') && !str_contains($waC, 'Happy'));
+ck('split: on an invitation day the WhatsApp is the invitation and its labelled link only (ADR 0162)', str_contains($waC, '👉 Claim your seat: ') && !str_contains($waC, 'I rise.') && !str_contains($waC, 'affirmation') && mb_strlen($waC) < 420);
+ck('split: …while the email still carries the affirmation', str_contains((string) $msgC['text'], 'I rise.'));
+ck('split: …and the WhatsApp says which circle, with a seat', str_contains($waC, 'Circle Fit') && str_contains($waC, 'seat'));
+ck('measure: the invitation link is tagged “coi” so its taps can be counted', str_contains((string) $msgC['url'], 'k=coi'));
+Prefs::set($ny, Engage::PREF_COI, '');
 $msgH = $am->invoke(null, ['day' => '2026-12-30', 'body' => 'I rise.', 'action_line' => '', 'card_url' => ''], $ny);
 ck('whatsapp layout: in the holidays the greeting is in the title line only, not said twice', str_starts_with((string) $msgH['title'], 'Happy holidays, Mr. Newyorker!') && !str_contains(EngageChannels::waBody($msgH), 'Happy holidays'));
 $longC = EngageChannels::waBody(['wa_after' => '✨ ' . str_repeat('A long affirmation that goes on. ', 60)] + $msgC);
-ck('whatsapp layout: a long affirmation gives way, never the link', str_contains($longC, '👉 Claim your seat: ' . $msgC['url']) && str_ends_with($longC, '…'));
+ck('whatsapp layout: long words after the link give way, never the link', str_contains($longC, '👉 Claim your seat: ' . $msgC['url']) && str_ends_with($longC, '…'));
+
+/* The rhythm (ADR 0162): not the same ask every day. */
+$rh = $mk('Rhythm', 'Africa/Lagos');
+$due = static fn(string $d): bool => Engage::coiDue($rh, $d);
+ck('rhythm: the first day is an invitation day, and asking again that day says the same', $due('2027-03-01') && $due('2027-03-01'));
+ck('rhythm: …the next two days are not', !$due('2027-03-02') && !$due('2027-03-03'));
+ck('rhythm: …the third day after is', $due('2027-03-04'));
+ck('rhythm: each invitation day is logged once, for the dashboard', (int) $db->query("SELECT COUNT(*) FROM coi_invites WHERE user_id = $rh")->fetchColumn() === 2);
+EngageLevels::record($rh, 'click', 'coi:2027-03-04');
+ck('rhythm: a tap gives a week’s break', !$due('2027-03-07') && !$due('2027-03-10') && $due('2027-03-11'));
+EngageLevels::record($rh, 'click', 'coi:2027-03-11');
+ck('rhythm: two taps without joining: 30 days’ rest', !$due('2027-03-18') && !$due('2027-04-09') && $due('2027-04-10'));
+foreach (['2027-04-13', '2027-04-16', '2027-04-19', '2027-04-22'] as $d) $due($d);
+ck('rhythm: five invitations unanswered: 21 days’ rest, then it starts again', !$due('2027-04-25') && !$due('2027-05-12') && $due('2027-05-13'));
+$rh2 = $mk('Rhythmtwo', 'Africa/Lagos');
+ck('rhythm: an affirm-link tap is not an invitation tap', (EngageLevels::record($rh2, 'click', 'affirm:2027-03-01') || true) && Engage::coiDue($rh2, '2027-03-01'));
 ck('coi drive: with a seat open, the button and WhatsApp label say “Claim your seat”', ($msgC['cta'] ?? '') === 'Claim your seat' && ($msgC['wa_cta'] ?? '') === '👉 Claim your seat:'
     && str_contains(EngageChannels::waBody($msgC + ['wa_stop' => 'S']), '👉 Claim your seat: ' . $msgC['url']));
 ck('coi drive: the email goes out under the invitation, and its link opens the COI page', ($msgC['subject'] ?? '') === ($inv['subject'] ?? '-') && (str_contains((string) ($msgC['url'] ?? ''), '%2Fportal%2Fcoi') || str_contains((string) ($msgC['url'] ?? ''), '/portal/coi')));
