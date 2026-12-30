@@ -2025,6 +2025,11 @@
         <label class="fld eng-wide"><span>To</span><input id="engTestTo" placeholder="you@afrovanguard.org.ng or 0803 123 4567" required></label>
         <button type="submit" class="btn btn-outline btn-sm">Send test message</button>
       </form>
+      <div data-admin-only>
+        <p id="engTestOut" class="muted tiny" role="status" aria-live="polite"></p>
+        <p><button type="button" class="btn btn-outline btn-sm" id="engWaFailBtn">Show failed WhatsApp messages</button></p>
+        <div id="engWaFail"></div>
+      </div>
       <div data-admin-only class="eng-meta">
         <h3 class="eng-meta-h">WhatsApp templates at Meta</h3>
         <p class="muted tiny">WhatsApp sends nothing until Meta approves a template. Send them all at once; ones already waiting or approved are not sent twice. Meta usually decides within a day.</p>

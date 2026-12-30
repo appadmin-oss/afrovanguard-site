@@ -4662,10 +4662,45 @@
     } else if (f.id === 'engTest') {
       e.preventDefault();
       var btn = f.querySelector('button'); btn.disabled = true;
+      var out = $('#engTestOut'); if (out) out.textContent = '';
       post('engage_test', { channel: $('#engTestCh').value, to: $('#engTestTo').value }).then(function (r) {
         toast(r.data.ok ? 'Test sent through ' + r.data.provider + '.' : (r.data.error || 'Not sent.'), !!r.data.ok);
+        if (!r.data.ok) { if (out) out.textContent = 'Not sent: ' + (r.data.error || 'no reason given.'); return; }
+        if (!r.data.ref || !out) return;
+        /* Meta accepts first and refuses later (ADR 0164): ask what became of it. */
+        out.textContent = 'Meta accepted it. Checking whether it was delivered…';
+        setTimeout(function () { engWaCheck(r.data.ref, out, 0); }, 8000);
       }).finally(function () { btn.disabled = false; });
     }
+  });
+
+  function engWaWhy(d) {
+    return (d.code ? 'Meta error ' + d.code + (d.reason ? ' (' + d.reason + ')' : '') : (d.reason || '')) + (d.meaning ? '. ' + d.meaning : '');
+  }
+  function engWaCheck(id, out, tries) {
+    post('engage_wa_check', { id: id }).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { out.textContent = 'Could not check delivery: ' + (d.error || 'no answer.'); return; }
+      if (d.status === 'failed') { out.textContent = 'Not delivered. ' + engWaWhy(d); return; }
+      if ((d.status === 'pending' || d.status === 'sent' || !d.status) && tries < 3) {
+        out.textContent = 'Status: ' + (d.status || 'waiting') + '. Checking again…';
+        setTimeout(function () { engWaCheck(id, out, tries + 1); }, 10000); return;
+      }
+      out.textContent = d.status === 'delivered' || d.status === 'read' ? 'Delivered' + (d.status === 'read' ? ' and read' : '') + '. WhatsApp works.'
+        : 'Status: ' + d.status + '. Meta has not said it arrived; a phone that is off shows as sent until it comes back on.';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#engWaFailBtn'); if (!b) return;
+    var box = $('#engWaFail'); b.disabled = true;
+    post('engage_wa_failures', {}).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = emptyHtml('Could not read Kapso.', d.error || 'Try again in a moment.'); return; }
+      if (!(d.items || []).length) { box.innerHTML = emptyHtml('No failed WhatsApp messages.', 'Kapso holds no refused messages for this number.'); return; }
+      box.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Failed WhatsApp messages"><thead><tr><th scope="col">When</th><th scope="col">To</th><th scope="col">Meta error</th><th scope="col">What it means</th></tr></thead><tbody>'
+        + d.items.map(function (it) { return '<tr><td>' + escapeHtml(it.at || '') + '</td><td>' + escapeHtml(it.to || '') + '</td><td>' + escapeHtml((it.code ? it.code + ' ' : '') + (it.reason || '')) + '</td><td>' + escapeHtml(it.meaning || '') + '</td></tr>'; }).join('')
+        + '</tbody></table></div>';
+    }).finally(function () { b.disabled = false; });
   });
 
   /* ── Member messages, part two: levels, limits, lists, broadcasts, AI (lib/EngageLevels.php …) ── */

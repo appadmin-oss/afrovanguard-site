@@ -462,6 +462,98 @@ final class EngageChannels
         return self::no('kapso', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ' ' . mb_substr($why, 0, 200) : '')), $code);
     }
 
+    /* ── Did it arrive? (ADR 0164) ────────────────────────────────────
+     * Kapso answers 200 as soon as Meta accepts a message; Meta can still refuse to deliver it
+     * a few seconds later (no payment method, template paused, number not on WhatsApp). That
+     * refusal is only in the message's status history, so the Studio asks Kapso for it.
+     */
+    public const KAPSO_PLATFORM = 'https://api.kapso.ai/platform/v1';
+
+    /** What Meta's delivery error codes mean, in words staff can act on. */
+    public const WA_CODES = [
+        '131026' => 'The number cannot receive WhatsApp (not on WhatsApp, or an old app).',
+        '131042' => 'Billing: the WhatsApp Business account has no working payment method. Add one in Meta Business Manager → Billing.',
+        '131031' => 'The WhatsApp Business account is locked or restricted by Meta.',
+        '131047' => 'Outside the 24-hour window: only an approved template can open a conversation.',
+        '131049' => 'Meta held it back to protect the member from too many business messages. Try again tomorrow.',
+        '131050' => 'The member has stopped marketing messages from businesses.',
+        '131056' => 'Too many messages to this number too quickly.',
+        '131000' => 'Meta could not send it (temporary). Try again later.',
+        '132000' => 'The template was filled with the wrong number of parts.',
+        '132001' => 'The template does not exist at Meta in this language, or is not approved yet.',
+        '132005' => 'The filled-in template is too long.',
+        '132007' => 'The template breaks a Meta format rule.',
+        '132012' => 'A template part is in the wrong format.',
+        '132015' => 'Meta paused the template for low quality. Edit and resubmit it.',
+        '132016' => 'Meta disabled the template. Make a new one.',
+        '130472' => 'Meta left this member out of the message as part of a Meta experiment.',
+        '131053' => 'Media in the message could not be uploaded.',
+        '368' => 'The account is temporarily blocked for a policy breach.',
+        '190' => 'The access token behind the Kapso connection has expired. Reconnect the number in Kapso.',
+    ];
+
+    public static function waCodeMeaning(string $code): string
+    {
+        return self::WA_CODES[$code] ?? '';
+    }
+
+    /** "+234 ••• ••• 4567": enough for staff to recognise a test number, not to read a member's line. */
+    public static function maskPhone(string $digits): string
+    {
+        $d = (string) preg_replace('/\D+/', '', $digits);
+        return $d === '' ? '' : '+' . substr($d, 0, 3) . ' ••• ••• ' . substr($d, -4);
+    }
+
+    /** One message's status, from Kapso's record of it. @return array{ok:bool, status:string, code:string, reason:string, meaning:string, to:string, at:string, error:string} */
+    public static function waDelivery(string $wamid): array
+    {
+        $wamid = trim($wamid);
+        $out = ['ok' => false, 'status' => '', 'code' => '', 'reason' => '', 'meaning' => '', 'to' => '', 'at' => '', 'error' => ''];
+        if ($wamid === '' || strlen($wamid) > 200) return ['error' => 'No message id to check.'] + $out;
+        if (!self::whatsappReady()) return ['error' => 'WhatsApp is not set up.'] + $out;
+        $r = self::http('GET', rtrim(self::cfg('AV_KAPSO_PLATFORM_URL', self::KAPSO_PLATFORM), '/') . '/whatsapp/messages/' . rawurlencode($wamid),
+            ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Accept: application/json'], '');
+        if ($r['status'] === 404) return ['error' => 'Kapso has no record of that message yet. Wait a few seconds and check again.'] + $out;
+        if ($r['status'] < 200 || $r['status'] >= 300) return ['error' => $r['error'] !== '' ? $r['error'] : 'Kapso answered HTTP ' . $r['status'] . '.'] + $out;
+        $j = json_decode($r['body'], true);
+        $msg = is_array($j) ? (is_array($j['data'] ?? null) ? $j['data'] : $j) : [];
+        return ['ok' => true] + self::waReadMessage($msg) + $out;
+    }
+
+    /** The last failed WhatsApp messages Kapso holds for this number, newest first. @return array{ok:bool, items:list<array>, error:string} */
+    public static function waFailures(int $limit = 20): array
+    {
+        if (!self::whatsappReady()) return ['ok' => false, 'items' => [], 'error' => 'WhatsApp is not set up.'];
+        $q = http_build_query(['phone_number_id' => self::cfg('AV_KAPSO_PHONE_NUMBER_ID'), 'direction' => 'outbound', 'status' => 'failed', 'limit' => max(1, min(100, $limit))]);
+        $r = self::http('GET', rtrim(self::cfg('AV_KAPSO_PLATFORM_URL', self::KAPSO_PLATFORM), '/') . '/whatsapp/messages?' . $q,
+            ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Accept: application/json'], '');
+        if ($r['status'] < 200 || $r['status'] >= 300) return ['ok' => false, 'items' => [], 'error' => $r['error'] !== '' ? $r['error'] : 'Kapso answered HTTP ' . $r['status'] . '.'];
+        $j = json_decode($r['body'], true);
+        $items = [];
+        foreach ((array) ($j['data'] ?? []) as $m) if (is_array($m)) $items[] = self::waReadMessage($m);
+        return ['ok' => true, 'items' => $items, 'error' => ''];
+    }
+
+    /** status, the latest error, the recipient (masked) and when, from one Kapso message. */
+    private static function waReadMessage(array $m): array
+    {
+        $k = is_array($m['kapso'] ?? null) ? $m['kapso'] : [];
+        $status = (string) ($k['status'] ?? $m['status'] ?? '');
+        $code = ''; $reason = ''; $to = (string) ($m['to'] ?? ''); $at = (string) ($m['timestamp'] ?? '');
+        foreach ((array) ($k['statuses'] ?? []) as $s) {
+            if (!is_array($s)) continue;
+            if (!empty($s['recipient_id'])) $to = (string) $s['recipient_id'];
+            if (!empty($s['errors'][0]) && is_array($s['errors'][0])) {
+                $e = $s['errors'][0];
+                $code = (string) ($e['code'] ?? '');
+                $reason = trim((string) ($e['title'] ?? '') . ((string) ($e['error_data']['details'] ?? $e['message'] ?? '') !== '' ? ': ' . (string) ($e['error_data']['details'] ?? $e['message']) : ''), ': ');
+                $at = (string) ($s['timestamp'] ?? $at);
+            }
+        }
+        if (ctype_digit($at)) $at = gmdate('Y-m-d H:i', (int) $at) . ' UTC';
+        return ['status' => $status, 'code' => $code, 'reason' => mb_substr($reason, 0, 300), 'meaning' => self::waCodeMeaning($code), 'to' => self::maskPhone($to), 'at' => $at];
+    }
+
     /** @return array{status:int, body:string, error:string} */
     private static function http(string $method, string $url, array $headers, string $body): array
     {

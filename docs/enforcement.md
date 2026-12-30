@@ -4158,3 +4158,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the forward for links already sent removed;
   - a reminder link reverted.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## WhatsApp: accepted is not delivered (ADR 0164)
+
+- **What changed:**
+  - A WhatsApp test from the Studio now checks with Kapso whether the message was delivered or refused, and gives Meta's code and what it means.
+  - A new "Show failed WhatsApp messages" button lists recent refusals.
+  - Both actions are management-only, POST and CSRF-checked, and audited. Numbers are masked.
+- **Proof:** engagewadelivery passes with 15 assertions; engage, engagetemplates, engagesmart and engageaudit also pass. Each guard was broken in turn and a test failed each time:
+  - the empty or over-long id refusal;
+  - the not-set-up refusal;
+  - the 404 "wait" answer;
+  - the limit of 100;
+  - the management-only listing;
+  - the audit log.
+- **HawkScan:** not run (HAWK_API_KEY unset).
