@@ -1073,7 +1073,7 @@ final class Engage
     /**
      * The invitation to join a Circle of Influence, written for one member (ADR 0156-0158).
      * It sells the circle: what it gives them, who is already in it, how few seats are left,
-     * and a hook from their own work (project, NGV track, centre, time with us). Member and
+     * and a hook from their own work (project, NGV track, time with us). Member and
      * Lead are named with their titles. Facts only: a real circle that fits their level with
      * a seat left, its real Lead, seats and meeting time. The circle and the wording change by
      * day. Returns ['line' => …, 'subject' => …], or [] for a member already in a circle (or
@@ -1091,33 +1091,36 @@ final class Engage
         $day = $day !== '' ? $day : self::hqToday();
         $turn = (int) (sprintf('%u', crc32($uid . '|' . $day)) % 3);
         $hook = '';
-        if (($ctx['project'] ?? '') !== '') $hook = 'Bring your work on ' . $ctx['project'] . ' to people who will push it further.';
-        elseif (($ctx['track'] ?? '') !== '') $hook = 'Your ' . $ctx['track'] . ' journey goes further with people beside you.';
-        elseif (($ctx['centre'] ?? '') !== '') $hook = 'Members from ' . $ctx['centre'] . ' are already finding their people this way.';
-        elseif ((int) ($ctx['months'] ?? 0) >= 2) $hook = 'You have given Afrovanguard ' . (int) $ctx['months'] . ' months. A circle is where that time turns into growth you can see.';
+        if (($ctx['project'] ?? '') !== '') $hook = 'Bring your work on ' . $ctx['project'] . ' along and get fresh ideas and help with it.';
+        elseif (($ctx['track'] ?? '') !== '') $hook = 'Your ' . $ctx['track'] . ' work will move faster with them behind you.';
+        elseif ((int) ($ctx['months'] ?? 0) >= 2) $hook = 'After ' . (int) $ctx['months'] . ' months with Afrovanguard, this is a great next step.';
         $hook = $hook !== '' ? ' ' . $hook : '';
+        $d = new DateTimeImmutable($day);
+        $year = (int) $d->format('Y') + ((int) $d->format('n') === 12 ? 1 : 0);
         if (!$open) {
-            return ['subject' => $name . ', your place in a circle',
+            return ['subject' => $name . ', your place in a circle is one tap away',
                 'line' => [
-                    $name . ', the members who grow fastest at Afrovanguard do not grow alone. Every circle at your level is full right now, so ask for your place today and you will be first in line when a seat opens.' . $hook,
-                    $name . ', a Circle of Influence is a few people who know your goals, meet regularly and will not let you quit on them. The circles at your level are full; ask today to be placed in the next seat.' . $hook,
-                    $name . ', you deserve people in your corner. Ask for your place in a Circle of Influence today: seats at your level are taken as soon as they open.' . $hook,
+                    $name . ', circles are filling fast and the open ones are full right now. Ask for your place today and you’ll be in line for the next seat!' . $hook,
+                    $name . ', a Circle of Influence is a small group that meets regularly, pushes each other on their goals and shares opportunities. Ask for your place today so you’re in the next circle that opens!' . $hook,
+                    $name . ', make ' . $year . ' the year you grow with people beside you. The open circles are full, so ask for a place today and we’ll put you in the next seat.' . $hook,
                 ][$turn]];
         }
         $c = $open[(int) (sprintf('%u', crc32($day . '|' . $uid)) % count($open))];
         $seats = (int) $c['seats_left'];
-        $seatPhrase = $seats === 1 ? 'only one seat left' : $seats . ' seats open';
+        $seatLeft = $seats === 1 ? 'one seat left' : $seats . ' seats left';
         $leadName = trim((string) $c['lead_name']);
         $lead = $leadName !== '' ? self::greetName((int) $c['lead_id'], self::firstName($leadName)) : '';
         $whose = $lead !== '' ? $lead . '’s circle, ' . $c['name'] . ',' : $c['name'];
         $taken = (int) $c['taken'];
-        $who = $taken > 0 ? $taken . ' member' . ($taken === 1 ? '' : 's') . ' already' : 'its first members will';
-        $meets = trim((string) $c['meets']) !== '' ? ' ' . trim((string) $c['meets']) : '';
+        $when = trim((string) $c['meets']) !== '' ? trim((string) $c['meets']) : 'regularly';
+        $members = $taken > 0
+            ? $taken . ' member' . ($taken === 1 ? '' : 's') . ' meet' . ($taken === 1 ? 's' : '') . ' there ' . $when . '. They push each other on their goals, swap contacts and bring each other into opportunities.'
+            : ($lead !== '' ? $lead . ' is starting it now' : 'It’s just starting') . ', so you could be one of its founding members. It meets ' . $when . '.';
         return ['subject' => $name . ', a seat in ' . $c['name'] . ' is waiting for you',
             'line' => [
-                $name . ', the members who grow fastest at Afrovanguard do not grow alone. ' . $whose . ' has ' . $seatPhrase . ', and it could be yours: ' . $who . ' meet' . $meets . ', keep each other to their goals and open doors for one another.' . $hook . ' Claim your seat before it goes.',
-                $name . ', picture a few people who know your goals and will not let you quit on them. That is a Circle of Influence, and ' . ($lead !== '' ? $lead . ' has ' : $c['name'] . ' has ') . $seatPhrase . ' in ' . ($lead !== '' ? $c['name'] : 'it') . ' for members at your level' . ($meets !== '' ? ', meeting' . $meets : '') . '.' . $hook . ' Say yes today.',
-                $name . ', you fit ' . $whose . ' made for members at your level: ' . $who . ' meet' . $meets . ', and there ' . ($seats === 1 ? 'is only one seat left' : 'are ' . $seats . ' seats open') . '.' . $hook . ' Ask to join today and grow with people beside you.',
+                $name . ', there’s ' . $seatLeft . ' in ' . $whose . ' and we’d love ' . ($seats === 1 ? 'it' : 'one') . ' to be yours. ' . $members . $hook . ' Grab your seat today!',
+                $name . ', make ' . $year . ' the year you go further with people beside you. ' . $c['name'] . ($lead !== '' ? ', led by ' . $lead . ',' : '') . ' has ' . $seatLeft . '. ' . $members . $hook . ' Say yes and take your seat!',
+                'Good news, ' . $name . '! ' . ($lead !== '' ? $lead . '’s circle, ' . $c['name'] . ', has ' : $c['name'] . ' has ') . $seatLeft . ', and ' . ($seats === 1 ? 'it' : 'one') . ' could be yours. ' . $members . $hook . ' Ask to join today, before someone else does!',
             ][$turn]];
     }
 

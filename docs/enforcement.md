@@ -4058,3 +4058,9 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the subject not used;
   - the link not to the COI page.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Circle invitation reworded (ADR 0158, revision)
+
+- **What changed:** "your level" is removed, and the copy is warmer and more exciting.
+- **Proof:** a new check fails if "level" appears in an invitation. Putting it back in failed 3 checks. Dropping the Lead's title failed 2. The engage tests pass: 480 assertions.
+- **HawkScan:** not run (HAWK_API_KEY unset).

@@ -20,3 +20,13 @@ Leadership found ADR 0157's line flat ("has 1 seat left … Ask to join today") 
 ## Consequences
 
 Titles appear only for members and Leads who set one. Members can set theirs in Settings.
+
+## Revision, same day
+
+Leadership found "members at your level" demeaning and asked for the copy to be exciting.
+
+- The invitation no longer mentions level anywhere. It still offers only circles the member can join; a test fails if the word "level" appears.
+- The copy is warmer, with a few exclamation marks: "Good news, Mr. Babatunde!", "Grab your seat today!", "make 2027 the year you go further with people beside you".
+- It still states only what the site knows: the circle, its Lead, the seats left, how many members meet there and when.
+- What members do together is said plainly: they push each other on their goals, swap contacts and bring each other into opportunities.
+- The centre hook was dropped: it claimed other members from the centre were in circles, which the site does not check.
