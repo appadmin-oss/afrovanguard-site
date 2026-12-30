@@ -395,6 +395,26 @@ ck('coi drive: the invitation never ranks the member (no “your level”)', !ar
 ck('coi drive: the member is greeted with their title, every day', count($named) === count($lines));
 ck('coi drive: the line names a circle that fits them, its Lead with her title, the seats and when it meets', $fit !== []);
 $inv = Engage::coiInvite($ny, '2026-12-27');
+/* Tailored to the member (ADR 0159): their goal's next step, a greeting that fits them, a circle whose focus matches their work. */
+$db->prepare("INSERT INTO circles (name, lead_id, level, segment, focus, meets, status, created_at) VALUES (?, ?, '', ?, 'farming', 'Fridays', 'open', ?)")
+   ->execute(['Circle Farm ' . $sfx, $leadP, Mentorship::segmentOf($ny), '2026-12-03 00:00:00']);
+$farmId = (int) $db->lastInsertId();
+$base = ['first' => 'Newyorker', 'engagement' => 'active', 'step' => '', 'project' => '', 'track' => '', 'months' => 0, 'birthday_week' => false];
+$farm = 0; $stepSeen = false;
+foreach (['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30'] as $d) {
+    $l = Engage::coiInvite($ny, $d, ['step' => 'Register my farming cooperative'] + $base)['line'];
+    if (str_contains($l, 'Circle Farm ' . $sfx)) $farm++;
+    if (str_contains($l, '“Register my farming cooperative”')) $stepSeen = true;
+}
+ck('tailored: a circle whose focus matches the member’s goal is offered first', $farm === 4);
+ck('tailored: the next step of their own goal is named', $stepSeen);
+$quiet = Engage::coiInvite($ny, '2026-12-27', ['engagement' => 'dormant'] + $base)['line'];
+$newM = Engage::coiInvite($ny, '2026-12-27', ['engagement' => 'new'] + $base)['line'];
+$bday = Engage::coiInvite($ny, '2026-12-27', ['birthday_week' => true] + $base)['line'];
+ck('tailored: a member who has gone quiet is told they were missed', str_starts_with($quiet, 'We’ve missed you, Mr. Newyorker!'));
+ck('tailored: a new member is welcomed, and greeted by name once', str_starts_with($newM, 'Welcome to Afrovanguard, Mr. Newyorker!') && substr_count($newM, 'Newyorker') === 1);
+ck('tailored: birthday week comes first', str_starts_with($bday, 'Happy birthday week, Mr. Newyorker!'));
+$db->prepare('DELETE FROM circles WHERE id = ?')->execute([$farmId]);
 $am = new ReflectionMethod('Engage', 'affirmMessage'); $am->setAccessible(true);
 $msgC = $am->invoke(null, ['day' => '2026-12-27', 'body' => 'I rise.', 'action_line' => '', 'card_url' => ''], $ny);
 ck('coi drive: the email goes out under the invitation, and its link opens the COI page', ($msgC['subject'] ?? '') === ($inv['subject'] ?? '-') && (str_contains((string) ($msgC['url'] ?? ''), '%2Fportal%2Fcoi') || str_contains((string) ($msgC['url'] ?? ''), '/portal/coi')));

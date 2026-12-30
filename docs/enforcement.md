@@ -4064,3 +4064,16 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **What changed:** "your level" is removed, and the copy is warmer and more exciting.
 - **Proof:** a new check fails if "level" appears in an invitation. Putting it back in failed 3 checks. Dropping the Lead's title failed 2. The engage tests pass: 480 assertions.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Circle invitation tailored to the member (ADR 0159)
+
+- **What changed:**
+  - The opening fits the member: birthday week, new, or gone quiet.
+  - The next step of their own goal is named.
+  - Circles whose focus matches their goal, project or track are offered first.
+- **Proof:** 5 new checks; the engage tests pass with 485 assertions. Each rule was broken in turn and the tests failed each time:
+  - focus matching;
+  - the goal step;
+  - "missed you";
+  - the name said only once.
+- **HawkScan:** not run (HAWK_API_KEY unset).

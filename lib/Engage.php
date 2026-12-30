@@ -1079,33 +1079,49 @@ final class Engage
      * day. Returns ['line' => …, 'subject' => …], or [] for a member already in a circle (or
      * who asked to join one), or leading one.
      */
-    public static function coiInvite(int $uid, string $day = ''): array
+    public static function coiInvite(int $uid, string $day = '', ?array $ctx = null): array
     {
         if (!class_exists('Circles')) return [];
         try {
             if (Circles::placeOf($uid) || Circles::led($uid)) return [];
             $open = array_values(array_filter(Circles::findFor($uid, 60), static fn($c) => (int) $c['seats_left'] > 0));
         } catch (Throwable $e) { return []; }
-        $ctx = class_exists('EngagePersonal') ? EngagePersonal::context($uid) : [];
+        $ctx ??= class_exists('EngagePersonal') ? EngagePersonal::context($uid) : [];
         $name = self::greetName($uid, self::firstName((string) ($ctx['first'] ?? '')));
         $day = $day !== '' ? $day : self::hqToday();
+        /* An opening that fits where the member is: their birthday week, new, or gone quiet. */
+        $eng = (string) ($ctx['engagement'] ?? 'active');
+        $greet = !empty($ctx['birthday_week']) ? 'Happy birthday week, ' . $name . '!'
+            : ($eng === 'new' ? 'Welcome to Afrovanguard, ' . $name . '!'
+            : (in_array($eng, ['at_risk', 'dormant', 'sunset'], true) ? 'We’ve missed you, ' . $name . '!' : ''));
         $turn = (int) (sprintf('%u', crc32($uid . '|' . $day)) % 3);
         $hook = '';
-        if (($ctx['project'] ?? '') !== '') $hook = 'Bring your work on ' . $ctx['project'] . ' along and get fresh ideas and help with it.';
+        if (($ctx['step'] ?? '') !== '') $hook = 'Your next step, “' . mb_substr((string) $ctx['step'], 0, 80) . '”, gets easier with people asking how it went.';
+        elseif (($ctx['project'] ?? '') !== '') $hook = 'Bring your work on ' . $ctx['project'] . ' along and get fresh ideas and help with it.';
         elseif (($ctx['track'] ?? '') !== '') $hook = 'Your ' . $ctx['track'] . ' work will move faster with them behind you.';
         elseif ((int) ($ctx['months'] ?? 0) >= 2) $hook = 'After ' . (int) $ctx['months'] . ' months with Afrovanguard, this is a great next step.';
         $hook = $hook !== '' ? ' ' . $hook : '';
         $d = new DateTimeImmutable($day);
         $year = (int) $d->format('Y') + ((int) $d->format('n') === 12 ? 1 : 0);
         if (!$open) {
-            return ['subject' => $name . ', your place in a circle is one tap away',
+            return self::coiGreet($greet, $name, ['subject' => $name . ', your place in a circle is one tap away',
                 'line' => [
                     $name . ', circles are filling fast and the open ones are full right now. Ask for your place today and you’ll be in line for the next seat!' . $hook,
                     $name . ', a Circle of Influence is a small group that meets regularly, pushes each other on their goals and shares opportunities. Ask for your place today so you’re in the next circle that opens!' . $hook,
                     $name . ', make ' . $year . ' the year you grow with people beside you. The open circles are full, so ask for a place today and we’ll put you in the next seat.' . $hook,
-                ][$turn]];
+                ][$turn]]);
         }
-        $c = $open[(int) (sprintf('%u', crc32($day . '|' . $uid)) % count($open))];
+        /* Prefer circles whose focus matches the member's own goal, project or track; rotate among the best. */
+        $about = mb_strtolower(implode(' ', [(string) ($ctx['step'] ?? ''), (string) ($ctx['project'] ?? ''), (string) ($ctx['track'] ?? '')]));
+        $score = static function (array $c) use ($about): int {
+            $n = 0;
+            foreach ((array) ($c['focus'] ?? []) as $f) { $f = mb_strtolower(trim((string) $f)); if ($f !== '' && $about !== '' && str_contains($about, $f)) $n++; }
+            return $n;
+        };
+        $best = max(array_map($score, $open));
+        $pool = array_values(array_filter($open, static fn($c) => $score($c) === $best));
+        $c = $pool[(int) (sprintf('%u', crc32($day . '|' . $uid)) % count($pool))];
+        $focusHit = $best > 0;
         $seats = (int) $c['seats_left'];
         $seatLeft = $seats === 1 ? 'one seat left' : $seats . ' seats left';
         $leadName = trim((string) $c['lead_name']);
@@ -1116,12 +1132,25 @@ final class Engage
         $members = $taken > 0
             ? $taken . ' member' . ($taken === 1 ? '' : 's') . ' meet' . ($taken === 1 ? 's' : '') . ' there ' . $when . '. They push each other on their goals, swap contacts and bring each other into opportunities.'
             : ($lead !== '' ? $lead . ' is starting it now' : 'It’s just starting') . ', so you could be one of its founding members. It meets ' . $when . '.';
-        return ['subject' => $name . ', a seat in ' . $c['name'] . ' is waiting for you',
+        if ($focusHit) $hook = ' Its focus is close to what you’re working on.' . $hook;
+        return self::coiGreet($greet, $name, ['subject' => $name . ', a seat in ' . $c['name'] . ' is waiting for you',
             'line' => [
                 $name . ', there’s ' . $seatLeft . ' in ' . $whose . ' and we’d love ' . ($seats === 1 ? 'it' : 'one') . ' to be yours. ' . $members . $hook . ' Grab your seat today!',
                 $name . ', make ' . $year . ' the year you go further with people beside you. ' . $c['name'] . ($lead !== '' ? ', led by ' . $lead . ',' : '') . ' has ' . $seatLeft . '. ' . $members . $hook . ' Say yes and take your seat!',
                 'Good news, ' . $name . '! ' . ($lead !== '' ? $lead . '’s circle, ' . $c['name'] . ', has ' : $c['name'] . ' has ') . $seatLeft . ', and ' . ($seats === 1 ? 'it' : 'one') . ' could be yours. ' . $members . $hook . ' Ask to join today, before someone else does!',
-            ][$turn]];
+            ][$turn]]);
+    }
+
+    /** Put the member's opening (birthday week, welcome, missed you) in front, in place of the plain "Name, ". */
+    private static function coiGreet(string $greet, string $name, array $inv): array
+    {
+        if ($greet === '') return $inv;
+        $l = (string) $inv['line'];
+        if (str_starts_with($l, 'Good news, ' . $name . '! ')) $l = $greet . ' Good news! ' . substr($l, strlen('Good news, ' . $name . '! '));
+        elseif (str_starts_with($l, $name . ', ')) { $rest = substr($l, strlen($name . ', ')); $l = $greet . ' ' . mb_strtoupper(mb_substr($rest, 0, 1)) . mb_substr($rest, 1); }
+        else $l = $greet . ' ' . $l;
+        $inv['line'] = $l;
+        return $inv;
     }
 
     /** The invitation line alone ('' when there is none). */
