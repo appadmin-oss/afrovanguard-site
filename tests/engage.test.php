@@ -348,6 +348,33 @@ ck('season: not the next day', (Engage::cronTick()['season'] ?? 0) === 0);
 $db->exec("DELETE FROM team WHERE id IN ($tOnly, $tGone, $tMem, $tLate, $tLateOnly, $tPhone, $tLatePhone)");
 $db->exec("DELETE FROM member_profiles WHERE user_id IN ($learner, $learner2)"); $db->exec("DELETE FROM lms_users WHERE id IN ($learner, $learner2)");
 
+/* ── The daily affirmation goes on WhatsApp every day, outside the weekly cap (ADR 0155) ── */
+$at('2026-12-27 12:05:00');
+Engage::savePrefs($ny, ['channels' => ['whatsapp'], 'affirm' => true, 'affirm_at' => '07:00', 'paused_until' => '']);
+/* A quiet member (weekly on email, Mondays) on a Sunday: WhatsApp still goes. */
+EngageLevels::ensure();
+$lvlWas = EngageLevels::get($ny);
+$db->prepare('DELETE FROM engage_levels WHERE user_id = ?')->execute([$ny]);
+$db->prepare("INSERT INTO engage_levels (user_id, level) VALUES (?, 'dormant')")->execute([$ny]);
+$db->prepare("DELETE FROM engage_sends WHERE user_id = ? AND channel = 'whatsapp'")->execute([$ny]);
+Database::metaSet('engage_levels_day', '2026-12-27');   /* keep this level through the run */
+$quietNow = EngageLevels::levelOf($ny);
+$capW = (int) (EngageLevels::policy(EngageLevels::levelOf($ny))['paid'] ?? 2);
+for ($i = 0; $i < $capW; $i++) $db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, error, code, retry_at, sent_at) VALUES ('bcast', ?, ?, 'whatsapp', 1, 1, '', '', '', ?)")
+    ->execute(['cap' . $i . $sfx, $ny, gmdate('Y-m-d H:i:s', Engage::nowTs() - (3 + $i) * 3600)]);
+$n = count($calls); Engage::cronTick();
+$waAff = $db->query("SELECT ok FROM engage_sends WHERE kind = 'affirm' AND user_id = $ny AND channel = 'whatsapp' AND ref = '2026-12-27'")->fetchColumn();
+ck('daily wa: …even a quiet member, on a day their email copy is skipped', (new DateTimeImmutable('2026-12-27'))->format('D') === 'Sun' && $quietNow === 'dormant' && EngageLevels::levelOf($ny) === 'dormant');
+ck('daily wa: a member past the weekly WhatsApp cap still gets the day’s affirmation on WhatsApp', (string) $waAff === '1' && count(array_filter(array_slice($calls, $n), static fn($c) => str_contains($c['url'], 'kapso'))) === 1);
+$db->prepare("DELETE FROM engage_sends WHERE user_id = ? AND kind = 'bcast' AND ref LIKE ?")->execute([$ny, '%' . $sfx]);
+$db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, error, code, retry_at, sent_at) VALUES ('bcast', ?, ?, 'whatsapp', 1, 1, '', '', '', ?)")
+    ->execute(['one' . $sfx, $ny, gmdate('Y-m-d H:i:s', Engage::nowTs() - 7200)]);
+$db->prepare('DELETE FROM engage_levels WHERE user_id = ?')->execute([$ny]);
+if ($lvlWas) $db->prepare('INSERT INTO engage_levels (user_id, level) VALUES (?, ?)')->execute([$ny, $lvlWas['level']]);
+$g = EngageGuard::check('whatsapp', $ny, 'active', new DateTimeImmutable('2026-12-27 14:00:00'), false);
+ck('daily wa: the affirmations do not use up the weekly cap for other messages', $g['ok'] || $g['wait'] !== 'skip');
+$db->prepare("DELETE FROM engage_sends WHERE user_id = ? AND kind = 'bcast' AND ref LIKE ?")->execute([$ny, '%' . $sfx]);
+
 /* ── Measures ──────────────────────────────────────────────────────── */
 $m = Engage::measures(30);
 ck('engage: measures count editions and sends by kind and channel', $m['editions'] >= 1 && is_array($m['sends']) && $m['sends'] !== []);

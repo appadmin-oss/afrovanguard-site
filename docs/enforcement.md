@@ -3998,3 +3998,19 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 
   The page was checked in a browser in light and dark mode and at phone width (no overflow), with no page errors.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Daily affirmation on WhatsApp (ADR 0155)
+
+- **What changed:**
+  - The daily affirmation goes on WhatsApp every day to members who chose WhatsApp, at every engagement level.
+  - It is outside the weekly SMS/WhatsApp cap and does not count toward it.
+  - Email and SMS keep their schedule and cap.
+  - The Studio's levels table now says the cap covers the other messages.
+- **Staff actions:** none new.
+- **Proof:** the engage tests have 3 new checks; all 469 assertions pass. Each guard was broken in turn and 2 checks failed each time:
+  - the cap skipped for the WhatsApp affirmation;
+  - the affirmation not counted toward the cap;
+  - WhatsApp sent on a quiet member's off day.
+
+  engagelevels, engageaudit, membermessage and alignment also pass.
+- **HawkScan:** not run (HAWK_API_KEY unset).

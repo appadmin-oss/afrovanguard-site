@@ -4674,7 +4674,7 @@
       if (!d.ok) { box.innerHTML = emptyHtml('Could not load.', d.error || 'Try again in a moment.'); return; }
       ENG2 = d;
       var lv = d.levels || {}, lb = d.labels || {}, pol = d.policy || {};
-      box.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Members by engagement"><thead><tr><th scope="col">Engagement</th><th scope="col" class="num">Members</th><th scope="col">Affirmation by email/SMS</th><th scope="col">Digest</th><th scope="col" class="num">SMS/WhatsApp a week</th></tr></thead><tbody>'
+      box.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Members by engagement"><thead><tr><th scope="col">Engagement</th><th scope="col" class="num">Members</th><th scope="col">Affirmation by email/SMS</th><th scope="col">Digest</th><th scope="col" class="num">Other SMS/WhatsApp a week (the daily affirmation is extra)</th></tr></thead><tbody>'
         + ENG_LEVELS.map(function (k) { var p = pol[k] || {}; return '<tr><td>' + escapeHtml(lb[k] || k) + '</td><td class="num">' + (lv[k] | 0) + '</td><td>' + escapeHtml({ daily: 'Daily', thrice: 'Mon, Wed, Fri', weekly: 'Mondays' }[p.affirm] || p.affirm || '') + '</td><td>' + escapeHtml({ weekly: 'Weekly', monthly: 'First Monday' }[p.digest] || p.digest || '') + '</td><td class="num">' + (p.paid | 0) + '</td></tr>'; }).join('')
         + '</tbody></table></div>';
       var L = d.limits || {};

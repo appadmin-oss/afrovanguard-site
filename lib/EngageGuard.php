@@ -117,7 +117,9 @@ final class EngageGuard
         }
         $cap = (int) (EngageLevels::policy($level)['paid'] ?? 2);
         /* Sends handed to the Worker count as sent (code queued or leased until it reports back), or one tick could pass the caps. */
-        $paid = self::count("SELECT COUNT(*) FROM engage_sends WHERE user_id = ? AND (ok = 1 OR code IN ('queued','leased')) AND channel IN ('sms','whatsapp') AND sent_at >= ?", [$uid, self::since(7 * 86400)]);
+        /* The daily affirmation on WhatsApp sits outside the cap and does not use it up (ADR 0155). */
+        $paid = self::count("SELECT COUNT(*) FROM engage_sends WHERE user_id = ? AND (ok = 1 OR code IN ('queued','leased')) AND channel IN ('sms','whatsapp')
+            AND NOT (kind = 'affirm' AND channel = 'whatsapp') AND sent_at >= ?", [$uid, self::since(7 * 86400)]);
         if ($capped && $paid >= $cap) return ['ok' => false, 'wait' => 'skip', 'why' => 'weekly SMS/WhatsApp cap for this member'];
 
         if (self::pausedUntil($ch) > Engage::nowTs()) return ['ok' => false, 'wait' => 'later', 'why' => 'provider asked us to slow down'];

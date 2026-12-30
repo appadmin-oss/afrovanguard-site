@@ -749,7 +749,8 @@ final class Engage
             if ($paid && $prefs['phone'] === '') continue;
             $row = self::sendRow($kind, $ref, $uid, $ch);
             if ($row && ((int) $row['ok'] === 1 || (int) $row['attempts'] >= EngageGuard::maxFor((string) $row['code']) || (string) $row['retry_at'] === '' || (string) $row['retry_at'] > self::stamp())) continue;
-            $g = EngageGuard::check($ch, $uid, $level, $local, $quiet, empty($msg['uncapped']));
+            /* The daily affirmation on WhatsApp is not counted against the weekly cap (ADR 0155); SMS still is. */
+            $g = EngageGuard::check($ch, $uid, $level, $local, $quiet, empty($msg['uncapped']) && !($ch === 'whatsapp' && !empty($msg['wa_daily'])));
             if (!$g['ok']) {
                 /* Past this member's weekly SMS/WhatsApp cap. A broadcast's copy waits half a day and tries again while the
                    broadcast is still going out (a gift reminder must not cost a WhatsApp-only member a campaign); anything else is final. */
@@ -1080,7 +1081,8 @@ final class Engage
             /* WhatsApp has room for the member's own version, today's action and their line (SMS keeps to the statement). */
             'wa' => trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')), 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => 'Open Today',
             'season' => (string) (EngageLibrary::season($ed['day'])['key'] ?? ''),
-            'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false];
+            'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false,
+            'wa_daily' => true];   /* on WhatsApp every day, outside the weekly cap (ADR 0155) */
     }
 
     private static function digestMessage(array $d, int $uid, string $line = ''): array
@@ -1242,13 +1244,16 @@ final class Engage
                 }
             }
             /* The affirmation: at their time, the edition of their day (never one Lagos has not published yet).
-               Members who have gone quiet get it less often by email/SMS/WhatsApp; it is on Today every day. */
-            if ($p['affirm'] && $local->format('H:i') >= $p['affirm_at'] && self::cadenceDay((string) $pol['affirm'], $local)) {
+               It goes on WhatsApp every day to every member who has WhatsApp (ADR 0155). Members who have gone quiet
+               get it less often by email and SMS; it is on Today every day. */
+            $affCadence = self::cadenceDay((string) $pol['affirm'], $local);
+            $affCh = $affCadence ? $p['channels'] : array_values(array_intersect($p['channels'], ['whatsapp']));
+            if ($p['affirm'] && $affCh && $local->format('H:i') >= $p['affirm_at']) {
                 $edDay = min($day, $today);
                 if ($edDay < $today || $hq->format('H:i') >= self::PUBLISH_AT) {
                     $ed = self::edition($edDay, $edDay === $today);
-                    if ($ed && ($ed['published_at'] ?? '') !== '' && self::pending('affirm', $edDay, $uid, $p['channels'])) {
-                        $n = self::deliver('affirm', $edDay, $m, $p, self::affirmMessage(class_exists('Alignment') ? Alignment::forSend($ed, $uid) : $ed, $uid, EngagePersonal::line($context(), 'affirm')), $budget, $level, $local, false);
+                    if ($ed && ($ed['published_at'] ?? '') !== '' && self::pending('affirm', $edDay, $uid, $affCh)) {
+                        $n = self::deliver('affirm', $edDay, $m, ['channels' => $affCh] + $p, self::affirmMessage(class_exists('Alignment') ? Alignment::forSend($ed, $uid) : $ed, $uid, EngagePersonal::line($context(), 'affirm')), $budget, $level, $local, false);
                         $budget['left'] -= $n; $out['affirm'] += $n;
                     }
                 }
