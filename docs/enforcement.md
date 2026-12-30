@@ -4029,3 +4029,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 
   Four older engage test files set the old default so their counts hold. membermessage, alignment, circles, coidashboard, portal and docs pass.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Personal join-a-circle line (ADR 0157)
+
+- **What changed:**
+  - The line in the daily affirmation for members in no circle names the member.
+  - It offers a circle that fits their level and has seats, with its Lead, the seats left and when it meets.
+  - It gives how many circles have room and how long they have been a member.
+  - The circle and the wording change by day.
+- **Staff actions:** none new.
+- **Proof:** the engage tests have 476 assertions, all passing. Each rule was broken in turn and the tests failed each time:
+  - a full circle offered;
+  - the same words every day;
+  - the Lead left out;
+  - the member's name left out.
+- **HawkScan:** not run (HAWK_API_KEY unset).

@@ -374,7 +374,28 @@ $waAff = $db->query("SELECT ok FROM engage_sends WHERE kind = 'affirm' AND user_
 ck('daily wa: …even a quiet member, on a day their email copy is skipped', (new DateTimeImmutable('2026-12-27'))->format('D') === 'Sun' && $quietNow === 'dormant' && EngageLevels::levelOf($ny) === 'dormant');
 ck('daily wa: a member past the weekly WhatsApp cap still gets the day’s affirmation on WhatsApp', (string) $waAff === '1' && count(array_filter(array_slice($calls, $n), static fn($c) => str_contains($c['url'], 'kapso'))) === 1);
 $lastWa = (string) (array_values(array_filter(array_slice($calls, $n), static fn($c) => str_contains($c['url'], 'kapso')))[0]['body'] ?? '');
-ck('coi drive: a member in no circle is asked to join one in the daily WhatsApp', str_contains($lastWa, 'Circle of Influence') && Engage::coiNudge($ny) !== '');
+$nudge = Engage::coiNudge($ny, '2026-12-27');
+ck('coi drive: a member in no circle is asked to join one in the daily WhatsApp, by name', $nudge !== '' && str_contains($nudge, 'Newyorker') && str_contains($lastWa, 'Newyorker, '));
+/* Personal: a circle that fits them, with a seat, named with its Lead and seats left (ADR 0157). */
+Circles::ensure();
+$leadP = $mk('Tobi Leadperson', 'Africa/Lagos', '');
+$db->prepare("INSERT INTO circles (name, lead_id, level, segment, meets, status, created_at) VALUES (?, ?, '', ?, 'Saturdays at 10:00', 'open', ?)")
+   ->execute(['Circle Fit ' . $sfx, $leadP, Mentorship::segmentOf($ny), '2026-12-01 00:00:00']);
+$fitId = (int) $db->lastInsertId();
+$db->prepare("INSERT INTO circles (name, lead_id, level, segment, status, created_at) VALUES (?, ?, '', ?, 'open', ?)")
+   ->execute(['Circle Full ' . $sfx, $leadP, Mentorship::segmentOf($ny), '2026-12-02 00:00:00']);
+$fullId = (int) $db->lastInsertId();
+for ($i = 0; $i < Circles::size(); $i++) $db->prepare("INSERT INTO circle_members (circle_id, user_id, status) VALUES (?, ?, 'active')")->execute([$fullId, 900000 + $i]);
+$lines = []; $full = false;
+foreach (['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'] as $d) { $l = Engage::coiNudge($ny, $d); $lines[] = $l; if (str_contains($l, 'Circle Full ' . $sfx)) $full = true; }
+$named = array_filter($lines, static fn($l) => str_contains($l, 'Newyorker, '));
+$fit = array_filter($lines, static fn($l) => str_contains($l, 'Circle Fit ' . $sfx) && str_contains($l, 'led by Tobi') && str_contains($l, 'seats left'));
+ck('coi drive: the line names a circle that fits them, its Lead and the seats left', count($named) === count($lines) && $fit !== []);
+ck('coi drive: a full circle is never offered', !$full);
+ck('coi drive: the wording changes from day to day', count(array_unique($lines)) > 1);
+$db->prepare('DELETE FROM circle_members WHERE circle_id = ?')->execute([$fullId]);
+$db->prepare('DELETE FROM circles WHERE id IN (?, ?)')->execute([$fitId, $fullId]);
+$db->prepare('DELETE FROM lms_users WHERE id = ?')->execute([$leadP]);
 Circles::ensure();
 $db->prepare("INSERT INTO circle_members (circle_id, user_id, status) VALUES (?, ?, 'active')")->execute([999000 + random_int(1, 999), $ny]);
 ck('coi drive: a member already in a circle is not asked', Engage::coiNudge($ny) === '');
