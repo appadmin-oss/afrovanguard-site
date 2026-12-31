@@ -541,6 +541,55 @@ final class EngageChannels
         return ['ok' => true, 'items' => $items, 'error' => ''];
     }
 
+    /**
+     * What Kapso counted on this number since the 1st of the month (ADR 0169): by direction, status, kind of
+     * message and day, and the numbers written to most (masked). Kapso's free plan stops at 2,000 a month;
+     * this shows where they went. Reads at most $pages × 100 messages, newest first.
+     * @return array{ok:bool, error:string, since:string, total:int, complete:bool, direction:array, status:array, kind:array, day:array, top_to:array}
+     */
+    public static function waUsage(int $pages = 30): array
+    {
+        $out = ['ok' => false, 'error' => '', 'since' => gmdate('Y-m-01'), 'total' => 0, 'complete' => false, 'direction' => [], 'status' => [], 'kind' => [], 'day' => [], 'top_to' => []];
+        if (!self::whatsappReady()) return ['error' => 'WhatsApp is not set up.'] + $out;
+        $since = strtotime($out['since'] . ' 00:00:00 UTC');
+        $base = rtrim(self::cfg('AV_KAPSO_PLATFORM_URL', self::KAPSO_PLATFORM), '/') . '/whatsapp/messages?';
+        $after = ''; $to = [];
+        $inc = static function (array &$a, string $k): void { $k = $k === '' ? 'unknown' : $k; $a[$k] = ($a[$k] ?? 0) + 1; };
+        for ($p = 0; $p < $pages; $p++) {
+            $q = ['phone_number_id' => self::cfg('AV_KAPSO_PHONE_NUMBER_ID'), 'limit' => 100] + ($after !== '' ? ['after' => $after] : []);
+            $r = self::http('GET', $base . http_build_query($q), ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Accept: application/json'], '');
+            if ($r['status'] < 200 || $r['status'] >= 300) {
+                if ($p === 0) return ['error' => $r['error'] !== '' ? $r['error'] : 'Kapso answered HTTP ' . $r['status'] . '.'] + $out;
+                break;
+            }
+            $j = json_decode($r['body'], true) ?: [];
+            $rows = (array) ($j['data'] ?? []);
+            $old = false;
+            foreach ($rows as $m) {
+                if (!is_array($m)) continue;
+                $k = is_array($m['kapso'] ?? null) ? $m['kapso'] : [];
+                $ts = (string) ($m['timestamp'] ?? $k['created_at'] ?? '');
+                $t = ctype_digit($ts) ? (int) $ts : (strtotime($ts) ?: 0);
+                if ($t && $t < $since) { $old = true; continue; }
+                $out['total']++;
+                $dir = strtolower((string) ($k['direction'] ?? $m['direction'] ?? ''));
+                $inc($out['direction'], $dir);
+                $inc($out['status'], strtolower((string) ($k['status'] ?? $m['status'] ?? '')));
+                $tpl = (string) ($m['template']['name'] ?? $k['template_name'] ?? '');
+                $inc($out['kind'], $tpl !== '' ? 'template ' . $tpl : (string) ($m['type'] ?? ''));
+                if ($t) $inc($out['day'], gmdate('Y-m-d', $t));
+                $who = (string) ($dir === 'inbound' ? ($m['from'] ?? '') : ($m['to'] ?? ''));
+                if ($who !== '') $inc($to, self::maskPhone($who) . ($dir === 'inbound' ? ' (wrote in)' : ''));
+            }
+            $after = (string) ($j['paging']['cursors']['after'] ?? $j['meta']['next_cursor'] ?? '');
+            if ($old || !$rows || $after === '') { $out['complete'] = true; break; }
+        }
+        arsort($out['direction']); arsort($out['status']); arsort($out['kind']); ksort($out['day']); arsort($to);
+        $out['top_to'] = array_slice($to, 0, 10, true);
+        $out['ok'] = true;
+        return $out;
+    }
+
     /** status, the latest error, the recipient (masked) and when, from one Kapso message. */
     private static function waReadMessage(array $m): array
     {

@@ -55,10 +55,33 @@ $reply = ['status' => 401, 'body' => '{"error":"bad key"}', 'error' => ''];
 $f = EngageChannels::waFailures();
 ck('failures: a refused key is reported, not shown as "no failures"', !$f['ok'] && $f['items'] === [] && str_contains($f['error'], '401'));
 
+/* ── This month's use (ADR 0169) ──────────────────────────────────────── */
+$mon = strtotime(gmdate('Y-m-01') . ' 12:00:00 UTC');
+$msg = static fn (string $dir, string $st, string $who, int $t, string $tpl = '') => ['timestamp' => (string) $t, $dir === 'inbound' ? 'from' : 'to' => $who, 'type' => $tpl !== '' ? 'template' : 'text', 'kapso' => ['direction' => $dir, 'status' => $st]] + ($tpl !== '' ? ['template' => ['name' => $tpl]] : []);
+$pagesServed = 0;
+EngageChannels::$transport = static function (string $m, string $u, array $h, string $b) use (&$calls, &$pagesServed, $msg, $mon): array {
+    $calls[] = [$m, $u]; $pagesServed++;
+    $q = []; parse_str((string) parse_url($u, PHP_URL_QUERY), $q);
+    if (($q['after'] ?? '') === '') return ['status' => 200, 'error' => '', 'body' => json_encode(['data' => [
+        $msg('outbound', 'delivered', '2348011112222', $mon + 3600, 'av_member_update'), $msg('outbound', 'failed', '2348011112222', $mon + 3500, 'av_member_update'),
+        $msg('inbound', 'received', '2348033334444', $mon + 3400)], 'paging' => ['cursors' => ['after' => 'p2']]])];
+    return ['status' => 200, 'error' => '', 'body' => json_encode(['data' => [
+        $msg('outbound', 'sent', '2348011112222', $mon + 100, 'av_member_love'), $msg('outbound', 'sent', '2348055556666', $mon - 86400 * 3, 'av_member_love')], 'paging' => ['cursors' => ['after' => 'p3']]])];
+};
+$u = EngageChannels::waUsage();
+ck('usage: counts this month only, across pages, and stops at last month', $u['ok'] && $u['total'] === 4 && $u['complete'] && $pagesServed === 2);
+ck('usage: by direction, status and kind', ($u['direction']['outbound'] ?? 0) === 3 && ($u['direction']['inbound'] ?? 0) === 1 && ($u['status']['failed'] ?? 0) === 1 && ($u['kind']['template av_member_update'] ?? 0) === 2 && ($u['kind']['text'] ?? 0) === 1);
+ck('usage: the number written to most comes first, masked', array_key_first($u['top_to']) === '+234 ••• ••• 2222' && $u['top_to']['+234 ••• ••• 2222'] === 3 && isset($u['top_to']['+234 ••• ••• 4444 (wrote in)']));
+EngageChannels::$transport = static function (string $m, string $u, array $h, string $b) use (&$calls): array { $calls[] = [$m, $u]; return ['status' => 401, 'body' => '', 'error' => '']; };
+$u = EngageChannels::waUsage();
+ck('usage: a refused key is reported, not shown as nothing used', !$u['ok'] && str_contains($u['error'], '401'));
+$api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+ck('usage: the Studio action is POST-only, management-only and audited', preg_match("/'engage_wa_failures', 'engage_wa_usage'/", $api) && str_contains($api, "AdminAudit::log('engage', 'wa_usage'"));
+
 /* ── Not set up: nothing leaves ────────────────────────────────────────── */
 putenv('AV_KAPSO_API_KEY');
 $n = count($calls);
-ck('refuse: WhatsApp not set up, so neither check calls Kapso', !EngageChannels::waDelivery('wamid.Y')['ok'] && !EngageChannels::waFailures()['ok'] && count($calls) === $n);
+ck('refuse: WhatsApp not set up, so no check calls Kapso', !EngageChannels::waDelivery('wamid.Y')['ok'] && !EngageChannels::waFailures()['ok'] && !EngageChannels::waUsage()['ok'] && count($calls) === $n);
 EngageChannels::$transport = null; putenv('AV_KAPSO_PHONE_NUMBER_ID');
 
 /* ── Studio: staff-only, POST, CSRF, audited ───────────────────────────── */

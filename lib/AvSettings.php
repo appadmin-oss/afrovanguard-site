@@ -87,7 +87,11 @@ final class AvSettings
         'AV_MAIL_TRANSPORT' => [
             'group' => 'Email', 'label' => 'Sending road', 'secret' => false, 'type' => 'enum', 'default' => 'auto',
             'options' => ['auto', 'smtp', 'gas', 'resend', 'host'],
-            'help' => 'auto (recommended): SMTP first; if it fails, Google Apps Script for one-to-one mail (sign-in codes, receipts, replies), then Resend, then this server’s own mail. smtp: SMTP only. gas: Google Apps Script only — announcements are held, because its allowance (about 100 recipients a day on Gmail, 1,500 on Workspace) is kept for mail people are waiting for. resend: the Resend API only. host: this server’s mail() only.',
+            'help' => 'auto: SMTP first; if it fails, Google Apps Script, then Resend, then this server’s own mail(). smtp: SMTP only. gas (best when your mail goes through Apps Script): Google Apps Script only. Member messages and announcements use Apps Script only while its daily allowance (about 100 recipients a day on Gmail, 1,500 on Workspace) stays above the reserve below, kept for sign-in codes and receipts. resend: the Resend API only. host: this server’s mail() only.',
+        ],
+        'AV_GAS_BULK_RESERVE' => [
+            'group' => 'Email', 'label' => 'Apps Script sends kept for sign-in codes', 'secret' => false, 'type' => 'int', 'min' => 0, 'max' => 1500, 'default' => '100',
+            'help' => 'Member messages and announcements stop using Apps Script for the day once its allowance falls to this number, so sign-in codes and receipts always get through.',
         ],
         'AV_GAS_URL' => [
             'group' => 'Email', 'label' => 'Apps Script web-app URL', 'secret' => false, 'type' => 'url',

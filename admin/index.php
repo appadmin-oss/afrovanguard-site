@@ -2027,7 +2027,7 @@
       </form>
       <div data-admin-only>
         <p id="engTestOut" class="muted tiny" role="status" aria-live="polite"></p>
-        <p><button type="button" class="btn btn-outline btn-sm" id="engWaReachBtn">Show who WhatsApp can reach</button> <button type="button" class="btn btn-outline btn-sm" id="engWaFailBtn">Show failed WhatsApp messages</button></p>
+        <p><button type="button" class="btn btn-outline btn-sm" id="engWaReachBtn">Show who WhatsApp can reach</button> <button type="button" class="btn btn-outline btn-sm" id="engWaFailBtn">Show failed WhatsApp messages</button> <button type="button" class="btn btn-outline btn-sm" id="engWaUseBtn">Show this month’s WhatsApp use</button></p>
         <div id="engWaReach"></div>
         <div id="engWaFail"></div>
       </div>

@@ -195,7 +195,7 @@ try {
         // Privacy requests (lib/PrivacyRequests.php): copies, corrections, erasure. Erasing is a Super Admin's (below).
         'privacy_list', 'privacy_open', 'privacy_close', 'privacy_export', 'privacy_erase',
         // A test message costs money and reaches a phone.
-        'engage_test', 'engage_wa_check', 'engage_wa_failures', 'engage_wa_reach', 'engage_wa_template', 'engage_meta_list', 'engage_meta_submit_all', 'engage_meta_status',
+        'engage_test', 'engage_wa_check', 'engage_wa_failures', 'engage_wa_usage', 'engage_wa_reach', 'engage_wa_template', 'engage_meta_list', 'engage_meta_submit_all', 'engage_meta_status',
         // Form protection (lib/FormGuard.php): blocking people and releasing held submissions.
         'fg_overview', 'fg_block', 'fg_unblock', 'fg_release', 'fg_discard',
         // Programme sessions (kept on CACENTRE): who served in each.
@@ -1789,6 +1789,14 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = EngageChannels::waFailures(20);
             AdminAudit::log('engage', 'wa_failures', 'whatsapp', $r['ok'] ? count($r['items']) . ' failed' : ('not read: ' . $r['error']));
+            json_out($r);
+        }
+
+        /* What Kapso counted this month, and where it went (ADR 0169). Masked numbers only. */
+        case 'engage_wa_usage': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageChannels::waUsage();
+            AdminAudit::log('engage', 'wa_usage', 'whatsapp', $r['ok'] ? $r['total'] . ' messages this month' : ('not read: ' . $r['error']));
             json_out($r);
         }
 

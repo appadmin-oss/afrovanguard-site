@@ -229,8 +229,9 @@ final class Mailer
      *           Resend; then this server's own mail().
      *   smtp    SMTP and nothing else.
      *   gas     Google Apps Script only (the legacy relay stands in when the new
-     *           script is not set up). Announcements are NOT sent — they fail with
-     *           a reason, because MailApp's daily allowance belongs to sign-in codes.
+     *           script is not set up). Announcements go by Apps Script too, but only
+     *           while its daily allowance stays above a reserve kept for sign-in
+     *           codes (AV_GAS_BULK_RESERVE, default 100; ADR 0169).
      *   resend  The Resend HTTPS API only.
      *   host    PHP mail() only.
      */
@@ -264,17 +265,19 @@ final class Mailer
      * send time; it stays in the plan so the order is the whole story.
      *
      * The two Apps Script roads ('gas' and the legacy 'relay') are both MailApp,
-     * whose allowance (~100 recipients a day on Gmail) is what sign-in codes need,
-     * so neither is ever offered to bulk mail.
+     * whose allowance (~100 recipients a day on Gmail, 1,500 on Workspace) is what
+     * sign-in codes need. Bulk mail may take 'gas' only while the allowance the
+     * script last reported stays above the reserve (gasBulkRoom, ADR 0169); the
+     * relay reports nothing, so it never carries bulk.
      */
     public static function plan(string $transport, bool $bulk): array
     {
         switch ($transport) {
             case 'smtp':   return ['smtp'];
-            case 'gas':    return $bulk ? [] : ['gas', 'relay'];
+            case 'gas':    return $bulk ? ['gas'] : ['gas', 'relay'];
             case 'resend': return ['resend'];
             case 'host':   return ['host'];
-            default:       return $bulk ? ['smtp', 'resend', 'host'] : ['smtp', 'gas', 'relay', 'resend', 'host'];
+            default:       return $bulk ? ['smtp', 'gas', 'resend', 'host'] : ['smtp', 'gas', 'relay', 'resend', 'host'];
         }
     }
 
@@ -406,6 +409,10 @@ final class Mailer
                 if ($transport !== 'auto') $errors[] = $road . ': ' . $why;
                 continue;
             }
+            if ($road === 'gas' && $bulk && !self::gasBulkRoom()) {
+                $errors[] = 'gas: the rest of today\'s Apps Script allowance is kept for sign-in codes and receipts (' . self::gasRemaining() . ' left)';
+                continue;
+            }
             self::$lastTried[] = $road;
             $ok = false;
             try {
@@ -497,7 +504,7 @@ final class Mailer
         $g = self::gas();
         if ($g === null) throw new \RuntimeException('Apps Script is not set up');
         $bcc = (string) ($msg['opt']['bcc'] ?? '');
-        $g->send([
+        $left = $g->send([
             'to'       => $msg['to'],
             'subject'  => $msg['subject'],
             'html'     => $msg['html'],
@@ -507,7 +514,40 @@ final class Mailer
             'bcc'      => filter_var($bcc, FILTER_VALIDATE_EMAIL) ? $bcc : '',
             'attachments' => self::normAttachments($msg['opt']),
         ]);
+        if ($left !== null) self::noteGasRemaining($left);
         return true;
+    }
+
+    /* ── Apps Script's allowance, shared with announcements (ADR 0169) ── */
+
+    /** Sends kept back for sign-in codes and receipts: announcements stop when the allowance reaches it. */
+    public static function gasBulkReserve(): int
+    {
+        $v = class_exists('Config') ? Config::str('AV_GAS_BULK_RESERVE') : (string) (getenv('AV_GAS_BULK_RESERVE') ?: '');
+        return trim($v) !== '' && is_numeric($v) ? max(0, (int) $v) : 100;
+    }
+
+    /** What the script last said it had left, within the last 24 hours (its allowance is a rolling day); null when not known. */
+    public static function gasRemaining(): ?int
+    {
+        try {
+            if (!class_exists('Database')) return null;
+            $j = json_decode((string) (Database::metaGet('mail_gas_remaining') ?? ''), true);
+            if (!is_array($j) || !isset($j['n'], $j['at']) || time() - (int) $j['at'] > 86400) return null;
+            return (int) $j['n'];
+        } catch (\Throwable $e) { return null; }
+    }
+
+    public static function noteGasRemaining(int $n): void
+    {
+        try { if (class_exists('Database')) Database::metaSet('mail_gas_remaining', json_encode(['n' => $n, 'at' => time()])); } catch (\Throwable $e) {}
+    }
+
+    /** May an announcement go by Apps Script now? Yes until the reported allowance falls to the reserve. */
+    public static function gasBulkRoom(): bool
+    {
+        $n = self::gasRemaining();
+        return $n === null || $n > self::gasBulkReserve();
     }
 
     /**

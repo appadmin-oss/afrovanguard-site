@@ -4237,3 +4237,15 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Proof:** engagetemplates passes with 55 assertions. Disabling the check makes 2 of them fail.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 - **Amendment (reason column):** the Last 30 days table shows each row's commonest failure reason. engage passes with 565 assertions; blanking the reason makes the test fail. HawkScan was not run (HAWK_API_KEY unset).
+
+## Member mail through Apps Script; Kapso's monthly use (ADR 0169)
+
+- **What changed:**
+  - Bulk mail may take Apps Script while its allowance is above `AV_GAS_BULK_RESERVE` (default 100).
+  - The new Studio button "Show this month's WhatsApp use" (`engage_wa_usage`) is management-only, POST-only and audited.
+- **Proof:** these all pass:
+  - appsscriptmail (99): the plan, the reserve, a stale count, gas carrying an announcement, and the refusal at the reserve;
+  - engagewadelivery (33): month only, paging, counts, masking, a refused key, and nothing sent when not set up;
+  - engage (570), mailer (14), settings (172), engagetemplates (55).
+  Breaking the reserve check, the allowance note, the month filter and the not-set-up guard each made tests fail.
+- **HawkScan:** not run (HAWK_API_KEY unset).

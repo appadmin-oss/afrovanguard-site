@@ -118,15 +118,27 @@ ck('gas check: an older script is named', !$c['ok'] && str_contains($c['detail']
 
 ck('plan: auto, one-to-one — SMTP, Apps Script, relay, Resend, mail()',
    Mailer::plan('auto', false) === ['smtp', 'gas', 'relay', 'resend', 'host']);
-ck('plan: auto, announcement — no Apps Script road at all',
-   Mailer::plan('auto', true) === ['smtp', 'resend', 'host']);
+ck('plan: auto, announcement — SMTP, Apps Script, Resend, mail() (ADR 0169), never the relay',
+   Mailer::plan('auto', true) === ['smtp', 'gas', 'resend', 'host']);
 ck('plan: gas — Apps Script only (the old relay stands in)', Mailer::plan('gas', false) === ['gas', 'relay']);
-ck('plan: gas, announcement — nothing', Mailer::plan('gas', true) === []);
+ck('plan: gas, announcement — Apps Script alone', Mailer::plan('gas', true) === ['gas']);
 ck('plan: smtp — SMTP only', Mailer::plan('smtp', false) === ['smtp']);
 ck('plan: resend / host are single roads', Mailer::plan('resend', false) === ['resend'] && Mailer::plan('host', true) === ['host']);
 foreach (Mailer::TRANSPORTS as $t) {
-    ck("plan: no announcement ever takes Apps Script ($t)", !array_intersect(Mailer::plan($t, true), ['gas', 'relay']));
+    ck("plan: no announcement ever takes the relay, which reports no allowance ($t)", !in_array('relay', Mailer::plan($t, true), true));
 }
+/* ADR 0169: announcements take Apps Script only while its allowance is above the reserve kept for sign-in codes. */
+putenv('AV_GAS_BULK_RESERVE');
+Mailer::noteGasRemaining(500);
+ck('reserve: with 500 left and the default reserve of 100, announcements may use Apps Script', Mailer::gasBulkReserve() === 100 && Mailer::gasBulkRoom());
+Mailer::noteGasRemaining(100);
+ck('reserve: at the reserve they may not', !Mailer::gasBulkRoom());
+putenv('AV_GAS_BULK_RESERVE=20');
+ck('reserve: the reserve is a setting', Mailer::gasBulkReserve() === 20 && Mailer::gasBulkRoom());
+putenv('AV_GAS_BULK_RESERVE');
+Database::metaSet('mail_gas_remaining', json_encode(['n' => 5, 'at' => time() - 90000]));
+ck('reserve: a count older than a day is not trusted (the allowance renews)', Mailer::gasRemaining() === null && Mailer::gasBulkRoom());
+Database::metaSet('mail_gas_remaining', '');
 ck('bulk: the bulk option marks an announcement', Mailer::isBulk(['bulk' => true]));
 ck('bulk: a List-Unsubscribe header marks an announcement', Mailer::isBulk(['headers' => ['List-Unsubscribe' => '<https://x/u>']]));
 ck('bulk: a plain message is one-to-one', !Mailer::isBulk([]) && !Mailer::isBulk(['bcc' => 'a@b.org']));
@@ -195,8 +207,13 @@ $sent = Mailer::send('ada@example.org', 'Code', '<p>1</p>');
 ck('transport gas: Apps Script carries it even though SMTP works', $sent && Mailer::lastTransport() === 'gas' && $roads === []);
 $roads = []; $gasCalls = [];
 $sent = Mailer::send('ada@example.org', 'Appeal update', '<p>n</p>', ['bulk' => true]);
-ck('transport gas: an announcement is not sent', !$sent && $gasCalls === [] && $roads === []);
-ck('transport gas: and the reason says so', str_contains(Mailer::lastError(), 'one-to-one mail only') && str_contains(Mailer::lastError(), 'auto or smtp'));
+ck('transport gas: with 5 left, an announcement is not sent', !$sent && $gasCalls === [] && $roads === []);
+ck('transport gas: and the reason says the rest is kept for sign-in codes', str_contains(Mailer::lastError(), 'kept for sign-in codes') && str_contains(Mailer::lastError(), '5 left'));
+Mailer::useAppsScript(new AppsScriptMail(GAS_TEST_URL, 's', $mock($gasCalls, ['success' => true, 'remaining' => 900])));
+Mailer::noteGasRemaining(900); $gasCalls = [];
+$sent = Mailer::send('ada@example.org', 'Appeal update', '<p>n</p>', ['bulk' => true]);
+ck('transport gas: with room above the reserve, an announcement goes by Apps Script (ADR 0169)', $sent && Mailer::lastTransport() === 'gas' && count($gasCalls) === 1);
+Database::metaSet('mail_gas_remaining', '');
 Mailer::useAppsScript(null);
 Mailer::fakeRoads(['smtp' => $okRoad('smtp')]);
 $sent = Mailer::send('ada@example.org', 'Code', '<p>1</p>');

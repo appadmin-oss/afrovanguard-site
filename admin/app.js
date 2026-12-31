@@ -4726,6 +4726,19 @@
     }).finally(function () { b.disabled = false; });
   });
 
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#engWaUseBtn'); if (!b) return;
+    var box = $('#engWaFail'); b.disabled = true; box.innerHTML = '<p class="muted">Asking Kapso…</p>';
+    post('engage_wa_usage', {}).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = emptyHtml('Could not read Kapso.', d.error || 'Try again in a moment.'); return; }
+      function rows(o) { return Object.keys(o || {}).map(function (k) { return '<tr><td>' + escapeHtml(k) + '</td><td class="num">' + (o[k] | 0) + '</td></tr>'; }).join('') || '<tr><td colspan="2" class="muted">None</td></tr>'; }
+      function tbl(label, o) { return '<h4 class="tiny">' + escapeHtml(label) + '</h4><div class="sui-scroll"><table class="sui-table" aria-label="' + escapeHtml(label) + '"><tbody>' + rows(o) + '</tbody></table></div>'; }
+      box.innerHTML = '<p><strong>' + (d.total | 0) + '</strong> messages on this number since ' + escapeHtml(d.since) + (d.complete ? '' : ' (at least: Kapso had more than this reads)') + '.</p>'
+        + tbl('Sent or received', d.direction) + tbl('Status', d.status) + tbl('Kind', d.kind) + tbl('Numbers written to most', d.top_to) + tbl('By day', d.day);
+    }).finally(function () { b.disabled = false; });
+  });
+
   /* ── Member messages, part two: levels, limits, lists, broadcasts, AI (lib/EngageLevels.php …) ── */
   var ENG2 = null;
   var ENG_LEVELS = ['new', 'champion', 'active', 'at_risk', 'dormant', 'sunset'];
