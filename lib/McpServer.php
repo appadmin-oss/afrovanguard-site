@@ -35,7 +35,7 @@ final class McpServer
         . "setting on_time to false for anyone the notes say joined after the start; 4) for anyone returned as unmatched, use find_member to look them up, confirm with the user, and record them again by email. "
         . "Meetings are filed in folders by type, then year. To answer questions about past meetings, use list_meetings (folders, or a search) and get_meeting; "
         . "for what is still to be done, open_action_items. To fix or add to a meeting already posted, use add_to_meeting: never post the same meeting twice. "
-        . "Any verified member can post their own meetings and record attendance and follow-ups on them; admins and the secretariat can work on every meeting. A member's attendance record counts toward commitment once the secretariat records it too. If a tool says no, tell the user. "
+        . "Anyone signed in with a confirmed @afrovanguard.org.ng address, and any verified member, can post their own meetings and record attendance and follow-ups on them; admins and the secretariat can work on every meeting. A member's attendance record counts toward commitment once the secretariat records it too. If a tool says no, tell the user. "
         . "Never invent attendees, decisions, owners or dates that are not in the notes.";
 
     public static function tools(): array

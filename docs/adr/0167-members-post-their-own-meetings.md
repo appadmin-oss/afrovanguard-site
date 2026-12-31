@@ -35,3 +35,13 @@ Two things went wrong when connecting Claude through `https://mcp.afrovanguard.o
 - Any verified member can use the Claude connector for their own meetings.
 - Attendance for commitment still needs a second person, the secretariat.
 - If members' records should count without the secretariat, change `$staff` in `MeetingDiary::attend`. That is the decision this ADR protects.
+
+## Amendment: every @afrovanguard.org.ng address (same day)
+
+Direction: "Everyone should qualify with an @afrovanguard account."
+
+`canWrite` is also true for anyone signed in with a confirmed `@afrovanguard.org.ng` address (`LmsAuth::isOrgEmail`, `AV_ORG_DOMAIN`), even if nobody has verified their membership. Two exceptions:
+- an admin has **declined** them, which is still the one state that overrides everything;
+- their account is suspended.
+
+This applies only to posting meetings. It does not make the address a membership again; `MemberVerification` still decides that everywhere else.

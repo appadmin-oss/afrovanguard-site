@@ -108,7 +108,7 @@ final class MeetingDiary
     /* ── Who may post ─────────────────────────────────────────────────────── */
 
     /**
-     * Any verified member of the organisation may post a meeting they held (ADR 0167): they file it,
+     * Anyone with a confirmed @afrovanguard.org.ng address, and any verified member, may post a meeting they held (ADR 0167): they file it,
      * record who came and add follow-ups to it. Only the secretariat and admins (canPost) read every
      * meeting, work on meetings others posted, and make attendance count toward commitment.
      */
@@ -116,7 +116,10 @@ final class MeetingDiary
     {
         if (self::canPost($u)) return true;
         if (!$u || (int) ($u['id'] ?? 0) <= 0 || (string) ($u['status'] ?? 'active') !== 'active') return false;
-        return (int) ($u['email_verified'] ?? 0) === 1 && class_exists('LmsAuth') && LmsAuth::isOrgMember($u);
+        if ((int) ($u['email_verified'] ?? 0) !== 1 || !class_exists('LmsAuth')) return false;
+        /* Anyone with a confirmed organisation address (@afrovanguard.org.ng) qualifies, unless an admin declined them (ADR 0167). */
+        if (LmsAuth::isOrgEmail((string) ($u['email'] ?? ''))) return !(class_exists('MemberVerification') && MemberVerification::isDeclined((int) $u['id']));
+        return LmsAuth::isOrgMember($u);
     }
 
     /** May $u work on diary $d: the secretariat on any, a member on the ones they posted. */
@@ -140,7 +143,7 @@ final class MeetingDiary
 
     private static function refuse(): array
     {
-        return ['ok' => false, 'error' => 'Only verified members of Afrovanguard can post meeting diaries. Confirm your email and ask the secretariat to verify your membership.', 'status' => 403];
+        return ['ok' => false, 'error' => 'Only Afrovanguard members can post meeting diaries: sign in with your @afrovanguard.org.ng address, or ask an admin to verify your membership.', 'status' => 403];
     }
 
     /* ── Posting a meeting ────────────────────────────────────────────────── */

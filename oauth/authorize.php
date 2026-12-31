@@ -84,7 +84,7 @@ render_nav('');
       <li>read <?= $canPost ? 'every meeting' : 'the meetings you posted or attended' ?> and their open action items.</li>
     </ul>
     <?php if (!$canWrite): ?>
-    <p class="oa-note">You can connect and read the meetings you attended. Posting needs a verified membership: confirm your email, and ask the secretariat to verify you.</p>
+    <p class="oa-note">You can connect and read the meetings you attended. Posting needs an @afrovanguard.org.ng address with a confirmed email, or a membership an admin has verified.</p>
     <?php elseif (!$canPost): ?>
     <p class="oa-note">Attendance you record is kept, and counts toward commitment once the secretariat records it too.</p>
     <?php endif; ?>

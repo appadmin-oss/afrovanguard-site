@@ -4229,3 +4229,4 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - reading own meeting, one-by-one and in lists;
   - the page instead of the redirect.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+- **Amendment (any @afrovanguard.org.ng address may post):** meetingdiary passes with 123 assertions. A test proves that a new org address, not a verified member, may post; an unconfirmed one may not; a declined one may not. Each guard was broken in turn and a test failed each time. HawkScan was not run (HAWK_API_KEY unset).

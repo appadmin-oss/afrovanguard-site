@@ -38,6 +38,8 @@ $twinB = $mk("Twin Name $sfx", "twin2.$sfx@example.org");
 $roster = $mk("Roster Absent $sfx", "roster.$sfx@example.org");
 $unv   = $mk("Unverified $sfx", "unv.$sfx@example.org", 'member', 0);
 $guest = $mk("Public Signup $sfx", "guest.$sfx@example.org", 'learner');
+$staffer = $mk("Org Address $sfx", "staff.$sfx@afrovanguard.org.ng", 'learner');
+$staffUnc = $mk("Org Unconfirmed $sfx", "staffu.$sfx@afrovanguard.org.ng", 'learner', 0);
 $giveRole((int) $sec['id'], 'Secretariat');
 $giveRole((int) $sec2['id'], 'Secretariat');
 $giveRole((int) $roster['id'], 'Management meeting');
@@ -49,8 +51,16 @@ ck('meetdiary: an account admin may post', MeetingDiary::canPost($boss));
 ck('meetdiary: a suspended secretariat member may not', !MeetingDiary::canPost(['status' => 'suspended'] + $sec));
 /* ADR 0167: any verified member may post their own meeting; unverified and public accounts may not. */
 ck('meetdiary: a verified member may write, an unverified or public account may not', MeetingDiary::canWrite($plain) && !MeetingDiary::canWrite($unv) && !MeetingDiary::canWrite($guest) && !MeetingDiary::canWrite(['status' => 'suspended'] + $plain));
+/* A new org address made after the one-time grandfathering: not a verified member, yet may post. */
+MemberVerification::state((int) $staffer['id']);
+$pdo->prepare("UPDATE member_profiles SET verified_state = '' WHERE user_id IN (?, ?)")->execute([(int) $staffer['id'], (int) $staffUnc['id']]);
+MemberVerification::forget();
+ck('meetdiary: the new org address is not a verified member', !LmsAuth::isOrgMember($staffer));
+ck('meetdiary: any confirmed @afrovanguard.org.ng address may write, even unverified; an unconfirmed one may not', MeetingDiary::canWrite($staffer) && !MeetingDiary::canWrite($staffUnc));
+MemberVerification::decline((int) $staffer['id'], 'Left in 2025', 'test');
+ck('meetdiary: an org address an admin declined may not', !MeetingDiary::canWrite($staffer));
 $r = MeetingDiary::post($unv, ['title' => 'X', 'date' => '2025-05-06', 'summary' => 'Y']);
-ck('meetdiary: post refuses an unverified account with 403 and says how to qualify', !$r['ok'] && ($r['status'] ?? 0) === 403 && str_contains($r['error'], 'verif'));
+ck('meetdiary: post refuses an unverified account with 403 and says how to qualify', !$r['ok'] && ($r['status'] ?? 0) === 403 && str_contains($r['error'], '@afrovanguard.org.ng'));
 ck('meetdiary: search and attend refuse a public account too', !MeetingDiary::search($guest, 'Ada')['ok'] && !MeetingDiary::attend($guest, 1, [['name' => 'x']])['ok']);
 
 /* ── Validation ── */
@@ -231,7 +241,7 @@ ck('mcp: a notification gets no answer', McpServer::handle(['jsonrpc' => '2.0', 
 $names = array_column(McpServer::handle(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $sec)['result']['tools'], 'name');
 ck('mcp: the seven tools are listed, posting first', $names === ['create_diary', 'record_attendance', 'find_member', 'list_meetings', 'get_meeting', 'open_action_items', 'add_to_meeting']);   /* ADR 0139 */
 $c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'create_diary', 'arguments' => ['title' => 'T', 'date' => '2025-05-06', 'summary' => 'S']]], $unv);
-ck('mcp: an unverified account\'s create_diary is a tool error saying why', $c['result']['isError'] === true && str_contains($c['result']['content'][0]['text'], 'verif'));
+ck('mcp: an unverified account\'s create_diary is a tool error saying why', $c['result']['isError'] === true && str_contains($c['result']['content'][0]['text'], 'member'));
 $c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/call', 'params' => ['name' => 'create_diary', 'arguments' => ['title' => "Via MCP $sfx", 'date' => '2025-05-07', 'summary' => 'S']]], ['oauth_client' => 'Claude'] + $sec);
 ck('mcp: create_diary posts as the token\'s member, recording the connector', $c['result']['isError'] === false && ($d = MeetingDiary::get((int) $c['result']['structuredContent']['id'])) && $d['via'] === 'mcp' && (int) $d['poster_id'] === (int) $sec['id']);
 $c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 5, 'method' => 'tools/call', 'params' => ['name' => 'find_member', 'arguments' => ['query' => "Ada Unique $sfx"]]], $sec);
