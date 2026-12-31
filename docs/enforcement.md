@@ -4189,3 +4189,25 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the management-only listing.
 - **Not fixed here:** profileadmin fails 3 assertions about two-person profile removal. It fails the same way without this change.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## WhatsApp for People-page members with no account (ADR 0166)
+
+- **What changed:**
+  - `EngageContacts` sends the daily affirmation and a birthday greeting to active People-page records that have a readable phone number and no account, one per number.
+  - The send runs after the members, within the same limits and budget.
+  - Every message carries a signed stop link. Stopping only happens on POST and is kept by number (migration 0083).
+  - The reach count in the Studio includes these contacts.
+- **Proof:** engagecontacts passes with 17 assertions; engage (561), engagewadelivery, engagetemplates, engagesmart, engageaudit, engagelevels and membersetup also pass. Each guard was broken in turn and a test failed each time:
+  - the account-number exclusion;
+  - the stopped-number exclusion;
+  - one per number;
+  - active only;
+  - the signature check;
+  - the 06:30 start;
+  - the stop link in the message;
+  - POST-only stopping.
+- **Covered twice:** three guards are each backed by another check, so breaking one alone fails no test:
+  - the account-email skip, which the account-number exclusion also covers;
+  - the "already sent" check, which the retry check also covers;
+  - the loop's budget break, which a budget check on each send also covers.
+- **HawkScan:** not run (HAWK_API_KEY unset).

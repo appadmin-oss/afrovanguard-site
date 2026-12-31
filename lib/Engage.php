@@ -273,7 +273,7 @@ final class Engage
     public static function waReach(): array
     {
         self::ensure();
-        $out = ['members' => 0, 'reachable' => 0, 'reached_30d' => 0, 'no_phone' => 0, 'unreadable' => 0, 'from_people' => 0, 'turned_off' => 0, 'paused' => 0];
+        $out = ['members' => 0, 'reachable' => 0, 'reached_30d' => 0, 'no_phone' => 0, 'unreadable' => 0, 'from_people' => 0, 'turned_off' => 0, 'paused' => 0, 'contacts' => 0, 'contacts_stopped' => 0];
         $pdo = Database::pdo();
         $prof = $pdo->prepare('SELECT phone FROM member_profiles WHERE user_id = ?');
         $today = self::hqToday();
@@ -296,6 +296,8 @@ final class Engage
         $st = $pdo->prepare("SELECT COUNT(DISTINCT user_id) FROM engage_sends WHERE channel = 'whatsapp' AND ok = 1 AND user_id > 0 AND sent_at >= ?");
         $st->execute([gmdate('Y-m-d H:i:s', self::nowTs() - 30 * 86400)]);
         $out['reached_30d'] = (int) $st->fetchColumn();
+        /* People-page members with no account, reached by EngageContacts (ADR 0166). */
+        if (class_exists('EngageContacts')) { $c = EngageContacts::counts(); $out['contacts'] = $c['contacts']; $out['contacts_stopped'] = $c['stopped']; }
         return $out;
     }
 
@@ -1043,7 +1045,7 @@ final class Engage
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
         $season = (string) (EngageLibrary::season(self::hqToday())['key'] ?? '');
         $seen = []; $n = 0;
-        foreach ($db->query("SELECT id, name, email, late FROM team WHERE active = 1 AND email <> '' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) as $t) {
+        foreach ($db->query("SELECT id, name, email, late, phone FROM team WHERE active = 1 AND email <> '' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) as $t) {
             if ($budget['left'] <= 0) break;
             $email = strtolower(trim((string) $t['email']));
             if (!filter_var($email, FILTER_VALIDATE_EMAIL) || isset($isMember[$email]) || isset($seen[$email])) continue;
@@ -1051,6 +1053,7 @@ final class Engage
             $id = (int) $t['id'];
             $phone = '';
             try { $phoneOf->execute([$email]); $phone = (string) ($phoneOf->fetchColumn() ?: ''); } catch (Throwable $e) {}
+            if (EngageChannels::e164($phone) === null) $phone = (string) ($t['phone'] ?? '');   /* the People record's own number (ADR 0166) */
             $waRow = $log[$id]['whatsapp'] ?? null;
             $wa = $phone !== '' && EngageChannels::e164($phone) !== null && EngageChannels::available('whatsapp') && ($waRow || !EngageGuard::waDailyFull());
             $waDead = $waRow && (int) $waRow['ok'] === 0 && ((string) $waRow['retry_at'] === '' || (int) $waRow['attempts'] >= EngageGuard::maxFor((string) $waRow['code']));
@@ -1541,6 +1544,8 @@ final class Engage
         /* The season's greeting also reaches the team directory's people with no member account (ADR 0129):
            after the members, so they never wait behind the directory. */
         try { $out['season_team'] = self::seasonTeam($hq, $members, $budget); } catch (Throwable $e) { error_log('[engage] season team: ' . $e->getMessage()); }
+        /* WhatsApp for People-page members with no account (ADR 0166): the affirmation and their birthday. */
+        try { if (class_exists('EngageContacts')) $out['contacts'] = EngageContacts::run($hq, $budget); } catch (Throwable $e) { error_log('[engage] contacts: ' . $e->getMessage()); }
         try { $out['gift_report'] = self::giftReport($hq, $budget); } catch (Throwable $e) { error_log('[engage] gift report: ' . $e->getMessage()); }
         if ($digest && $out['digest'] > 0 && $digest['sent_at'] === '') Database::pdo()->prepare('UPDATE engage_digests SET sent_at = ? WHERE id = ?')->execute([self::stamp(), $digest['id']]);
         if ($digest && $digest['status'] === 'approved') {
