@@ -189,13 +189,30 @@ final class AvSettings
             'group' => 'Member messages', 'label' => 'Africa’s Talking sender ID', 'secret' => false, 'type' => 'text',
             'help' => 'An approved sender ID or short code. Blank uses the account’s default.',
         ],
+        'AV_WA_PROVIDER' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp provider', 'secret' => false, 'type' => 'enum', 'default' => 'kapso',
+            'options' => ['kapso', 'meta'],
+            'help' => 'meta: straight to Meta’s WhatsApp Cloud API, with no middleman’s monthly cap or fee; Meta bills each delivered template to the card in Business Manager → Billing. kapso: through Kapso, whose plan counts every message on the number, chats included. Templates and the phone number ID are the same either way.',
+        ],
+        'AV_META_WA_TOKEN' => [
+            'group' => 'Member messages', 'label' => 'Meta access token', 'secret' => true, 'type' => 'text',
+            'help' => 'For provider meta. A permanent System User token from Business Manager → Users → System users, with whatsapp_business_messaging and whatsapp_business_management. Not a 24-hour test token.',
+        ],
+        'AV_META_APP_SECRET' => [
+            'group' => 'Member messages', 'label' => 'Meta app secret', 'secret' => true, 'type' => 'text',
+            'help' => 'For provider meta. From the Meta app’s Settings → Basic. Every delivery report Meta sends is checked against it; reports are refused while it is blank.',
+        ],
+        'AV_META_VERIFY_TOKEN' => [
+            'group' => 'Member messages', 'label' => 'Meta webhook verify token', 'secret' => true, 'type' => 'text',
+            'help' => 'For provider meta. Any long random phrase you choose. Type the same phrase in the Meta app → WhatsApp → Configuration → Webhook, with the callback URL https://afrovanguard.org.ng/integrations/whatsapp.php, then subscribe to “messages”.',
+        ],
         'AV_KAPSO_API_KEY' => [
             'group' => 'Member messages', 'label' => 'Kapso API key', 'secret' => true, 'type' => 'text',
-            'help' => 'WhatsApp through Kapso (kapso.ai). WhatsApp stays off until this and the phone number ID are set.',
+            'help' => 'For provider kapso. WhatsApp stays off until the provider’s key and the phone number ID are set.',
         ],
         'AV_KAPSO_PHONE_NUMBER_ID' => [
             'group' => 'Member messages', 'label' => 'WhatsApp phone number ID', 'secret' => false, 'type' => 'text',
-            'help' => 'The ID of the WhatsApp Business number in Kapso (not the phone number itself).',
+            'help' => 'The ID of the WhatsApp Business number (not the phone number itself): in Meta’s WhatsApp Manager → Phone numbers, or in Kapso.',
         ],
         'AV_WA_TEMPLATE' => [
             'group' => 'Member messages', 'label' => 'WhatsApp template', 'secret' => false, 'type' => 'text', 'ph' => 'av_member_love',
@@ -207,7 +224,7 @@ final class AvSettings
         ],
         'AV_KAPSO_WABA_ID' => [
             'group' => 'Member messages', 'label' => 'WhatsApp Business Account ID', 'secret' => false, 'type' => 'text',
-            'help' => 'The WABA ID shown in Kapso. Needed only for “Create the template” in the Studio, which sends the template to Meta for review.',
+            'help' => 'The WABA ID, from Meta’s WhatsApp Manager or Kapso. Needed for sending templates to Meta for review and reading their status.',
         ],
         'AV_ENGAGE_WA_DAILY' => [
             'group' => 'Member messages', 'label' => 'WhatsApp: people a day', 'secret' => false, 'type' => 'text', 'ph' => '250',
@@ -651,6 +668,7 @@ final class AvSettings
         ['AV_SMS_PROVIDER', ['termii'], ['AV_TERMII_API_KEY', 'AV_TERMII_SENDER_ID'], 'SMS is sent through Termii'],
         ['AV_SMS_PROVIDER', ['africastalking'], ['AV_AT_USERNAME', 'AV_AT_API_KEY'], 'SMS is sent through Africa’s Talking'],
         ['AV_KAPSO_API_KEY', '*', ['AV_KAPSO_PHONE_NUMBER_ID'], 'WhatsApp (Kapso) has a key'],
+        ['AV_WA_PROVIDER', ['meta'], ['AV_META_WA_TOKEN', 'AV_KAPSO_PHONE_NUMBER_ID', 'AV_META_APP_SECRET', 'AV_META_VERIFY_TOKEN'], 'WhatsApp goes straight to Meta'],
         ['AV_ENGAGE_DELIVERY', ['worker'], ['AV_WORKER_SECRET'], 'Member messages are delivered by the worker'],
         ['AV_FORMGUARD_TURNSTILE', ['required'], ['AV_TURNSTILE_SITEKEY', 'AV_TURNSTILE_SECRET'], 'Forms require the Turnstile check'],
         ['AV_TURNSTILE_SITEKEY', '*', ['AV_TURNSTILE_SECRET'], 'The Turnstile site key is set'],

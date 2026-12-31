@@ -12,7 +12,7 @@
  *   sms       Termii (built for Nigeria: DND and generic routes) and Africa's
  *             Talking. With both keys set, "auto" tries Termii and falls over
  *             to Africa's Talking when Termii refuses or cannot be reached.
- *   whatsapp  Kapso (Meta's message format under Kapso's key), with one
+ *   whatsapp  Meta's Cloud API directly, or Kapso (Meta's format under Kapso's key; ADR 0170), with one
  *             approved template, as CACENTRE's finance notices do.
  *
  * SMS and WhatsApp are OFF until their keys are set in the Studio (System →
@@ -33,6 +33,7 @@ final class EngageChannels
     public const TERMII_BASE = 'https://v3.api.termii.com';
     public const AT_BASE = 'https://api.africastalking.com/version1';
     public const KAPSO_BASE = 'https://api.kapso.ai/meta/whatsapp';
+    public const WA_SETUP_FIRST = 'Set the WhatsApp provider’s key (a Meta access token, or a Kapso API key) and the WhatsApp Business Account ID in System → Member messages first.';
 
     /** An SMS longer than three segments costs three times as much to say less: cut it, keep the link. */
     public const SMS_MAX = 459;
@@ -62,9 +63,38 @@ final class EngageChannels
         return $out;
     }
 
+    /* ── WhatsApp: through Kapso, or straight to Meta's Cloud API (ADR 0170) ── */
+
+    public const META_GRAPH = 'https://graph.facebook.com';
+
+    /** 'meta' when WhatsApp goes straight to Meta's Cloud API, otherwise 'kapso'. */
+    public static function waProvider(): string
+    {
+        return strtolower(self::cfg('AV_WA_PROVIDER', 'kapso')) === 'meta' ? 'meta' : 'kapso';
+    }
+
+    /** Where Meta's message format is sent: Meta itself, or Kapso's copy of it. */
+    private static function waBase(): string
+    {
+        return self::waProvider() === 'meta'
+            ? rtrim(self::cfg('AV_META_GRAPH_URL', self::META_GRAPH), '/')
+            : rtrim(self::cfg('AV_KAPSO_URL', self::KAPSO_BASE), '/');
+    }
+
+    /** The key, as each provider wants it: Meta a Bearer token (a System User's), Kapso an X-API-Key. */
+    private static function waAuth(): string
+    {
+        return self::waProvider() === 'meta' ? 'Authorization: Bearer ' . self::cfg('AV_META_WA_TOKEN') : 'X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY');
+    }
+
+    private static function waKeySet(): bool
+    {
+        return self::cfg(self::waProvider() === 'meta' ? 'AV_META_WA_TOKEN' : 'AV_KAPSO_API_KEY') !== '';
+    }
+
     public static function whatsappReady(): bool
     {
-        return self::cfg('AV_KAPSO_API_KEY') !== '' && self::cfg('AV_KAPSO_PHONE_NUMBER_ID') !== '';
+        return self::waKeySet() && self::cfg('AV_KAPSO_PHONE_NUMBER_ID') !== '';
     }
 
     public static function available(string $channel): bool
@@ -88,14 +118,14 @@ final class EngageChannels
             ['channel' => 'sms', 'ready' => (bool) $sms, 'detail' => $sms ? 'Through ' . implode(', then ', array_map([self::class, 'providerName'], $sms)) . '.'
                 : 'Off: set a Termii key and sender ID, or an Africa’s Talking username and key, in System → Member messages.'],
             ['channel' => 'whatsapp', 'ready' => self::whatsappReady(), 'detail' => self::whatsappReady()
-                ? 'Through Kapso, template “' . self::waTemplateName() . '”.'
-                : 'Off: set a Kapso API key and WhatsApp phone number ID in System → Member messages, and get the template approved.'],
+                ? 'Through ' . self::providerName(self::waProvider()) . ', template “' . self::waTemplateName() . '”.'
+                : 'Off: set the WhatsApp provider’s key (a Meta access token, or a Kapso API key) and the WhatsApp phone number ID in System → Member messages, and get the template approved.'],
         ];
     }
 
     public static function providerName(string $p): string
     {
-        return ['termii' => 'Termii', 'africastalking' => 'Africa’s Talking', 'kapso' => 'Kapso'][$p] ?? $p;
+        return ['termii' => 'Termii', 'africastalking' => 'Africa’s Talking', 'kapso' => 'Kapso', 'meta' => 'Meta (WhatsApp Cloud API)'][$p] ?? $p;
     }
 
     /* ── Phone numbers ───────────────────────────────────────────────── */
@@ -349,9 +379,9 @@ final class EngageChannels
     public static function submitTemplate(string $name, string $category, string $text, array $samples, array $buttons = []): array
     {
         $waba = self::cfg('AV_KAPSO_WABA_ID');
-        if (self::cfg('AV_KAPSO_API_KEY') === '' || $waba === '') return ['ok' => false, 'error' => 'Set the Kapso API key and the WhatsApp Business Account ID in System → Member messages first.', 'status' => ''];
+        if (!self::waKeySet() || $waba === '') return ['ok' => false, 'error' => self::WA_SETUP_FIRST, 'status' => ''];
         if (!preg_match('/^[a-z0-9_]{1,512}$/', $name)) return ['ok' => false, 'error' => 'A template name may only hold lower-case letters, digits and _.', 'status' => ''];
-        $base = rtrim(self::cfg('AV_KAPSO_URL', self::KAPSO_BASE), '/');
+        $base = self::waBase();
         $body = ['type' => 'BODY', 'text' => $text];
         if ($samples) $body['example'] = ['body_text' => [array_values($samples)]];
         $json = json_encode([
@@ -359,7 +389,7 @@ final class EngageChannels
             'category' => in_array($category, ['MARKETING', 'UTILITY'], true) ? $category : 'MARKETING', 'allow_category_change' => true,
             'components' => $buttons ? [$body, ['type' => 'BUTTONS', 'buttons' => array_values($buttons)]] : [$body],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $r = self::http('POST', sprintf('%s/%s/%s/message_templates', $base, 'v24.0', rawurlencode($waba)), ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Content-Type: application/json', 'Accept: application/json'], (string) $json);
+        $r = self::http('POST', sprintf('%s/%s/%s/message_templates', $base, 'v24.0', rawurlencode($waba)), [self::waAuth(), 'Content-Type: application/json', 'Accept: application/json'], (string) $json);
         $j = json_decode($r['body'], true) ?: [];
         if ($r['status'] >= 200 && $r['status'] < 300) return ['ok' => true, 'error' => '', 'status' => (string) ($j['status'] ?? 'PENDING')];
         $err = $j['error'] ?? null;
@@ -374,13 +404,13 @@ final class EngageChannels
     public static function templateStatuses(): array
     {
         $waba = self::cfg('AV_KAPSO_WABA_ID');
-        if (self::cfg('AV_KAPSO_API_KEY') === '' || $waba === '') return ['ok' => false, 'error' => 'Set the Kapso API key and the WhatsApp Business Account ID in System → Member messages first.', 'list' => []];
-        $base = rtrim(self::cfg('AV_KAPSO_URL', self::KAPSO_BASE), '/');
+        if (!self::waKeySet() || $waba === '') return ['ok' => false, 'error' => self::WA_SETUP_FIRST, 'list' => []];
+        $base = self::waBase();
         /* Kapso lists at most 100 a page (limit 250 was refused); follow the cursor. */
         $out = []; $after = '';
         for ($page = 0; $page < 10; $page++) {
             $url = sprintf('%s/%s/%s/message_templates?fields=name,status,rejected_reason,language&limit=100', $base, 'v24.0', rawurlencode($waba)) . ($after !== '' ? '&after=' . rawurlencode($after) : '');
-            $r = self::http('GET', $url, ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Accept: application/json'], '');
+            $r = self::http('GET', $url, [self::waAuth(), 'Accept: application/json'], '');
             $j = json_decode($r['body'], true) ?: [];
             if ($r['status'] < 200 || $r['status'] >= 300) {
                 $err = $j['error'] ?? null;
@@ -436,9 +466,10 @@ final class EngageChannels
     private static function whatsapp(array $m): array
     {
         $to = self::e164((string) ($m['phone'] ?? ''));
-        if ($to === null) return self::no('kapso', 'No usable phone number.');
-        if (!self::whatsappReady()) return self::no('kapso', 'WhatsApp is not set up.');
-        $base = rtrim(self::cfg('AV_KAPSO_URL', self::KAPSO_BASE), '/');
+        $pv = self::waProvider();
+        if ($to === null) return self::no($pv, 'No usable phone number.');
+        if (!self::whatsappReady()) return self::no($pv, 'WhatsApp is not set up.');
+        $base = self::waBase();
         $url = sprintf('%s/%s/%s/messages', $base, 'v24.0', rawurlencode(self::cfg('AV_KAPSO_PHONE_NUMBER_ID')));
         $bp = self::waButtonParts($m);
         $body = json_encode([
@@ -459,14 +490,14 @@ final class EngageChannels
                 ]]],
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $r = self::http('POST', $url, ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Content-Type: application/json', 'Accept: application/json'], (string) $body);
+        $r = self::http('POST', $url, [self::waAuth(), 'Content-Type: application/json', 'Accept: application/json'], (string) $body);
         $j = json_decode($r['body'], true) ?: [];
-        if ($r['status'] >= 200 && $r['status'] < 300) return self::yes('kapso', (string) ($j['messages'][0]['id'] ?? ''));
+        if ($r['status'] >= 200 && $r['status'] < 300) return self::yes($pv, (string) ($j['messages'][0]['id'] ?? ''));
         $err = $j['error'] ?? null;
         $why = (string) (is_array($err) ? ($err['message'] ?? '') : (is_string($err) ? $err : ($j['message'] ?? '')));
         $code = is_array($err) && isset($err['code']) ? (string) $err['code'] : ($r['status'] === 429 ? '429' : '');
         if ($r['status'] === 429 && $code !== '131056' && $code !== '131049') $code = '429';
-        return self::no('kapso', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ' ' . mb_substr($why, 0, 200) : '')), $code);
+        return self::no($pv, $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ' ' . mb_substr($why, 0, 200) : '')), $code);
     }
 
     /* ── Did it arrive? (ADR 0164) ────────────────────────────────────
@@ -496,7 +527,7 @@ final class EngageChannels
         '130472' => 'Meta left this member out of the message as part of a Meta experiment.',
         '131053' => 'Media in the message could not be uploaded.',
         '368' => 'The account is temporarily blocked for a policy breach.',
-        '190' => 'The access token behind the Kapso connection has expired. Reconnect the number in Kapso.',
+        '190' => 'The WhatsApp access token has expired or was revoked. Make a new one (Meta: a System User token; Kapso: reconnect the number) and save it in System → Member messages.',
     ];
 
     public static function waCodeMeaning(string $code): string
@@ -518,6 +549,7 @@ final class EngageChannels
         $out = ['ok' => false, 'status' => '', 'code' => '', 'reason' => '', 'meaning' => '', 'to' => '', 'at' => '', 'error' => ''];
         if ($wamid === '' || strlen($wamid) > 200) return ['error' => 'No message id to check.'] + $out;
         if (!self::whatsappReady()) return ['error' => 'WhatsApp is not set up.'] + $out;
+        if (self::waProvider() === 'meta') return WhatsAppWebhook::delivery($wamid) + $out;
         $r = self::http('GET', rtrim(self::cfg('AV_KAPSO_PLATFORM_URL', self::KAPSO_PLATFORM), '/') . '/whatsapp/messages/' . rawurlencode($wamid),
             ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Accept: application/json'], '');
         if ($r['status'] === 404) return ['error' => 'Kapso has no record of that message yet. Wait a few seconds and check again.'] + $out;
@@ -531,6 +563,7 @@ final class EngageChannels
     public static function waFailures(int $limit = 20): array
     {
         if (!self::whatsappReady()) return ['ok' => false, 'items' => [], 'error' => 'WhatsApp is not set up.'];
+        if (self::waProvider() === 'meta') return WhatsAppWebhook::failures($limit);
         $q = http_build_query(['phone_number_id' => self::cfg('AV_KAPSO_PHONE_NUMBER_ID'), 'direction' => 'outbound', 'status' => 'failed', 'limit' => max(1, min(100, $limit))]);
         $r = self::http('GET', rtrim(self::cfg('AV_KAPSO_PLATFORM_URL', self::KAPSO_PLATFORM), '/') . '/whatsapp/messages?' . $q,
             ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Accept: application/json'], '');
@@ -551,6 +584,7 @@ final class EngageChannels
     {
         $out = ['ok' => false, 'error' => '', 'since' => gmdate('Y-m-01'), 'total' => 0, 'complete' => false, 'direction' => [], 'status' => [], 'kind' => [], 'day' => [], 'top_to' => []];
         if (!self::whatsappReady()) return ['error' => 'WhatsApp is not set up.'] + $out;
+        if (self::waProvider() === 'meta') return WhatsAppWebhook::usage() + $out;
         $since = strtotime($out['since'] . ' 00:00:00 UTC');
         $base = rtrim(self::cfg('AV_KAPSO_PLATFORM_URL', self::KAPSO_PLATFORM), '/') . '/whatsapp/messages?';
         $after = ''; $to = [];

@@ -437,6 +437,7 @@ require_once __DIR__ . '/SupportPerson.php';     // somebody a member chooses is
 require_once __DIR__ . '/Nudges.php';           // reminders: sent once, bell and email, a daily staff list
 require_once __DIR__ . '/EngageChannels.php';  // member messages: portal, email, SMS (Termii, Africa's Talking), WhatsApp (Kapso)
 require_once __DIR__ . '/EngageContacts.php';  // WhatsApp for People-page members with no account (ADR 0166)
+require_once __DIR__ . '/WhatsAppWebhook.php';  // Meta's WhatsApp delivery reports, when WhatsApp goes straight to Meta (ADR 0170)
 require_once __DIR__ . '/StaffContacts.php';   // who staff alerts reach: Studio Super Admins by email, the NGV mailboxes
 require_once __DIR__ . '/EngageLibrary.php';   // member messages: the words, seasons and ethos-tagged declarations
 require_once __DIR__ . '/EngageLevels.php';    // member messages: engagement levels from signals and activity

@@ -4249,3 +4249,12 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - engage (570), mailer (14), settings (172), engagetemplates (55).
   Breaking the reserve check, the allowance note, the month filter and the not-set-up guard each made tests fail.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## WhatsApp straight to Meta (ADR 0170)
+
+- **What changed:**
+  - `AV_WA_PROVIDER=meta` sends through `graph.facebook.com` with a System User token.
+  - New `integrations/whatsapp.php` takes Meta's delivery reports, signed with the app secret, into `wa_events` (migration 0084).
+  - The Studio's delivery, failures and usage checks read that record under `meta`. No new staff action.
+- **Proof:** whatsappmeta (27) passes. It covers both providers' addresses and keys; no call without a token; the handshake refusals (wrong token, unset token, unsafe challenge); the report refusals (unsigned, wrong key, altered body, no secret, another number); masking; delivery, failures and usage. Breaking each of the 8 guards (signature, secret, number filter, unset verify token, challenge, auth header, readiness, masking) made tests fail. These also pass: engagewadelivery (33), engagetemplates (55), engage (570), settings (172), appsscriptmail (99), migrate (37).
+- **HawkScan:** not run (HAWK_API_KEY unset).

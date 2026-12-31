@@ -177,3 +177,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0167](0167-members-post-their-own-meetings.md) | Any verified member posts their own meetings through the connector (attendance they record counts once the secretariat records it); the consent page returns to Claude with a page, since the site's CSP form-action blocked the redirect | Accepted |
 | [0168](0168-meta-template-already-exists.md) | A template Meta already has in English is recorded with Meta's own decision, not as "Not sent" | Accepted |
 | [0169](0169-member-mail-through-apps-script.md) | Member messages may go by Apps Script above a reserve kept for sign-in codes; the Studio shows what Kapso counted this month | Accepted |
+| [0170](0170-whatsapp-straight-to-meta.md) | WhatsApp can go straight to Meta's Cloud API (a setting, `AV_WA_PROVIDER=meta`), with a signed webhook keeping delivery reports so the Studio's checks still work | Accepted |
