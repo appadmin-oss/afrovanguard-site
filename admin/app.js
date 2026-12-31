@@ -4592,8 +4592,8 @@
         + '</tbody></table></div>';
       $('#engTest').hidden = !d.can_test;
       var m = d.measures || {};
-      $('#engMeasures').innerHTML = (m.sends || []).length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Messages sent in the last 30 days"><thead><tr><th scope="col">Message</th><th scope="col">Channel</th><th scope="col" class="num">Sent</th><th scope="col" class="num">Failed</th></tr></thead><tbody>'
-        + m.sends.map(function (s) { return '<tr><td>' + escapeHtml({ affirm: 'Affirmation', digest: 'Digest', onboard: 'Welcome series', bcast: 'Broadcast', winback: 'We miss you' }[s.kind] || s.kind) + '</td><td>' + escapeHtml(s.channel) + '</td><td class="num">' + (s.sent | 0) + '</td><td class="num">' + (s.failed | 0) + '</td></tr>'; }).join('')
+      $('#engMeasures').innerHTML = (m.sends || []).length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Messages sent in the last 30 days"><thead><tr><th scope="col">Message</th><th scope="col">Channel</th><th scope="col" class="num">Sent</th><th scope="col" class="num">Failed</th><th scope="col">Commonest reason</th></tr></thead><tbody>'
+        + m.sends.map(function (s) { return '<tr><td>' + escapeHtml({ affirm: 'Affirmation', digest: 'Digest', onboard: 'Welcome series', bcast: 'Broadcast', winback: 'We miss you' }[s.kind] || s.kind) + '</td><td>' + escapeHtml(s.channel) + '</td><td class="num">' + (s.sent | 0) + '</td><td class="num">' + (s.failed | 0) + '</td><td class="tiny">' + escapeHtml(s.failed ? (s.why || 'No reason recorded') : '') + '</td></tr>'; }).join('')
         + '</tbody></table></div>' + ((m.top_errors || []).length ? '<p class="muted tiny">Most common failures: ' + m.top_errors.map(function (e) { return escapeHtml(e.channel + ': ' + e.error) + ' (' + e.n + ')'; }).join(' · ') + '</p>' : '')
         : emptyHtml('Nothing sent yet.', 'Sends appear here once members choose to receive messages.');
     });

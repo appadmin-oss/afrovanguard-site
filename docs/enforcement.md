@@ -4236,3 +4236,4 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **What changed:** when Meta says it already holds a template in English, "Send all templates to Meta" now records Meta's own status for it instead of showing "Not sent".
 - **Proof:** engagetemplates passes with 55 assertions. Disabling the check makes 2 of them fail.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+- **Amendment (reason column):** the Last 30 days table shows each row's commonest failure reason. engage passes with 565 assertions; blanking the reason makes the test fail. HawkScan was not run (HAWK_API_KEY unset).

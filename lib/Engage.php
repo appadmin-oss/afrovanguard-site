@@ -1578,7 +1578,19 @@ final class Engage
         $by = [];
         $st = $db->prepare('SELECT kind, channel, SUM(ok) AS ok, COUNT(*) AS n FROM engage_sends WHERE sent_at >= ? GROUP BY kind, channel');
         $st->execute([$since . ' 00:00:00']);
-        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $by[] = ['kind' => (string) $r['kind'], 'channel' => (string) $r['channel'], 'sent' => (int) $r['ok'], 'failed' => (int) $r['n'] - (int) $r['ok']];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $by[] = ['kind' => (string) $r['kind'], 'channel' => (string) $r['channel'], 'sent' => (int) $r['ok'], 'failed' => (int) $r['n'] - (int) $r['ok'], 'why' => ''];
+        /* Each row's commonest failure, in words, beside its count (ADR 0168): the reason is where staff look. */
+        $st = $db->prepare('SELECT kind, channel, error, code, COUNT(*) AS n FROM engage_sends WHERE ok = 0 AND sent_at >= ? GROUP BY kind, channel, error, code ORDER BY n DESC');
+        $st->execute([$since . ' 00:00:00']);
+        $why = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $k = $r['kind'] . '|' . $r['channel'];
+            if (isset($why[$k])) continue;
+            $mean = (string) $r['code'] !== '' ? EngageChannels::waCodeMeaning((string) $r['code']) : '';
+            $why[$k] = trim(($r['code'] !== '' ? $r['code'] . ': ' : '') . ($mean !== '' ? $mean . ' (' . mb_substr((string) $r['error'], 0, 120) . ')' : mb_substr((string) $r['error'], 0, 200)));
+        }
+        foreach ($by as &$b) $b['why'] = $why[$b['kind'] . '|' . $b['channel']] ?? '';
+        unset($b);
         $st = $db->prepare('SELECT channel, error, COUNT(*) AS n FROM engage_sends WHERE ok = 0 AND sent_at >= ? GROUP BY channel, error ORDER BY n DESC LIMIT 5');
         $st->execute([$since . ' 00:00:00']);
         return ['days' => $days, 'editions' => $editions, 'reliability' => $days ? round($editions / $days * 100) : 0, 'reserve_days' => $reserveDays,

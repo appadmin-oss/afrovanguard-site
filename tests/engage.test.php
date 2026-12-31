@@ -503,6 +503,18 @@ $db->prepare("DELETE FROM engage_sends WHERE user_id = ? AND kind = 'bcast' AND 
 /* ── Measures ──────────────────────────────────────────────────────── */
 $m = Engage::measures(30);
 ck('engage: measures count editions and sends by kind and channel', $m['editions'] >= 1 && is_array($m['sends']) && $m['sends'] !== []);
+/* ADR 0168: each row carries its commonest failure, with Meta's code in words. */
+$wk = 'wy' . substr($sfx, 0, 6);
+$ins = $db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, provider, error, sent_at, attempts, code) VALUES (?,?,?,?,0,'kapso',?,?,1,?)");
+$now0 = gmdate('Y-m-d H:i:s');
+$ins->execute([$wk, 'a', -1, 'whatsapp', 'HTTP 400 Payment issue', $now0, '131042']);
+$ins->execute([$wk, 'b', -2, 'whatsapp', 'HTTP 400 Payment issue', $now0, '131042']);
+$ins->execute([$wk, 'c', -3, 'whatsapp', 'HTTP 400 other', $now0, '132000']);
+$ins->execute([$wk, 'd', -4, 'email', 'SMTP refused', $now0, '']);
+$rows = array_column(array_map(static fn ($r) => $r + ['k' => $r['kind'] . '|' . $r['channel']], Engage::measures(30)['sends']), null, 'k');
+ck('engage: measures give each row its commonest failure in words, and a plain error where there is no code',
+   str_starts_with($rows[$wk . '|whatsapp']['why'] ?? '', '131042: Billing') && ($rows[$wk . '|email']['why'] ?? '') === 'SMTP refused');
+$db->prepare('DELETE FROM engage_sends WHERE kind = ?')->execute([$wk]);
 
 EngageChannels::$transport = null; Engage::$now = null; Engage::$only = null;
 foreach (['AV_TERMII_API_KEY', 'AV_TERMII_SENDER_ID', 'AV_AT_USERNAME', 'AV_AT_API_KEY', 'AV_SMS_PROVIDER', 'AV_KAPSO_API_KEY', 'AV_KAPSO_PHONE_NUMBER_ID', 'AV_ENGAGE_PUBLISHERS'] as $k) putenv($k);

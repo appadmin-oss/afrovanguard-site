@@ -17,3 +17,7 @@ If Meta says it exists but doesn't list it, the template stays `NOT_SENT` with t
 
 - Pressing the button again fixes the record.
 - If our wording changed after Meta approved the old one, Meta keeps the old wording under that name. A new wording needs a new template name.
+
+## Amendment: the reason beside the count
+
+The Studio's "Last 30 days" table now has a **Commonest reason** column. For each message type and channel it shows the commonest failure, with Meta's code in words where there is one (from `EngageChannels::WA_CODES`). Staff no longer need to find a separate button to see why sends fail.
