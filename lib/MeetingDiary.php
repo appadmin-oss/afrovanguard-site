@@ -14,7 +14,7 @@
  *                 by an exact, unique name. Only somebody who joined BEFORE the
  *                 meeting started (on_time) is counted as having attended; a late
  *                 arrival is on the record but not counted.
- *   search()      find members by name or email, for the poster to check a match.
+ *   search()      find members by name (and, for the secretariat, by email) to check a match.
  *
  * Then, per member and per quarter (quarter()):
  *   meetings      management meetings (here) and Circle of Influence group
@@ -107,6 +107,25 @@ final class MeetingDiary
 
     /* ── Who may post ─────────────────────────────────────────────────────── */
 
+    /**
+     * Any verified member of the organisation may post a meeting they held (ADR 0167): they file it,
+     * record who came and add follow-ups to it. Only the secretariat and admins (canPost) read every
+     * meeting, work on meetings others posted, and make attendance count toward commitment.
+     */
+    public static function canWrite(?array $u): bool
+    {
+        if (self::canPost($u)) return true;
+        if (!$u || (int) ($u['id'] ?? 0) <= 0 || (string) ($u['status'] ?? 'active') !== 'active') return false;
+        return (int) ($u['email_verified'] ?? 0) === 1 && class_exists('LmsAuth') && LmsAuth::isOrgMember($u);
+    }
+
+    /** May $u work on diary $d: the secretariat on any, a member on the ones they posted. */
+    public static function canWorkOn(?array $u, ?array $d): bool
+    {
+        if (!$d) return false;
+        return self::canPost($u) || (self::canWrite($u) && (int) $d['poster_id'] === (int) ($u['id'] ?? 0));
+    }
+
     /** An admin (Studio or account role) or a member of the secretariat. */
     public static function canPost(?array $u): bool
     {
@@ -121,7 +140,7 @@ final class MeetingDiary
 
     private static function refuse(): array
     {
-        return ['ok' => false, 'error' => 'Only an admin or a member of the secretariat can post meeting diaries. Ask an admin to give you the "' . self::SECRETARIAT_ROLE . '" role.', 'status' => 403];
+        return ['ok' => false, 'error' => 'Only verified members of Afrovanguard can post meeting diaries. Confirm your email and ask the secretariat to verify your membership.', 'status' => 403];
     }
 
     /* ── Posting a meeting ────────────────────────────────────────────────── */
@@ -133,7 +152,7 @@ final class MeetingDiary
      */
     public static function post(array $u, array $in, string $via = 'api', string $client = ''): array
     {
-        if (!self::canPost($u)) return self::refuse();
+        if (!self::canWrite($u)) return self::refuse();
         self::ensure();
         $title = trim(mb_substr(trim((string) ($in['title'] ?? '')), 0, 160));
         $date = trim((string) ($in['date'] ?? ''));
@@ -212,9 +231,12 @@ final class MeetingDiary
      */
     public static function attend(array $u, int $diaryId, array $attendees): array
     {
-        if (!self::canPost($u)) return self::refuse();
+        if (!self::canWrite($u)) return self::refuse();
         $d = self::get($diaryId);
         if (!$d) return ['ok' => false, 'error' => 'No meeting diary has that id. Create the diary first and use the id it returns.', 'status' => 404];
+        if (!self::canWorkOn($u, $d)) return ['ok' => false, 'error' => 'You can record attendance only for meetings you posted. Ask the secretariat for others.', 'status' => 403];
+        /* A member's record is kept and counts toward commitment once the secretariat records it too (ADR 0167). */
+        $staff = self::canPost($u);
         if (!$attendees) return ['ok' => false, 'error' => 'List at least one attendee.', 'status' => 422];
         if (count($attendees) > self::MAX_ATTENDEES) return ['ok' => false, 'error' => 'At most ' . self::MAX_ATTENDEES . ' attendees at a time.', 'status' => 422];
 
@@ -246,10 +268,11 @@ final class MeetingDiary
             $self = $mid === $me && !AdminRoles::alone($me, 'meetings', 'Recorded their own attendance', 'meeting_diary:' . $diaryId);
             $pdo->prepare('DELETE FROM meeting_diary_attendance WHERE diary_id = ? AND member_id = ?')->execute([$diaryId, $mid]);
             $pdo->prepare('INSERT INTO meeting_diary_attendance (diary_id, member_id, name, email, matched_by, on_time, counted, recorded_by, recorded_at) VALUES (?,?,?,?,?,?,?,?,?)')
-                ->execute([$diaryId, $mid, (string) $member['name'], strtolower((string) $member['email']), $by, $onTime ? 1 : 0, ($onTime && !$self) ? 1 : 0, $me, gmdate('Y-m-d H:i:s')]);
+                ->execute([$diaryId, $mid, (string) $member['name'], strtolower((string) $member['email']), $by, $onTime ? 1 : 0, ($onTime && !$self && $staff) ? 1 : 0, $me, gmdate('Y-m-d H:i:s')]);
             if ($mid !== (int) $d['poster_id']) $j->shareWith((int) $d['poster_id'], (int) $d['entry_id'], (string) $member['email']);
             $matched[] = ['member_id' => $mid, 'name' => (string) $member['name'], 'matched_by' => $by, 'on_time' => $onTime,
-                          'counted' => $onTime && !$self] + ($self ? ['note' => 'You cannot record your own attendance. It is kept, and counts once another admin or secretariat member records it.'] : []);
+                          'counted' => $onTime && !$self && $staff] + ($self ? ['note' => 'You cannot record your own attendance. It is kept, and counts once another admin or secretariat member records it.']
+                            : (!$staff ? ['note' => 'Kept. It counts toward commitment once the secretariat records it too.'] : []));
         }
         self::attendanceTab($d);
         AdminAudit::log('meetings', 'diary_attendance', 'meeting_diary:' . $diaryId,
@@ -306,14 +329,15 @@ final class MeetingDiary
     /** Active members whose name or email contains $q. For posters only: it returns emails. */
     public static function search(array $u, string $q, int $limit = 10): array
     {
-        if (!self::canPost($u)) return self::refuse();
+        if (!self::canWrite($u)) return self::refuse();
+        $emails = self::canPost($u);   /* members find people by name; only the secretariat sees their emails */
         $q = trim($q);
         if (mb_strlen($q) < 2) return ['ok' => false, 'error' => 'Search with at least two letters.', 'status' => 422];
         /* Wildcards typed by the caller are dropped rather than escaped: ESCAPE differs between SQLite and MySQL. */
         $like = '%' . str_replace(['%', '_', '\\'], '', mb_strtolower($q)) . '%';
-        $st = Database::pdo()->prepare("SELECT id, name, email FROM lms_users WHERE status = 'active' AND (LOWER(name) LIKE ? OR LOWER(email) LIKE ?) ORDER BY name LIMIT " . max(1, min(25, $limit)));
-        $st->execute([$like, $like]);
-        return ['ok' => true, 'members' => array_map(static fn($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'email' => strtolower((string) $r['email'])], $st->fetchAll(PDO::FETCH_ASSOC))];
+        $st = Database::pdo()->prepare("SELECT id, name, email FROM lms_users WHERE status = 'active' AND (LOWER(name) LIKE ?" . ($emails ? ' OR LOWER(email) LIKE ?' : '') . ") ORDER BY name LIMIT " . max(1, min(25, $limit)));
+        $st->execute($emails ? [$like, $like] : [$like]);
+        return ['ok' => true, 'members' => array_map(static fn($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name']] + ($emails ? ['email' => strtolower((string) $r['email'])] : []), $st->fetchAll(PDO::FETCH_ASSOC))];
     }
 
     /* ── The Studio's list ────────────────────────────────────────────────── */

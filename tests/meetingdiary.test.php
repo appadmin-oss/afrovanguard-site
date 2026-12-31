@@ -36,6 +36,8 @@ $ada   = $mk("Ada Unique $sfx", "ada.$sfx@example.org");
 $twinA = $mk("Twin Name $sfx", "twin1.$sfx@example.org");
 $twinB = $mk("Twin Name $sfx", "twin2.$sfx@example.org");
 $roster = $mk("Roster Absent $sfx", "roster.$sfx@example.org");
+$unv   = $mk("Unverified $sfx", "unv.$sfx@example.org", 'member', 0);
+$guest = $mk("Public Signup $sfx", "guest.$sfx@example.org", 'learner');
 $giveRole((int) $sec['id'], 'Secretariat');
 $giveRole((int) $sec2['id'], 'Secretariat');
 $giveRole((int) $roster['id'], 'Management meeting');
@@ -45,9 +47,11 @@ ck('meetdiary: a plain member may not post', !MeetingDiary::canPost($plain));
 ck('meetdiary: the Secretariat role may post', MeetingDiary::canPost($sec));
 ck('meetdiary: an account admin may post', MeetingDiary::canPost($boss));
 ck('meetdiary: a suspended secretariat member may not', !MeetingDiary::canPost(['status' => 'suspended'] + $sec));
-$r = MeetingDiary::post($plain, ['title' => 'X', 'date' => '2025-05-06', 'summary' => 'Y']);
-ck('meetdiary: post refuses a plain member with 403 and names the role', !$r['ok'] && ($r['status'] ?? 0) === 403 && str_contains($r['error'], 'Secretariat'));
-ck('meetdiary: search and attend refuse a plain member too', !MeetingDiary::search($plain, 'Ada')['ok'] && !MeetingDiary::attend($plain, 1, [['name' => 'x']])['ok']);
+/* ADR 0167: any verified member may post their own meeting; unverified and public accounts may not. */
+ck('meetdiary: a verified member may write, an unverified or public account may not', MeetingDiary::canWrite($plain) && !MeetingDiary::canWrite($unv) && !MeetingDiary::canWrite($guest) && !MeetingDiary::canWrite(['status' => 'suspended'] + $plain));
+$r = MeetingDiary::post($unv, ['title' => 'X', 'date' => '2025-05-06', 'summary' => 'Y']);
+ck('meetdiary: post refuses an unverified account with 403 and says how to qualify', !$r['ok'] && ($r['status'] ?? 0) === 403 && str_contains($r['error'], 'verif'));
+ck('meetdiary: search and attend refuse a public account too', !MeetingDiary::search($guest, 'Ada')['ok'] && !MeetingDiary::attend($guest, 1, [['name' => 'x']])['ok']);
 
 /* ── Validation ── */
 $base = ['title' => "Management meeting $sfx", 'date' => '2025-05-06', 'start_time' => '10:00', 'summary' => "We met.\n\nWe decided things."];
@@ -226,8 +230,8 @@ ck('mcp: an unknown version gets the newest', McpServer::handle(['jsonrpc' => '2
 ck('mcp: a notification gets no answer', McpServer::handle(['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], $sec) === null);
 $names = array_column(McpServer::handle(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $sec)['result']['tools'], 'name');
 ck('mcp: the seven tools are listed, posting first', $names === ['create_diary', 'record_attendance', 'find_member', 'list_meetings', 'get_meeting', 'open_action_items', 'add_to_meeting']);   /* ADR 0139 */
-$c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'create_diary', 'arguments' => ['title' => 'T', 'date' => '2025-05-06', 'summary' => 'S']]], $plain);
-ck('mcp: a plain member\'s create_diary is a tool error saying why', $c['result']['isError'] === true && str_contains($c['result']['content'][0]['text'], 'secretariat'));
+$c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'create_diary', 'arguments' => ['title' => 'T', 'date' => '2025-05-06', 'summary' => 'S']]], $unv);
+ck('mcp: an unverified account\'s create_diary is a tool error saying why', $c['result']['isError'] === true && str_contains($c['result']['content'][0]['text'], 'verif'));
 $c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/call', 'params' => ['name' => 'create_diary', 'arguments' => ['title' => "Via MCP $sfx", 'date' => '2025-05-07', 'summary' => 'S']]], ['oauth_client' => 'Claude'] + $sec);
 ck('mcp: create_diary posts as the token\'s member, recording the connector', $c['result']['isError'] === false && ($d = MeetingDiary::get((int) $c['result']['structuredContent']['id'])) && $d['via'] === 'mcp' && (int) $d['poster_id'] === (int) $sec['id']);
 $c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 5, 'method' => 'tools/call', 'params' => ['name' => 'find_member', 'arguments' => ['query' => "Ada Unique $sfx"]]], $sec);
@@ -292,3 +296,25 @@ ck('meetdiary: …audited', (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WH
 ck('meetdiary: a member under 500 issues none', MeetingDiary::issueOwn((int) $roster['id'], 'r@x', '2025-07-10')['code'] === 'not_qualified');
 ck('meetdiary: nobody signed in issues none', MeetingDiary::issueOwn(0, '', '2025-07-10')['code'] === 'auth');
 ck('meetdiary: only the quarter that has ended: in June, Q2 is not issuable', MeetingDiary::issueOwn((int) $roster['id'], 'r@x', '2025-06-20')['ok'] === false);
+
+/* ── A member posts their own meeting (ADR 0167) ── */
+$mine = MeetingDiary::post($plain, ['title' => "Member meeting $sfx", 'date' => '2024-01-10', 'summary' => 'We met.']);
+ck('member: a verified member posts their own meeting', $mine['ok'] && $mine['id'] > 0 && (int) MeetingDiary::get((int) $mine['id'])['poster_id'] === (int) $plain['id']);
+$r = MeetingDiary::attend($plain, (int) $mine['id'], [['email' => "ada.$sfx@example.org"]]);
+ck('member: their attendance record is kept but does not count until the secretariat records it', $r['ok'] && $r['matched'] && $r['matched'][0]['counted'] === false
+    && (int) $pdo->query('SELECT counted FROM meeting_diary_attendance WHERE diary_id = ' . (int) $mine['id'] . ' AND member_id = ' . (int) $ada['id'])->fetchColumn() === 0);
+$r = MeetingDiary::attend($sec, (int) $mine['id'], [['email' => "ada.$sfx@example.org"]]);
+ck('member: the secretariat recording it makes it count', $r['ok'] && $r['matched'][0]['counted'] === true);
+ck('member: they may not record attendance on a meeting someone else posted', (MeetingDiary::attend($plain, $did, [['name' => 'x']])['status'] ?? 0) === 403);
+ck('member: nor add to it, but may add to their own', (MeetingFolders::addendum($plain, $did, 'follow_up', 'x')['status'] ?? 0) === 403 && MeetingFolders::addendum($plain, (int) $mine['id'], 'follow_up', 'Sent the slides.')['ok']);
+$other = MeetingDiary::post($sec, ['title' => "Not theirs $sfx", 'date' => '2024-02-10', 'summary' => 'Closed.']);
+ck('member: they read the meeting they posted, and the one they attended, not one they were not at', MeetingFolders::canRead($plain, (int) $mine['id']) && MeetingFolders::canRead($plain, $did) && !MeetingFolders::canRead($plain, (int) $other['id']));
+$ids = array_map(static fn($m) => (int) ($m['id'] ?? 0), MeetingFolders::find($plain, ['query' => "Member meeting $sfx"])['meetings'] ?? MeetingFolders::find($plain, ['query' => "Member meeting $sfx"]));
+ck('member: their own meeting shows in their list of meetings', in_array((int) $mine['id'], $ids, true));
+$f = MeetingDiary::search($plain, "Ada Unique $sfx");
+ck('member: search finds by name without emails, and not by email', $f['ok'] && $f['members'] && !isset($f['members'][0]['email']) && MeetingDiary::search($plain, "ada.$sfx@")['members'] === []);
+$f = MeetingDiary::search($sec, "ada.$sfx@");
+ck('member: the secretariat still searches by email and sees it', $f['ok'] && ($f['members'][0]['email'] ?? '') === "ada.$sfx@example.org");
+$page = (string) file_get_contents(AV_ROOT . '/oauth/authorize.php');
+ck('oauth: the way back to the app is a page, not a redirect a form CSP blocks', substr_count($page, '$back(McpOAuth::redirectWith') === 2 && !preg_match("/header\('Location: ' \. McpOAuth::redirectWith\(\\\$req\['redirect_uri'\], \['code'/", $page) && str_contains($page, 'http-equiv="refresh"'));
+

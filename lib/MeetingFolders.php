@@ -228,10 +228,11 @@ final class MeetingFolders
 
     public static function addendum(array $u, int $diaryId, string $kind, string $text): array
     {
-        if (!MeetingDiary::canPost($u)) return ['ok' => false, 'error' => 'Only an admin or a member of the secretariat can add to a meeting.', 'status' => 403];
+        if (!MeetingDiary::canWrite($u)) return ['ok' => false, 'error' => 'Only verified members of Afrovanguard can add to a meeting.', 'status' => 403];
         self::ensure();
         $d = MeetingDiary::get($diaryId);
         if (!$d) return ['ok' => false, 'error' => 'No meeting diary has that id.', 'status' => 404];
+        if (!MeetingDiary::canWorkOn($u, $d)) return ['ok' => false, 'error' => 'You can add only to meetings you posted. Ask the secretariat for others.', 'status' => 403];
         $kind = strtolower(trim($kind)) === 'correction' ? 'correction' : (in_array(strtolower(trim($kind)), ['follow_up', 'follow-up', 'followup', ''], true) ? 'follow_up' : '');
         if ($kind === '') return ['ok' => false, 'error' => 'Say whether it is a correction or a follow-up.', 'status' => 422];
         $text = trim($text);
@@ -271,14 +272,14 @@ final class MeetingFolders
 
     /* ── Who may read ─────────────────────────────────────────────────────── */
 
-    /** A poster reads every meeting; anyone else, the meetings they were recorded at. */
+    /** The secretariat reads every meeting; anyone else, the ones they posted or were recorded at. */
     public static function canRead(?array $u, int $diaryId): bool
     {
         if (!$u || (int) ($u['id'] ?? 0) <= 0) return false;
         if (MeetingDiary::canPost($u)) return MeetingDiary::get($diaryId) !== null;
         self::ensure();
-        $st = Database::pdo()->prepare('SELECT 1 FROM meeting_diary_attendance WHERE diary_id = ? AND member_id = ? LIMIT 1');
-        $st->execute([$diaryId, (int) $u['id']]);
+        $st = Database::pdo()->prepare('SELECT 1 FROM meeting_diaries d WHERE d.id = ? AND (d.poster_id = ? OR EXISTS (SELECT 1 FROM meeting_diary_attendance a WHERE a.diary_id = d.id AND a.member_id = ?)) LIMIT 1');
+        $st->execute([$diaryId, (int) $u['id'], (int) $u['id']]);
         return (bool) $st->fetchColumn();
     }
 
@@ -289,7 +290,7 @@ final class MeetingFolders
     private static function visibleWhere(?array $u, string $t): array
     {
         if ($u === null || MeetingDiary::canPost($u)) return ['1 = 1', []];
-        return ["EXISTS (SELECT 1 FROM meeting_diary_attendance x WHERE x.diary_id = $t.id AND x.member_id = ?)", [(int) ($u['id'] ?? 0)]];
+        return ["($t.poster_id = ? OR EXISTS (SELECT 1 FROM meeting_diary_attendance x WHERE x.diary_id = $t.id AND x.member_id = ?))", [(int) ($u['id'] ?? 0), (int) ($u['id'] ?? 0)]];
     }
 
     /* ── Folders and finding ──────────────────────────────────────────────── */

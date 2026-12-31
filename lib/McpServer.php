@@ -35,7 +35,7 @@ final class McpServer
         . "setting on_time to false for anyone the notes say joined after the start; 4) for anyone returned as unmatched, use find_member to look them up, confirm with the user, and record them again by email. "
         . "Meetings are filed in folders by type, then year. To answer questions about past meetings, use list_meetings (folders, or a search) and get_meeting; "
         . "for what is still to be done, open_action_items. To fix or add to a meeting already posted, use add_to_meeting: never post the same meeting twice. "
-        . "Only admins and the secretariat can post or add; other members can read the meetings they attended. If a tool says no, tell the user. "
+        . "Any verified member can post their own meetings and record attendance and follow-ups on them; admins and the secretariat can work on every meeting. A member's attendance record counts toward commitment once the secretariat records it too. If a tool says no, tell the user. "
         . "Never invent attendees, decisions, owners or dates that are not in the notes.";
 
     public static function tools(): array
@@ -99,7 +99,7 @@ final class McpServer
             [
                 'name' => 'find_member',
                 'title' => 'Find a member',
-                'description' => 'Search Afrovanguard members by part of a name or email (two letters or more). Use it to find the email of an attendee record_attendance could not match, then confirm the right person with the user before recording them.',
+                'description' => 'Search Afrovanguard members by part of a name (admins and the secretariat: also by email, and see emails; two letters or more). Use it to find the email of an attendee record_attendance could not match, then confirm the right person with the user before recording them.',
                 'inputSchema' => ['type' => 'object', 'properties' => ['query' => $str('Part of a name or an email address.', 120)], 'required' => ['query']],
                 'annotations' => ['title' => 'Find a member', 'readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
             ],
@@ -107,7 +107,7 @@ final class McpServer
                 'name' => 'list_meetings',
                 'title' => 'List or search meetings',
                 'description' => 'With no arguments, returns the folders (meeting types, then years) and how many meetings each holds. With kind and/or year, the meetings in that folder, newest first. '
-                    . 'With query, meetings whose title, summary, decisions, action items, agenda or corrections contain it. Returns each meeting\'s id for get_meeting. Members other than admins and the secretariat see only meetings they attended.',
+                    . 'With query, meetings whose title, summary, decisions, action items, agenda or corrections contain it. Returns each meeting\'s id for get_meeting. Members other than admins and the secretariat see only meetings they posted or attended.',
                 'inputSchema' => ['type' => 'object', 'properties' => [
                     'kind' => ['type' => 'string', 'enum' => array_keys(MeetingFolders::KINDS), 'description' => 'The folder: the type of meeting.'],
                     'year' => $str('The year, e.g. "2027".') + ['pattern' => '^\\d{4}$'],
@@ -135,7 +135,7 @@ final class McpServer
             [
                 'name' => 'add_to_meeting',
                 'title' => 'Add a correction or follow-up',
-                'description' => 'Add a correction or a follow-up to a meeting already posted, instead of posting it again. It is kept with the meeting, on its Diary entry and in its minutes, with who added it and when. Admins and the secretariat only.',
+                'description' => 'Add a correction or a follow-up to a meeting already posted, instead of posting it again. It is kept with the meeting, on its Diary entry and in its minutes, with who added it and when. Admins and the secretariat on any meeting; other members on meetings they posted.',
                 'inputSchema' => ['type' => 'object', 'properties' => [
                     'diary_id' => ['type' => 'integer', 'description' => 'The meeting\'s id.'],
                     'kind' => ['type' => 'string', 'enum' => array_keys(MeetingFolders::ADDENDA), 'description' => 'correction: something in the record was wrong. follow_up: what happened after.'],

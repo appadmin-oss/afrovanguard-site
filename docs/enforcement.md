@@ -4211,3 +4211,21 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the "already sent" check, which the retry check also covers;
   - the loop's budget break, which a budget check on each send also covers.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Members post their own meetings; the connector returns to Claude (ADR 0167)
+
+- **What changed:**
+  - `oauth/authorize.php` hands back to Claude with a page instead of a 302, because the site's CSP `form-action` blocked the redirect after "Allow access".
+  - `MeetingDiary::canWrite` and `canWorkOn` let any verified member post meetings and work on the ones they posted.
+  - Attendance a member records is kept but not counted until the secretariat records it.
+  - Members search by name only, with no emails.
+  - Members read the meetings they posted.
+- **Proof:** meetingdiary passes with 120 assertions; meetingfolders (57), mcphost (34), meetings (42) and cacmeetings (19) also pass. Each guard was broken in turn and a test failed each time:
+  - verified org member;
+  - own-meeting only;
+  - not counted;
+  - no emails;
+  - addendum ownership;
+  - reading own meeting, one-by-one and in lists;
+  - the page instead of the redirect.
+- **HawkScan:** not run (HAWK_API_KEY unset).
