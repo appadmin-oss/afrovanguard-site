@@ -153,11 +153,20 @@ $metaReply = static fn (string $m, string $u, string $b): array => str_contains(
 $r5 = EngageTemplates::submitAllToMeta('tester ' . $sfx);
 $byName = array_column(EngageTemplates::metaList(), null, 'name');
 ck('bulk to Meta: one refused at sending does not stop the rest, and its reason is shown', !$r5['ok'] && $r5['failed'] === 1 && $r5['sent'] === 1 && $byName['av_welcome']['status'] === 'NOT_SENT' && str_contains($byName['av_welcome']['reason'], 'already exists') && $byName['av_feedback']['status'] === 'PENDING');
+/* ADR 0168: Meta already has it in English: take Meta's own decision rather than "Not sent". */
+$pdo->exec("UPDATE engage_meta_templates SET status = 'NOT_SENT' WHERE name IN ('av_circle_seat', 'av_welcome')");
+$metaReply = static fn (string $m, string $u, string $b): array => $m === 'GET'
+    ? ['status' => 200, 'body' => json_encode(['data' => [['name' => 'av_circle_seat', 'status' => 'APPROVED', 'rejected_reason' => 'NONE']]]), 'error' => '']
+    : ['status' => 400, 'body' => '{"error":{"message":"Invalid parameter","error_user_msg":"There is already English content for this template. You can create a new template and try again."}}', 'error' => ''];
+$r6 = EngageTemplates::submitAllToMeta('tester ' . $sfx);
+$byName = array_column(EngageTemplates::metaList(), null, 'name');
+ck('bulk to Meta: a template Meta already has is recorded with Meta\'s decision, not as not sent', $byName['av_circle_seat']['status'] === 'APPROVED' && !isset($r6['errors']['av_circle_seat']));
+ck('bulk to Meta: one Meta says exists but does not list stays not sent, with the reason', $byName['av_welcome']['status'] === 'NOT_SENT' && str_contains($r6['errors']['av_welcome'] ?? '', 'already English'));
 $metaCalls = [];
 $rBad = EngageTemplates::submitAllToMeta('tester ' . $sfx, ['av_bad_' . $sfx => ['name' => 'av_bad_' . $sfx, 'label' => 'x', 'group' => 'x', 'category' => 'MARKETING', 'body' => 'Hi {first}, see you there.', 'samples' => []]]);
 ck('bulk to Meta: refuses to send anything Meta would refuse, and says which', !$rBad['ok'] && $rBad['sent'] === 0 && !$metaCalls && str_contains($rBad['error'], 'av_bad_' . $sfx));
 $audM = (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action IN ('meta.submit_all','meta.status') AND detail LIKE " . $pdo->quote('tester ' . $sfx . '%'))->fetchColumn();
-ck('bulk to Meta: every press is in the audit log', $audM === 7);
+ck('bulk to Meta: every press is in the audit log', $audM === 8);
 /* A host stops a request at about 30 seconds: each request sends what fits in the budget, says how many are left, and the next skips what was tried. */
 $pdo->exec('DELETE FROM engage_meta_templates'); $metaCalls = [];
 $metaReply = static function (string $m, string $u, string $b): array { usleep(30000); return ['status' => 200, 'body' => '{"status":"PENDING"}', 'error' => '']; };

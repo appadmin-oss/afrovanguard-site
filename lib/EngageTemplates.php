@@ -385,7 +385,7 @@ final class EngageTemplates
         if ($bad) return ['ok' => false, 'error' => 'Not sent: Meta would refuse ' . implode(', ', $bad) . '. Fix the wording first.', 'sent' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => [], 'tried' => [], 'left' => 0];
         $prev = [];
         foreach (Database::pdo()->query('SELECT name, body_hash, status FROM engage_meta_templates')->fetchAll(PDO::FETCH_ASSOC) as $r) $prev[$r['name']] = $r;
-        $sent = $skipped = $failed = 0; $errors = []; $tried = []; $left = 0;
+        $sent = $skipped = $failed = 0; $errors = []; $tried = []; $left = 0; $known = null;
         $skip = array_flip(array_map('strval', $skip));
         foreach ($queue as $name => $t) {
             if (isset($skip[$name])) continue;
@@ -396,6 +396,16 @@ final class EngageTemplates
             $r = EngageChannels::submitTemplate($name, $t['category'], $t['body'], $t['samples'], $t['buttons'] ?? []);
             if ($r['ok']) { $sent++; self::metaRecord($name, ['body_hash' => $h, 'status' => strtoupper($r['status'] ?: 'PENDING'), 'reason' => '', 'submitted_at' => Engage::stamp()]); }
             else {
+                /* Meta already holds this name in this language (pressed before, or made in Kapso): take its decision instead of failing (ADR 0168). */
+                if (preg_match('/already .{0,40}content for this template|already exists/i', $r['error'])) {
+                    $known ??= EngageChannels::templateStatuses();
+                    $have = $known['ok'] ? ($known['list'][$name] ?? null) : null;
+                    if ($have && $have['status'] !== '') {
+                        $skipped++;
+                        self::metaRecord($name, ['body_hash' => $h, 'status' => $have['status'], 'reason' => $have['reason'], 'submitted_at' => Engage::stamp()]);
+                        continue;
+                    }
+                }
                 $failed++; $errors[$name] = $r['error'];
                 self::metaRecord($name, ['body_hash' => $h, 'status' => 'NOT_SENT', 'reason' => mb_substr($r['error'], 0, 480), 'submitted_at' => Engage::stamp()]);
                 if (str_contains($r['error'], 'Kapso API key')) { $left = 0; break; }   /* not set up: no point trying the rest */

@@ -4230,3 +4230,9 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the page instead of the redirect.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 - **Amendment (any @afrovanguard.org.ng address may post):** meetingdiary passes with 123 assertions. A test proves that a new org address, not a verified member, may post; an unconfirmed one may not; a declined one may not. Each guard was broken in turn and a test failed each time. HawkScan was not run (HAWK_API_KEY unset).
+
+## A template Meta already has is not a failure (ADR 0168)
+
+- **What changed:** when Meta says it already holds a template in English, "Send all templates to Meta" now records Meta's own status for it instead of showing "Not sent".
+- **Proof:** engagetemplates passes with 55 assertions. Disabling the check makes 2 of them fail.
+- **HawkScan:** not run (HAWK_API_KEY unset).
