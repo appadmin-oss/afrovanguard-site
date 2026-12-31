@@ -110,7 +110,14 @@ final class EngageChannels
         elseif (str_starts_with($d, '00')) $n = substr($d, 2);
         elseif (strlen($d) === 11 && $d[0] === '0') $n = '234' . substr($d, 1);
         elseif (str_starts_with($d, '234') && strlen($d) === 13) $n = $d;
+        elseif (str_starts_with($d, '2340') && strlen($d) === 14) $n = $d;
+        /* The profile form takes these too (MemberSetup::phoneOk), so WhatsApp must (ADR 0165):
+           a Nigerian mobile without its 0, and a foreign number typed with its country code but no +. */
+        elseif (strlen($d) === 10 && preg_match('/^[789]/', $d)) $n = '234' . $d;
+        elseif (strlen($d) >= 11 && strlen($d) <= 15 && !str_starts_with($d, '234')) $n = $d;
         else return null;
+        /* "+234 0803 …": the country code and the local 0 together. */
+        if (strlen($n) === 14 && str_starts_with($n, '2340')) $n = '234' . substr($n, 4);
         if ($n === '' || $n[0] === '0' || strlen($n) < 8 || strlen($n) > 15) return null;
         if (str_starts_with($n, '234') && strlen($n) !== 13) return null;
         return '+' . $n;

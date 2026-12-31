@@ -195,7 +195,7 @@ try {
         // Privacy requests (lib/PrivacyRequests.php): copies, corrections, erasure. Erasing is a Super Admin's (below).
         'privacy_list', 'privacy_open', 'privacy_close', 'privacy_export', 'privacy_erase',
         // A test message costs money and reaches a phone.
-        'engage_test', 'engage_wa_check', 'engage_wa_failures', 'engage_wa_template', 'engage_meta_list', 'engage_meta_submit_all', 'engage_meta_status',
+        'engage_test', 'engage_wa_check', 'engage_wa_failures', 'engage_wa_reach', 'engage_wa_template', 'engage_meta_list', 'engage_meta_submit_all', 'engage_meta_status',
         // Form protection (lib/FormGuard.php): blocking people and releasing held submissions.
         'fg_overview', 'fg_block', 'fg_unblock', 'fg_release', 'fg_discard',
         // Programme sessions (kept on CACENTRE): who served in each.
@@ -1776,6 +1776,13 @@ try {
             $r = EngageChannels::waDelivery((string) ($body['id'] ?? ''));
             AdminAudit::log('engage', 'wa_check', 'whatsapp', $r['ok'] ? ($r['status'] . ($r['code'] !== '' ? ' ' . $r['code'] : '')) : ('not checked: ' . $r['error']));
             json_out($r);
+        }
+        /* How many members WhatsApp can reach, and why not the rest (ADR 0165). Counts only. */
+        case 'engage_wa_reach': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::waReach();
+            AdminAudit::log('engage', 'wa_reach', 'whatsapp', $r['reachable'] . ' of ' . $r['members'] . ' reachable');
+            json_out(['ok' => true, 'ready' => EngageChannels::whatsappReady()] + $r);
         }
         /* The WhatsApp messages Meta refused to deliver, from Kapso's record, with what each code means. */
         case 'engage_wa_failures': {

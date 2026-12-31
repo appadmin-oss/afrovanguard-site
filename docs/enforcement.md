@@ -4173,3 +4173,19 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the management-only listing;
   - the audit log.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## WhatsApp reaches every member with a number (ADR 0165)
+
+- **What changed:**
+  - WhatsApp now reads every phone format the profile form accepts.
+  - It falls back to the number on the member's People record.
+  - A new Studio count, "Show who WhatsApp can reach", is management-only, POST and audited, and returns counts only.
+- **Proof:** engagewadelivery passes with 28 assertions; engage (545), engagetemplates, engagesmart, engageaudit, engagelevels and membersetup also pass. Each change was broken in turn and a test failed each time:
+  - the "+234 0" fix;
+  - the Nigerian number without its 0;
+  - the foreign-number bound;
+  - the People fallback;
+  - the unreadable count;
+  - the management-only listing.
+- **Not fixed here:** profileadmin fails 3 assertions about two-person profile removal. It fails the same way without this change.
+- **HawkScan:** not run (HAWK_API_KEY unset).

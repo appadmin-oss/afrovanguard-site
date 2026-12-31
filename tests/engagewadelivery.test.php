@@ -74,3 +74,37 @@ ck('studio: the WhatsApp test hands back the message id so delivery can be check
 $js = (string) file_get_contents(AV_ROOT . '/admin/app.js');
 ck('studio: the test checks delivery, and the button lists failures', str_contains($js, "post('engage_wa_check'") && str_contains($js, "post('engage_wa_failures'")
    && str_contains((string) file_get_contents(AV_ROOT . '/admin/index.php'), 'Show failed WhatsApp messages'));
+
+/* ── ADR 0165: numbers the profile form accepts, WhatsApp reads too ────── */
+ck('format: "+234 0803…" (country code and local 0) is read', EngageChannels::e164('+234 0803 123 4567') === '+2348031234567' && EngageChannels::e164('2340803 123 4567') === '+2348031234567');
+ck('format: a Nigerian mobile without its 0 is read', EngageChannels::e164('803 123 4567') === '+2348031234567');
+ck('format: a foreign number with country code but no + is read', EngageChannels::e164('44 7700 900123') === '+447700900123');
+ck('format: still refused: too short, a US number without its 1, a wrong-length 234', EngageChannels::e164('12345') === null && EngageChannels::e164('212 555 0100') === null && EngageChannels::e164('234803123') === null);
+foreach (['0803 123 4567', '+234 0803 123 4567', '8031234567', '+44 7700 900123', '447700900123'] as $typed)
+    if (MemberSetup::phoneOk($typed)) ck("format: what the profile form takes is readable for WhatsApp: $typed", EngageChannels::e164(MemberRoster::cleanPhone($typed)) !== null);
+
+/* People record fallback and the reach counts */
+$pdo = Database::pdo();
+MemberRoster::ensure(); av_team_ensure($pdo); Engage::ensure();
+$mk = static function (string $tag) use ($pdo, $sfx): int {
+    $email = "wareach$tag$sfx@example.org";
+    $pdo->prepare("INSERT INTO lms_users (name, email, password_hash, role, status) VALUES (?, ?, 'x', 'member', 'active')")->execute(["WA $tag", $email]);
+    return (int) $pdo->lastInsertId();
+};
+$uPeople = $mk('people'); $uNone = $mk('none'); $uBad = $mk('bad');
+$pdo->prepare("INSERT INTO team (name, email, phone) VALUES (?, ?, ?)")->execute(['WA people', "wareachpeople$sfx@example.org", '0803 765 4321']);
+$pdo->prepare("INSERT INTO member_profiles (user_id, phone, centre, joined_on, notes, work_roles, about, source, updated_at) VALUES (?, ?, '', '', '', '', '', 'self', ?)")->execute([$uBad, '12345', gmdate('Y-m-d H:i:s')]);
+$pr = Engage::prefs($uPeople);
+ck('people: a number only on the People record is used, and WhatsApp is on for them by default', $pr['phone'] === '0803 765 4321' && in_array('whatsapp', $pr['channels'], true));
+ck('people: no number anywhere, no WhatsApp', Engage::prefs($uNone)['phone'] === '' && !in_array('whatsapp', Engage::prefs($uNone)['channels'], true));
+$ref = new ReflectionProperty(Engage::class, 'only'); $ref->setAccessible(true); $was = $ref->getValue();
+$ref->setValue(null, [$uPeople, $uNone, $uBad]);
+$isMember = count(Engage::members()) === 3;
+$reach = Engage::waReach();
+$ref->setValue(null, $was);
+if ($isMember) ck('reach: each member counted once, under the right reason', $reach['members'] === 3 && $reach['reachable'] === 1 && $reach['from_people'] === 1 && $reach['no_phone'] === 1 && $reach['unreadable'] === 1);
+else ck('reach: test accounts count as members here', false);
+$c = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+preg_match('/\$managementOnly = \[(.*?)\];/s', $c, $mo2);
+$at = strpos($c, "case 'engage_wa_reach'"); $body = $at === false ? '' : substr($c, $at, (int) strpos($c, 'case ', $at + 6) - $at);
+ck('studio: the reach count is management-only, POST and audited', str_contains($mo2[1] ?? '', "'engage_wa_reach'") && str_contains($body, "\$method !== 'POST'") && str_contains($body, 'AdminAudit::log('));

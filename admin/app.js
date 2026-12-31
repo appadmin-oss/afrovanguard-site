@@ -4691,6 +4691,27 @@
     });
   }
   document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#engWaReachBtn'); if (!b) return;
+    var box = $('#engWaReach'); b.disabled = true;
+    post('engage_wa_reach', {}).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = emptyHtml('Could not count.', d.error || 'Try again in a moment.'); return; }
+      var rows = [
+        ['Members', d.members, ''],
+        ['Can get WhatsApp now', d.reachable, d.ready ? '' : 'WhatsApp keys are not set, so nothing goes out yet.'],
+        ['…of them, number found only on their People record', d.from_people, 'Now used; nothing to do.'],
+        ['Got a WhatsApp in the last 30 days', d.reached_30d, ''],
+        ['No phone number anywhere', d.no_phone, 'Ask them to add their WhatsApp number in the portal.'],
+        ['Phone number we cannot read', d.unreadable, 'Fix the number on their profile: digits only, like 0803 123 4567 or +44 7700 900123.'],
+        ['Turned WhatsApp off, or chose before it was on by default', d.turned_off, 'Only the member can turn it back on, under “Messages from Afrovanguard” in their portal.'],
+        ['Paused all messages', d.paused, '']
+      ];
+      box.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Who WhatsApp can reach"><thead><tr><th scope="col">Members</th><th scope="col" class="num">Count</th><th scope="col">What to do</th></tr></thead><tbody>'
+        + rows.map(function (x) { return '<tr><td>' + escapeHtml(x[0]) + '</td><td class="num">' + (x[1] | 0) + '</td><td>' + escapeHtml(x[2]) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>';
+    }).finally(function () { b.disabled = false; });
+  });
+  document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#engWaFailBtn'); if (!b) return;
     var box = $('#engWaFail'); b.disabled = true;
     post('engage_wa_failures', {}).then(function (r) {

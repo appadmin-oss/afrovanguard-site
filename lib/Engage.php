@@ -247,8 +247,56 @@ final class Engage
             $st = Database::pdo()->prepare('SELECT phone FROM member_profiles WHERE user_id = ?');
             $st->execute([$uid]);
             $ph = (string) ($st->fetchColumn() ?: '');
-            return EngageChannels::e164($ph) !== null ? $ph : '';
+            if (EngageChannels::e164($ph) !== null) return $ph;
+            /* A number kept only on the member's People record (saved there before ADR 0143 copied it across). */
+            $pp = self::peoplePhone($uid);
+            return EngageChannels::e164($pp) !== null ? $pp : '';
         } catch (Throwable $e) { return ''; }
+    }
+
+    /** The phone on the People record that shares this account's email, or '' (ADR 0165). */
+    private static function peoplePhone(int $uid): string
+    {
+        try {
+            if (!Database::tableExists('team') || !Database::columnExists('team', 'phone') || !Database::columnExists('team', 'email')) return '';
+            $st = Database::pdo()->prepare("SELECT t.phone FROM team t JOIN lms_users u ON LOWER(u.email) = LOWER(t.email)
+                WHERE u.id = ? AND t.email <> '' AND t.phone <> '' ORDER BY t.active DESC, t.id DESC LIMIT 1");
+            $st->execute([$uid]);
+            return (string) ($st->fetchColumn() ?: '');
+        } catch (Throwable $e) { return ''; }
+    }
+
+    /**
+     * Who WhatsApp can reach, and why not the rest (ADR 0165). Counts only; no number leaves this.
+     * @return array{members:int, reachable:int, reached_30d:int, no_phone:int, unreadable:int, from_people:int, turned_off:int, paused:int}
+     */
+    public static function waReach(): array
+    {
+        self::ensure();
+        $out = ['members' => 0, 'reachable' => 0, 'reached_30d' => 0, 'no_phone' => 0, 'unreadable' => 0, 'from_people' => 0, 'turned_off' => 0, 'paused' => 0];
+        $pdo = Database::pdo();
+        $prof = $pdo->prepare('SELECT phone FROM member_profiles WHERE user_id = ?');
+        $today = self::hqToday();
+        foreach (self::members() as $m) {
+            $uid = (int) $m['id'];
+            $out['members']++;
+            $prof->execute([$uid]);
+            $own = trim((string) ($prof->fetchColumn() ?: ''));
+            if (EngageChannels::e164($own) === null) {
+                $pp = self::peoplePhone($uid);
+                if (EngageChannels::e164($pp) !== null) $out['from_people']++;
+                elseif ($own !== '' || $pp !== '') { $out['unreadable']++; continue; }
+                else { $out['no_phone']++; continue; }
+            }
+            $p = self::prefs($uid);
+            if (!in_array('whatsapp', $p['channels'], true)) { $out['turned_off']++; continue; }
+            if ($p['paused_until'] !== '' && $p['paused_until'] >= $today) { $out['paused']++; continue; }
+            $out['reachable']++;
+        }
+        $st = $pdo->prepare("SELECT COUNT(DISTINCT user_id) FROM engage_sends WHERE channel = 'whatsapp' AND ok = 1 AND user_id > 0 AND sent_at >= ?");
+        $st->execute([gmdate('Y-m-d H:i:s', self::nowTs() - 30 * 86400)]);
+        $out['reached_30d'] = (int) $st->fetchColumn();
+        return $out;
     }
 
     /* ── The one-click stop link (no sign-in) ─────────────────────────── */
